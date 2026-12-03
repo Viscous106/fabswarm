@@ -1,0 +1,88 @@
+// Runs one command of the pinned PCB pipeline image (place | build | route | verify | export | version).
+// Uploaded boards are untrusted input to KiCad's parser, so runs default to no network, capped CPU, memory and
+// process count, no Linux capabilities, the caller's own uid/gid (so outputs stay writable) and read-only
+// mounts where asked. Every run has a container name, so a timeout can kill the container itself, not just
+// the docker client attached to it.
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { isAbsolute } from "node:path";
+
+export interface Mount {
+  host: string; // absolute
+  container: string; // absolute
+  readOnly?: boolean;
+}
+
+export interface PipelineOptions {
+  mounts: Mount[];
+  network?: "none" | "bridge";
+  image?: string; // default: $PCBX_PIPELINE_IMAGE or "pcbx-pipeline:dev"
+  user?: string; // default: this process's uid:gid
+  cpus?: string; // default "2"
+  memory?: string; // default "2g"
+  name?: string; // container name; default pcbx-<random>
+}
+
+export interface RunOptions extends PipelineOptions {
+  timeoutMs?: number; // default 180000
+  bin?: string[]; // default ["docker"]; tests pass a fake
+  env?: Record<string, string>;
+}
+
+export interface RunResult {
+  code: number | null;
+  stdout: Uint8Array;
+  stderr: string;
+  timedOut: boolean;
+}
+
+export function dockerArgs(args: string[], o: PipelineOptions): string[] {
+  const user = o.user ?? `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`;
+  const out = [
+    "run", "--rm", "--name", o.name ?? freshName(),
+    "--network", o.network ?? "none", "--cpus", o.cpus ?? "2", "--memory", o.memory ?? "2g", "--pids-limit", "256",
+    "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", user,
+  ];
+  for (const m of o.mounts) {
+    if (!isAbsolute(m.host) || !isAbsolute(m.container)) throw new Error(`mount paths must be absolute: ${m.host} -> ${m.container}`);
+    if (m.host.includes(":") || m.container.includes(":")) throw new Error(`mount path contains a colon: ${m.host} -> ${m.container}`);
+    out.push("-v", `${m.host}:${m.container}${m.readOnly ? ":ro" : ""}`);
+  }
+  out.push(o.image ?? process.env.PCBX_PIPELINE_IMAGE ?? "pcbx-pipeline:dev", ...args);
+  return out;
+}
+
+export function runPipeline(args: string[], o: RunOptions): Promise<RunResult> {
+  const [cmd, ...pre] = o.bin ?? ["docker"];
+  const name = o.name ?? freshName();
+  const env = { ...process.env, ...o.env };
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd!, [...pre, ...dockerArgs(args, { ...o, name })], { env, stdio: ["ignore", "pipe", "pipe"] });
+    const out: Buffer[] = [];
+    let err = "";
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      // Kill the container by name; the attached client then exits by itself. Kill the client too if it doesn't.
+      const stopClient = () => {
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      };
+      const killer = spawn(cmd!, [...pre, "kill", name], { env, stdio: "ignore" });
+      killer.on("close", stopClient);
+      killer.on("error", stopClient);
+      setTimeout(stopClient, 10_000).unref();
+    }, o.timeoutMs ?? 180_000);
+    child.stdout.on("data", (b: Buffer) => out.push(b));
+    child.stderr.on("data", (b: Buffer) => (err += b.toString()));
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout: new Uint8Array(Buffer.concat(out)), stderr: err, timedOut });
+    });
+  });
+}
+
+const freshName = () => `pcbx-${randomBytes(6).toString("hex")}`;

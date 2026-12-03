@@ -1,0 +1,130 @@
+// The phase-1 market API (:8787). Routes are thin: they validate input, call the ledger / registry / file
+// store, and map ApiError to { code } with its HTTP status.
+import { timingSafeEqual } from "node:crypto";
+import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import type { Db } from "./db.ts";
+import { ApiError } from "./errors.ts";
+import { getFile, MAX_FILE_BYTES, putFile } from "./files.ts";
+import type { LocalJobBoard } from "./jobBoard.ts";
+import { registerJobRoutes } from "./jobRoutes.ts";
+import type { LocalLedger } from "./ledger.ts";
+import type { LocalRegistry } from "./registry.ts";
+
+export interface ApiDeps {
+  db: Db;
+  ledger: LocalLedger;
+  registry: LocalRegistry;
+  board: LocalJobBoard;
+  faucet: boolean; // PCBX_DEV_FAUCET=1
+  operatorToken: string; // PCBX_OPERATOR_TOKEN; empty disables registry writes over HTTP
+}
+
+const EVM = /^0x[0-9a-fA-F]{40}$/;
+const FAUCET_MAX = 100_000_000_000; // 1,000 HBAR per call
+
+export function createApp(d: ApiDeps): Hono {
+  const app = new Hono();
+
+  app.onError((err, c) => {
+    if (err instanceof ApiError) return c.json({ code: err.code }, err.status);
+    console.error(err);
+    return c.json({ code: "INTERNAL" }, 500);
+  });
+  app.notFound((c) => c.json({ code: "NOT_FOUND" }, 404));
+  app.use("*", bodyLimit({ maxSize: MAX_FILE_BYTES, onError: (c) => c.json({ code: "TOO_LARGE" }, 413) }));
+
+  app.get("/health", (c) => c.json({ ok: true }));
+
+  // ---- files
+  app.post("/files", async (c) => {
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    if (bytes.length > MAX_FILE_BYTES) throw new ApiError(413, "TOO_LARGE");
+    if (bytes.length === 0) throw new ApiError(400, "EMPTY");
+    const mime = c.req.header("content-type") ?? "application/octet-stream";
+    return c.json({ hash: putFile(d.db, bytes, mime) });
+  });
+
+  app.get("/files/:hash", (c) => {
+    const hash = c.req.param("hash");
+    if (!/^0x[0-9a-f]{64}$/.test(hash)) throw new ApiError(400, "BAD_HASH");
+    const f = getFile(d.db, hash);
+    if (!f) throw new ApiError(404, "NOT_FOUND");
+    return c.body(Buffer.from(f.bytes), 200, { "content-type": f.mime, "x-content-type-options": "nosniff" });
+  });
+
+  // ---- ledger. Over HTTP money moves only between EVM addresses: escrow and faucet accounts are the board's.
+  app.post("/ledger/transfer", async (c) => {
+    const b = await body(c);
+    if (typeof b.from !== "string" || typeof b.to !== "string" || typeof b.reason !== "string") throw new ApiError(400, "BAD_REQUEST");
+    if (!EVM.test(b.from) || !EVM.test(b.to)) throw new ApiError(400, "BAD_ACCOUNT");
+    if (typeof b.amount !== "number") throw new ApiError(400, "BAD_AMOUNT");
+    const memo = b.memo && typeof b.memo === "object" ? (b.memo as Record<string, unknown>) : null;
+    return c.json({ txId: d.ledger.transfer(b.from, b.to, b.amount, b.reason, memo) });
+  });
+
+  app.get("/ledger/tx/:id", (c) => {
+    const t = d.ledger.getTx(c.req.param("id"));
+    if (!t) throw new ApiError(404, "NOT_FOUND");
+    return c.json(t);
+  });
+
+  app.get("/ledger/balances", (c) => c.json(d.ledger.balances()));
+
+  app.post("/ledger/faucet", async (c) => {
+    if (!d.faucet) throw new ApiError(404, "NOT_FOUND");
+    const b = await body(c);
+    if (typeof b.address !== "string") throw new ApiError(400, "BAD_REQUEST");
+    if (!EVM.test(b.address)) throw new ApiError(400, "BAD_ACCOUNT");
+    if (typeof b.amount !== "number" || b.amount > FAUCET_MAX) throw new ApiError(400, "BAD_AMOUNT");
+    return c.json({ txId: d.ledger.faucet(b.address, b.amount) });
+  });
+
+  // ---- registry
+  app.get("/registry/:name/text/:key", async (c) => {
+    const { name, key } = c.req.param();
+    const value = await d.registry.getText(name, key);
+    if (value === null) throw new ApiError(404, "NOT_FOUND");
+    return c.json({ value, block: await d.registry.currentBlock(name, key) });
+  });
+
+  app.get("/registry/:name/history/:key", async (c) => {
+    const { name, key } = c.req.param();
+    return c.json(await d.registry.textHistory(name, key));
+  });
+
+  app.get("/registry/:name/address", async (c) => {
+    const address = await d.registry.getAddress(c.req.param("name"));
+    if (address === null) throw new ApiError(404, "NOT_FOUND");
+    return c.json({ address });
+  });
+
+  app.put("/registry/:name/text/:key", async (c) => {
+    if (!isOperator(c.req.header("authorization"), d.operatorToken)) throw new ApiError(401, "UNAUTHORIZED");
+    const b = await body(c);
+    if (typeof b.value !== "string") throw new ApiError(400, "BAD_REQUEST");
+    const { name, key } = c.req.param();
+    return c.json({ block: d.registry.setText(name, key, b.value) });
+  });
+
+  registerJobRoutes(app, d.db, d.board);
+
+  return app;
+}
+
+async function body(c: Context): Promise<Record<string, unknown>> {
+  try {
+    const b: unknown = await c.req.json();
+    if (b && typeof b === "object" && !Array.isArray(b)) return b as Record<string, unknown>;
+  } catch {
+    // fall through
+  }
+  throw new ApiError(400, "BAD_JSON");
+}
+
+function isOperator(header: string | undefined, token: string): boolean {
+  if (!token || !header?.startsWith("Bearer ")) return false;
+  const given = Buffer.from(header.slice("Bearer ".length));
+  const want = Buffer.from(token);
+  return given.length === want.length && timingSafeEqual(given, want);
+}

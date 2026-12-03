@@ -5,13 +5,16 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./test-vectors.json": "./test-vectors.json"
+    "./server": "./src/server/index.ts",
+    "./test-vectors.json": "./test-vectors.json",
+    "./test-vectors-reject.json": "./test-vectors-reject.json"
   },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p . --noEmit && tsc -p scripts --noEmit"
   },
   "dependencies": {
+    "hono": "^4.13.23",
     "viem": "^2.58.8",
     "zod": "^4.6.7"
   },

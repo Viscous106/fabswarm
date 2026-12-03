@@ -1,0 +1,130 @@
+{
+  "note": "Addresses (addr) and eth.pcbx.hedera-account are filled by `pnpm seed` from .env.local (task W12).",
+  "records": [
+    {
+      "name": "pcbx.eth",
+      "key": "url",
+      "value": "http://localhost:3000"
+    },
+    {
+      "name": "pcbx.eth",
+      "key": "description",
+      "value": "Verifiable PCB market for agents (local registry, phase 1)"
+    },
+    {
+      "name": "pcbx.eth",
+      "key": "eth.pcbx.manufacturers",
+      "value": "[\"mill.pcbx.eth\",\"sim.pcbx.eth\"]"
+    },
+    {
+      "name": "pcbx.eth",
+      "key": "eth.pcbx.designers",
+      "value": "[\"d1.pcbx.eth\",\"d2.pcbx.eth\",\"d3.pcbx.eth\"]"
+    },
+    {
+      "name": "mill.pcbx.eth",
+      "key": "class",
+      "value": "Agent"
+    },
+    {
+      "name": "mill.pcbx.eth",
+      "key": "agent-context",
+      "value": "Honest manufacturer: desktop CNC mill (print simulated in phase 1)"
+    },
+    {
+      "name": "mill.pcbx.eth",
+      "key": "agent-endpoint[web]",
+      "value": "http://localhost:8791"
+    },
+    {
+      "name": "mill.pcbx.eth",
+      "key": "eth.pcbx.pcb.rules",
+      "value": "{\"edgeClearance\":100,\"layers\":1,\"maxHeight\":7500,\"maxWidth\":10000,\"minClearance\":40,\"minDrill\":80,\"minTrack\":40,\"v\":1}"
+    },
+    {
+      "name": "mill.pcbx.eth",
+      "key": "eth.pcbx.pcb.ratecard",
+      "value": "{\"base\":50000000,\"perCm2\":2000000,\"perExtraLayer\":30000000,\"perHole\":100000,\"v\":1}"
+    },
+    {
+      "name": "sim.pcbx.eth",
+      "key": "class",
+      "value": "Agent"
+    },
+    {
+      "name": "sim.pcbx.eth",
+      "key": "agent-context",
+      "value": "SIMULATED manufacturer (demo): publishes a cheaper rate card, then charges x1.4"
+    },
+    {
+      "name": "sim.pcbx.eth",
+      "key": "agent-endpoint[web]",
+      "value": "http://localhost:8792"
+    },
+    {
+      "name": "sim.pcbx.eth",
+      "key": "eth.pcbx.pcb.rules",
+      "value": "{\"edgeClearance\":100,\"layers\":1,\"maxHeight\":7500,\"maxWidth\":10000,\"minClearance\":40,\"minDrill\":80,\"minTrack\":40,\"v\":1}"
+    },
+    {
+      "name": "sim.pcbx.eth",
+      "key": "eth.pcbx.pcb.ratecard",
+      "value": "{\"base\":30000000,\"perCm2\":1000000,\"perExtraLayer\":30000000,\"perHole\":50000,\"v\":1}"
+    },
+    {
+      "name": "verifier.pcbx.eth",
+      "key": "class",
+      "value": "Agent"
+    },
+    {
+      "name": "verifier.pcbx.eth",
+      "key": "agent-context",
+      "value": "Verifier: runs the pinned pipeline image and posts scores"
+    },
+    {
+      "name": "verifier.pcbx.eth",
+      "key": "agent-endpoint[web]",
+      "value": "http://localhost:8788"
+    },
+    {
+      "name": "verifier.pcbx.eth",
+      "key": "eth.pcbx.verifier.price",
+      "value": "10000000"
+    },
+    {
+      "name": "verifier.pcbx.eth",
+      "key": "eth.pcbx.verifier.image",
+      "value": "pcbx-pipeline:dev"
+    },
+    {
+      "name": "d1.pcbx.eth",
+      "key": "class",
+      "value": "Agent"
+    },
+    {
+      "name": "d1.pcbx.eth",
+      "key": "agent-context",
+      "value": "Designer: naive grid"
+    },
+    {
+      "name": "d2.pcbx.eth",
+      "key": "class",
+      "value": "Agent"
+    },
+    {
+      "name": "d2.pcbx.eth",
+      "key": "agent-context",
+      "value": "Designer: greedy pack"
+    },
+    {
+      "name": "d3.pcbx.eth",
+      "key": "class",
+      "value": "Agent"
+    },
+    {
+      "name": "d3.pcbx.eth",
+      "key": "agent-context",
+      "value": "Designer: LLM-guided placement"
+    }
+  ]
+}

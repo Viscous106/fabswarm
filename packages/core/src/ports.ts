@@ -2,7 +2,7 @@
 // (job board, ledger, registry in services/api); phase 2 swaps in Hedera, phase 3 swaps in ENS.
 // Nothing above these interfaces changes between phases.
 import type { Hex } from "./canonical.ts";
-import type { QuoteRequirements } from "./verifyQuote.ts";
+import type { PaymentRequirements } from "./payments.ts";
 
 export type Address = `0x${string}`;
 
@@ -59,17 +59,18 @@ export interface JobBoardPort {
   markPrinting(p: { jobId: number; manufacturer: Address; paymentRef: string }): Promise<TxRef>;
   markDone(p: { jobId: number; manufacturer: Address; photoHash: Hex }): Promise<TxRef>;
   getJob(jobId: number): Promise<JobView>;
-  events(sinceSeq: number): Promise<BoardEvent[]>;
+  listJobs(): Promise<JobView[]>; // newest first
+  events(sinceSeq: number): Promise<BoardEvent[]>; // every event with seq > sinceSeq, in order; adapters page internally
 }
 
-// Buyer side: pay a verified quote.
+// Buyer side: pay a 402 requirement (a verified print quote, or a verifier fee).
 export interface PaymentsPort {
-  pay(req: QuoteRequirements, payer: Address): Promise<{ paymentRef: string }>;
+  pay(req: PaymentRequirements, payer: Address): Promise<{ paymentRef: string }>;
 }
 
 // Seller side: is this payment reference a real payment for exactly these requirements?
 export interface PaymentVerifierPort {
-  verify(paymentRef: string, req: QuoteRequirements): Promise<{ ok: boolean; reason?: string }>;
+  verify(paymentRef: string, req: PaymentRequirements): Promise<{ ok: boolean; reason?: string }>;
 }
 
 // Names and records. Keys are the ENS keys (eth.pcbx.*, agent-endpoint[web], ...); `block` is a version
@@ -78,5 +79,6 @@ export interface RegistryPort {
   getText(name: string, key: string): Promise<string | null>;
   getAddress(name: string): Promise<Address | null>;
   textHistory(name: string, key: string): Promise<{ block: number; value: string }[]>;
+  // The block of the latest change to this one record, not the chain head. A quote's rateCardBlock must equal it.
   currentBlock(name: string, key: string): Promise<number>;
 }

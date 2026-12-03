@@ -6,3 +6,6 @@ export * from "./commit.ts";
 export * from "./verifyQuote.ts";
 export * from "./pay402.ts";
 export type * from "./ports.ts";
+export * from "./payments.ts";
+export * from "./quoteLog.ts";
+export * from "./adapters/local/index.ts";

@@ -18,7 +18,7 @@ No chain library is imported. viem is used only for keccak256, ABI encoding and 
 
 ```
 pnpm install
-pnpm -F @pcbx/core test        # vitest: 97 tests
+pnpm -F @pcbx/core test        # vitest: 115 tests
 pnpm -F @pcbx/core typecheck   # tsc on the library, the tests and scripts/
 ```
 
