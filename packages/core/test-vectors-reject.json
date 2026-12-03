@@ -1,0 +1,32 @@
+[
+  {
+    "name": "non_integer",
+    "json": "{\"x\":1.5}",
+    "why": "numbers must be integers"
+  },
+  {
+    "name": "unsafe_integer",
+    "json": "{\"x\":9007199254740993}",
+    "why": "integers must be within ±(2^53−1)"
+  },
+  {
+    "name": "negative_unsafe_integer",
+    "json": "{\"x\":-9007199254740992}",
+    "why": "integers must be within ±(2^53−1)"
+  },
+  {
+    "name": "overflow_exponent",
+    "json": "{\"x\":1e400}",
+    "why": "not a finite integer"
+  },
+  {
+    "name": "lone_surrogate_value",
+    "json": "{\"s\":\"\\ud800\"}",
+    "why": "strings must be well-formed Unicode"
+  },
+  {
+    "name": "lone_surrogate_key",
+    "json": "{\"\\udc00\":1}",
+    "why": "keys must be well-formed Unicode"
+  }
+]

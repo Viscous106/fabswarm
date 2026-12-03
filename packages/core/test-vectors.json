@@ -1,0 +1,200 @@
+[
+  {
+    "name": "empty_object",
+    "value": {},
+    "canonical": "{}",
+    "keccak": "0xb48d38f93eaa084033fc5970bf96e559c33c4cdc07d889ab00b4d63f9590739d"
+  },
+  {
+    "name": "empty_array",
+    "value": {
+      "z": 0,
+      "list": []
+    },
+    "canonical": "{\"list\":[],\"z\":0}",
+    "keccak": "0x79e32a22a4efde050fa51ca565aa24c48457d43837f14ff62a7ff129d8e56021"
+  },
+  {
+    "name": "nested_unsorted",
+    "value": {
+      "b": {
+        "y": 2,
+        "x": [
+          3,
+          1
+        ]
+      },
+      "a": true
+    },
+    "canonical": "{\"a\":true,\"b\":{\"x\":[3,1],\"y\":2}}",
+    "keccak": "0x4d0bc02501feae059fd1bf2efd8a7edbf00b187b7399d4ae3072a2f61167ead0"
+  },
+  {
+    "name": "unicode",
+    "value": {
+      "name": "Ω résumé ✓"
+    },
+    "canonical": "{\"name\":\"Ω résumé ✓\"}",
+    "keccak": "0x580d3e4b941be9cee0391b56475e31343357107a6198908ba5fb82a258a3da9e"
+  },
+  {
+    "name": "escapes",
+    "value": {
+      "q": "say \"hi\"\n\ttab\\"
+    },
+    "canonical": "{\"q\":\"say \\\"hi\\\"\\n\\ttab\\\\\"}",
+    "keccak": "0x5a6e89f8ae977127a2b3f6b70adac8b545c5854cc67e0450edd54b2cf6e9c032"
+  },
+  {
+    "name": "integers",
+    "value": {
+      "z": 0,
+      "n": -42,
+      "big": 9007199254740991
+    },
+    "canonical": "{\"big\":9007199254740991,\"n\":-42,\"z\":0}",
+    "keccak": "0x86495cbee77ed73753edb6a5996cef093bfb17fa8321c4a8b6752875102ce7d3"
+  },
+  {
+    "name": "null_and_bool",
+    "value": {
+      "x": null,
+      "ok": false
+    },
+    "canonical": "{\"ok\":false,\"x\":null}",
+    "keccak": "0x2e5858f0d4b86574a2d0c17b98a45a91e8cf0f3b4b953997aeda0d06c40604a6"
+  },
+  {
+    "name": "ascii_key_order",
+    "value": {
+      "b": 1,
+      "B": 2,
+      "a": 3,
+      "_": 4
+    },
+    "canonical": "{\"B\":2,\"_\":4,\"a\":3,\"b\":1}",
+    "keccak": "0xa2302800c1731a75add92f5818ed5068d9d75ea0d491021c7201f671a87e5b88"
+  },
+  {
+    "name": "hld_draft_9_1",
+    "value": {
+      "v": 1,
+      "title": "Sensor breakout",
+      "library": "0xabababababababababababababababababababababababababababababababab",
+      "parts": [
+        {
+          "ref": "J1",
+          "fp": "PinHeader_1x04_P2.54"
+        },
+        {
+          "ref": "R1",
+          "fp": "R_1206"
+        },
+        {
+          "ref": "D1",
+          "fp": "LED_1206"
+        }
+      ],
+      "nets": [
+        {
+          "name": "VCC",
+          "pins": [
+            "J1.1",
+            "R1.1"
+          ]
+        },
+        {
+          "name": "LED_A",
+          "pins": [
+            "R1.2",
+            "D1.1"
+          ]
+        },
+        {
+          "name": "GND",
+          "pins": [
+            "J1.4",
+            "D1.2"
+          ]
+        }
+      ],
+      "limits": {
+        "maxWidth": 6000,
+        "maxHeight": 4000
+      }
+    },
+    "canonical": "{\"library\":\"0xabababababababababababababababababababababababababababababababab\",\"limits\":{\"maxHeight\":4000,\"maxWidth\":6000},\"nets\":[{\"name\":\"VCC\",\"pins\":[\"J1.1\",\"R1.1\"]},{\"name\":\"LED_A\",\"pins\":[\"R1.2\",\"D1.1\"]},{\"name\":\"GND\",\"pins\":[\"J1.4\",\"D1.2\"]}],\"parts\":[{\"fp\":\"PinHeader_1x04_P2.54\",\"ref\":\"J1\"},{\"fp\":\"R_1206\",\"ref\":\"R1\"},{\"fp\":\"LED_1206\",\"ref\":\"D1\"}],\"title\":\"Sensor breakout\",\"v\":1}",
+    "keccak": "0x3fe2aebb4ebfa0864c17eb3571dd24d150a9f29cc2ef2ad3019fd242932d8863"
+  },
+  {
+    "name": "hld_ratecard_9_4",
+    "value": {
+      "v": 1,
+      "base": 50000000,
+      "perCm2": 2000000,
+      "perHole": 100000,
+      "perExtraLayer": 30000000
+    },
+    "canonical": "{\"base\":50000000,\"perCm2\":2000000,\"perExtraLayer\":30000000,\"perHole\":100000,\"v\":1}",
+    "keccak": "0x20fa9e1cde51cb671d53540586f9baeab0fddddead41029091f5819fa438be6f"
+  },
+  {
+    "name": "control_chars",
+    "value": {
+      "c": "\u0001\u001f"
+    },
+    "canonical": "{\"c\":\"\\u0001\\u001f\"}",
+    "keccak": "0xb607fcd81237403b5ac9e8b183ddbc6c03bb494b54d8982cab53f4fca12f49e0"
+  },
+  {
+    "name": "line_separators",
+    "value": {
+      "s": "  "
+    },
+    "canonical": "{\"s\":\"  \"}",
+    "keccak": "0xd7c2205ab9e5e1c5f870941030756eaa2a858ae07a01d49d1638700eeab3fb90"
+  },
+  {
+    "name": "slash_and_html",
+    "value": {
+      "s": "a/b<c>&d"
+    },
+    "canonical": "{\"s\":\"a/b<c>&d\"}",
+    "keccak": "0xb820f96c5697567b7a20bc152a554f16177415e2bf0232679151fa3512b83a1e"
+  },
+  {
+    "name": "emoji",
+    "value": {
+      "e": "😀"
+    },
+    "canonical": "{\"e\":\"😀\"}",
+    "keccak": "0x2ab170323dce3cf4ae5585bbc03f42976afe91426583f50b217a2fc46d4e731f"
+  },
+  {
+    "name": "non_ascii_keys",
+    "value": {
+      "é": 1,
+      "z": 2,
+      "a": 3
+    },
+    "canonical": "{\"a\":3,\"z\":2,\"é\":1}",
+    "keccak": "0x35aef49195c64efc92a5278177a1ec6ccc43fd7d1d78878ca809e637baa170d1"
+  },
+  {
+    "name": "astral_key_order",
+    "value": {
+      "😀": 1,
+      "￿": 2
+    },
+    "canonical": "{\"￿\":2,\"😀\":1}",
+    "keccak": "0xf735905cfbddd5b15497eff048da1844db63ed138d744908522e1bc6b96b0c2f"
+  },
+  {
+    "name": "negative_zero",
+    "value": {
+      "z": 0
+    },
+    "canonical": "{\"z\":0}",
+    "keccak": "0x36568cb431df46e6d2e2e27963d820b0bb7c56f573c4739d88ee2b25abf15a52"
+  }
+]

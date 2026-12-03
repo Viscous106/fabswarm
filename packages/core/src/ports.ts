@@ -1,0 +1,82 @@
+// The three ports the application depends on (HLD §1.1). Phase 1 implements them locally
+// (job board, ledger, registry in services/api); phase 2 swaps in Hedera, phase 3 swaps in ENS.
+// Nothing above these interfaces changes between phases.
+import type { Hex } from "./canonical.ts";
+import type { QuoteRequirements } from "./verifyQuote.ts";
+
+export type Address = `0x${string}`;
+
+export type JobState = "Commit" | "Reveal" | "Scoring" | "Finalized" | "Refunded" | "Printing" | "Done";
+
+export interface JobView {
+  jobId: number;
+  client: Address;
+  bounty: number; // tinybars
+  draftHash: Hex;
+  rulesHash: Hex;
+  commitDl: number; // unix seconds
+  revealDl: number;
+  scoreDl: number;
+  state: JobState;
+  commits: Address[];
+  reveals: { designer: Address; layoutHash: Hex; order: number }[];
+  scores: { designer: Address; pass: boolean; areaMm2: number; reportHash: Hex }[];
+  winner: Address | null;
+  prints: { type: "PrintStarted" | "PrintDone"; manufacturer: Address; ref: string }[];
+}
+
+export type BoardEventType =
+  | "JobPosted"
+  | "Committed"
+  | "Revealed"
+  | "Scored"
+  | "Finalized"
+  | "Refunded"
+  | "PrintStarted"
+  | "PrintDone"
+  | "Payment"
+  | "QuoteLog";
+
+export interface BoardEvent {
+  seq: number;
+  type: BoardEventType;
+  jobId: number;
+  data: Record<string, unknown>;
+  ts: number;
+}
+
+export interface TxRef {
+  txRef: string;
+}
+
+export interface JobBoardPort {
+  postJob(p: { client: Address; draftHash: Hex; rulesHash: Hex; bounty: number; commitDl: number; revealDl: number; scoreDl: number }): Promise<{ jobId: number } & TxRef>;
+  commit(p: { jobId: number; designer: Address; commitment: Hex }): Promise<TxRef>;
+  reveal(p: { jobId: number; designer: Address; layoutHash: Hex; salt: Hex }): Promise<TxRef>;
+  postScore(p: { jobId: number; designer: Address; pass: boolean; areaMm2: number; reportHash: Hex; verifier: Address }): Promise<TxRef>;
+  finalize(p: { jobId: number; caller: Address }): Promise<{ winner: Address | null } & TxRef>;
+  refund(p: { jobId: number; caller: Address }): Promise<TxRef>;
+  markPrinting(p: { jobId: number; manufacturer: Address; paymentRef: string }): Promise<TxRef>;
+  markDone(p: { jobId: number; manufacturer: Address; photoHash: Hex }): Promise<TxRef>;
+  getJob(jobId: number): Promise<JobView>;
+  events(sinceSeq: number): Promise<BoardEvent[]>;
+}
+
+// Buyer side: pay a verified quote.
+export interface PaymentsPort {
+  pay(req: QuoteRequirements, payer: Address): Promise<{ paymentRef: string }>;
+}
+
+// Seller side: is this payment reference a real payment for exactly these requirements?
+export interface PaymentVerifierPort {
+  verify(paymentRef: string, req: QuoteRequirements): Promise<{ ok: boolean; reason?: string }>;
+}
+
+// Names and records. Keys are the ENS keys (eth.pcbx.*, agent-endpoint[web], ...); `block` is a version
+// counter locally and the Sepolia block number in phase 3.
+export interface RegistryPort {
+  getText(name: string, key: string): Promise<string | null>;
+  getAddress(name: string): Promise<Address | null>;
+  textHistory(name: string, key: string): Promise<{ block: number; value: string }[]>;
+  currentBlock(name: string, key: string): Promise<number>;
+}
