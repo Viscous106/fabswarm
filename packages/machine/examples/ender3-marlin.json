@@ -1,0 +1,10 @@
+{
+  "firmware": "marlin",
+  "serial": { "device": "/dev/serial/by-id/REPLACE-with-the-Ender-CH340-id", "baud": 115200 },
+  "marlin": { "relay": { "device": "/dev/serial/by-id/REPLACE-with-the-Arduino-relay-id", "baud": 9600 } },
+  "toolpath": { "zsafe": 5 },
+  "operations": ["back"],
+  "limits": { "x": [0, 100], "y": [0, 75] },
+  "arm": { "file": "./ARMED", "maxAgeMs": 30000 },
+  "photo": { "command": "fswebcam", "args": ["-r", "1280x720", "--no-banner", "--jpeg", "90", "{out}"] }
+}
