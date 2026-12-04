@@ -41,8 +41,9 @@ web: ## the website alone, against an API already running on :8787
 web-build: ## production build of the website
 	pnpm -F web build
 
-test: ## every unit test (fast, no Docker): core, api, verifier, manufacturer, designers, agent kit, scripts, web
+test: ## every unit test (fast, no Docker), plus the market cycle on a local anvil with a fake pipeline (needs Foundry)
 	pnpm -r --workspace-concurrency=1 --filter '!@pcbx/e2e' test
+	env -u PCBX_DOCKER pnpm -F @pcbx/e2e test
 
 typecheck: ## TypeScript checks for every package
 	pnpm -r typecheck
@@ -55,7 +56,7 @@ test-pipeline: ## the Python/KiCad tests, inside the pipeline image (rebuilds it
 smoke: ## walk the PCB pipeline by hand: place, build, route, verify, export under the hardened Docker flags
 	bash pipeline/smoke.sh
 
-e2e: ## the whole market against the REAL pipeline image, in one process (about 25 s)
+e2e: ## the whole market against the REAL pipeline image, on the local board and on a local anvil (about 50 s)
 	PCBX_DOCKER=1 PCBX_PIPELINE_IMAGE=$(IMAGE) pnpm -F @pcbx/e2e test
 
 test-all: check test-pipeline e2e ## everything

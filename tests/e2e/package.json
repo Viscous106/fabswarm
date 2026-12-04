@@ -9,6 +9,7 @@
     "typecheck": "tsc -p . --noEmit"
   },
   "dependencies": {
+    "@pcbx/adapter-evm": "workspace:*",
     "@pcbx/agent-kit": "workspace:*",
     "@pcbx/api": "workspace:*",
     "@pcbx/core": "workspace:*",

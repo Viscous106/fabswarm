@@ -1,0 +1,196 @@
+// The phase-2 market wiring for the chain e2e (chain-cycle.test.ts): the job board is the JobBoard contract on a
+// LOCAL anvil (EvmJobBoard), money moves as native transfers (ChainPayments / ChainPaymentVerifier), and only the
+// files and the registry stay on the in-process local API.
+//
+//   - every actor talks to the chain with ITS OWN key: the client, each designer, the verifier and each manufacturer
+//     get their own EvmJobBoard / ChainPayments; the contract's verifier is the verifier actor's address;
+//   - the registry publishes each actor's EVM address (`addr`) and each payee's `eth.pcbx.hedera-account`;
+//   - units: 1 port unit (tinybar) = 10^10 wei, in the transaction value AND inside the contract, so a missing
+//     conversion anywhere shows up in the balances (anvil cannot model Hedera's split: weibars over JSON-RPC,
+//     tinybars inside contracts);
+//   - the clock: deadlines are block.timestamp. anvil mines one block per transaction, each exactly 1 s after the
+//     last (setBlockTimestampInterval 1), so chain time moves only when blocks are mined and the test drives it with
+//     evm_setNextBlockTimestamp + evm_mine. The kit and the verifier take a synchronous now(); it reads `clock.t`, the
+//     latest block's timestamp, re-read before EVERY HTTP hop (the routed fetch syncs it), so whatever an agent
+//     decides is decided on the chain's time as of that moment.
+//
+// Nothing here touches Hedera, x402, ENS or a mirror node.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ChainPayments, ChainPaymentVerifier, EvmJobBoard, type Units } from "@pcbx/adapter-evm";
+import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, testClients, type Anvil } from "@pcbx/adapter-evm/testing";
+import { createCtx, type KitCtx } from "@pcbx/agent-kit";
+import { makeApi } from "@pcbx/api/testing";
+import seedFile from "@pcbx/api/seed" with { type: "json" };
+import { HttpFiles, HttpRegistry, type Address, type Hex } from "@pcbx/core";
+import { MemoryClaims } from "@pcbx/core/server";
+import { createManufacturer } from "@pcbx/manufacturer";
+import type { RunOptions, RunResult } from "@pcbx/pipeline-client";
+import { generateEnv, parseActors, parseEnv, type Actor, type ActorId } from "@pcbx/scripts/keys";
+import { createVerifierApp } from "@pcbx/verifier";
+import { privateKeyToAccount } from "viem/accounts";
+
+export const API = "http://api.test";
+export const UNITS: Units = Object.freeze({ rpcPerUnit: 10n ** 10n, contractPerUnit: 10n ** 10n });
+export const U = UNITS.rpcPerUnit; // wei per port unit
+// Start balances in port units (the seed script's targets); the verifier and the mill hold gas money only, the sim nothing.
+export const START = { client: 10_000_000_000n, d1: 200_000_000n, d2: 200_000_000n, d3: 200_000_000n, verifier: 100_000_000n, mill: 100_000_000n, sim: 0n } as const;
+const POLL_MS = 25;
+
+export type RunPipeline = (args: string[], opts: RunOptions) => Promise<RunResult>;
+
+const dirs: string[] = [];
+export const tmp = (prefix: string) => (dirs.push(mkdtempSync(join(tmpdir(), prefix))), dirs.at(-1)!);
+export function cleanupTmp(): void {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+}
+
+// Compile contracts/ with forge and the local solc, exactly like the adapter's globalSetup. Throws (never skips) when
+// Foundry or solc is missing: these tests are meant to run on every `make test`.
+export function buildContracts(): void {
+  const cwd = fileURLToPath(new URL("../../../contracts/", import.meta.url));
+  let solc = process.env.FOUNDRY_SOLC;
+  if (!solc) {
+    try {
+      solc = execFileSync("sh", ["-c", "command -v solc"], { encoding: "utf8" }).trim() || undefined;
+    } catch {
+      solc = undefined;
+    }
+  }
+  try {
+    execFileSync("forge", ["build"], { cwd, stdio: "pipe", env: { ...process.env, ...(solc ? { FOUNDRY_SOLC: solc } : {}) } });
+  } catch (e) {
+    const err = e as { stderr?: Buffer; message: string };
+    throw new Error(
+      `the chain e2e needs Foundry (forge, anvil) and solc 0.8.33 on PATH; \`forge build\` failed in ${cwd}: ${err.stderr?.toString() || err.message}`,
+    );
+  }
+}
+
+export interface ChainTx {
+  hash: Hex;
+  blockNumber: bigint;
+  from: Address;
+  to: Address | null;
+  value: bigint;
+  input: Hex;
+  fee: bigint; // gasUsed * effectiveGasPrice, paid by `from`
+  status: "success" | "reverted";
+}
+
+export interface MarketOptions {
+  runPipeline: RunPipeline; // for the verifier's `verify` and the manufacturers' `export`
+  image: string;
+  contractVerifier?: ActorId; // whose address the contract accepts scores from (default: the verifier actor)
+}
+
+export async function chainMarket(o: MarketOptions) {
+  const anvil: Anvil = await startAnvil();
+  const c = testClients(anvil.rpcUrl);
+  await c.test.setBlockTimestampInterval({ interval: 1 });
+
+  const actors = parseActors(parseEnv(generateEnv()), "pcbx.eth");
+  const by = (id: ActorId): Actor => actors.find((a) => a.id === id)!;
+  const deployer = privateKeyToAccount(ANVIL_KEYS[0]!); // anvil's prefunded account: deploys, never takes part
+  const deployed = await deployJobBoard({ rpcUrl: anvil.rpcUrl, deployer, verifier: by(o.contractVerifier ?? "verifier").address });
+  for (const a of actors) await c.test.setBalance({ address: a.address, value: START[a.id] * U });
+  const startBlock = await c.public.getBlockNumber();
+
+  // ---- the chain clock: the latest block's timestamp, cached for the synchronous now() the kit and verifier take
+  const clock = {
+    t: 0,
+    async sync(): Promise<number> {
+      clock.t = Number((await c.public.getBlock({ blockTag: "latest" })).timestamp);
+      return clock.t;
+    },
+  };
+  await clock.sync();
+  // Mine one empty block at exactly t (deadlines are crossed this way, never by waiting).
+  const setTime = async (t: number) => {
+    await c.test.setNextBlockTimestamp({ timestamp: BigInt(t) });
+    await c.test.mine({ blocks: 1 });
+    await clock.sync();
+  };
+
+  // ---- files and registry on the local API (its job board and ledger are never used)
+  const api = makeApi({ t0: 1000 });
+  api.registry.seed(seedFile.records);
+  for (const a of actors) {
+    if (!a.name) continue;
+    api.registry.setText(a.name, "addr", a.address);
+    if (a.id === "mill" || a.id === "sim" || a.id === "verifier") api.registry.setText(a.name, "eth.pcbx.hedera-account", a.address);
+  }
+
+  // ---- every HTTP hop (API, verifier, manufacturers) is routed in-process and first re-reads the chain clock
+  const apps: Record<string, { request: (url: string, init?: RequestInit) => Response | Promise<Response> }> = {};
+  const routed = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const app = apps[new URL(url).origin];
+    if (!app) throw new TypeError(`nothing listens at ${url}`);
+    await clock.sync();
+    return app.request(url, init);
+  }) as typeof fetch;
+  apps[API] = { request: (u, i) => api.fetch(u, i) };
+  const files = new HttpFiles(API, routed);
+  const registry = new HttpRegistry(API, routed);
+
+  const chain = { rpcUrl: anvil.rpcUrl, chainId: ANVIL_CHAIN_ID, units: UNITS, pollingInterval: POLL_MS };
+  const boardOf = (id: ActorId) => new EvmJobBoard({ ...chain, contractAddress: deployed.address, fromBlock: deployed.blockNumber, privateKey: by(id).key });
+  const paymentsOf = (id: ActorId) => new ChainPayments({ ...chain, privateKey: by(id).key });
+  const paymentVerifier = () => new ChainPaymentVerifier({ rpcUrl: anvil.rpcUrl, chainId: ANVIL_CHAIN_ID, units: UNITS, pollingInterval: POLL_MS });
+  const reader = boardOf("client"); // any actor's board reads the same chain
+
+  const verifier = createVerifierApp({
+    board: boardOf("verifier"), registry, files, paymentVerifier: paymentVerifier(), claims: new MemoryClaims(), address: by("verifier").address,
+    name: "verifier.pcbx.eth", image: o.image, runPipeline: o.runPipeline, now: () => clock.t, workDir: tmp("pcbx-chain-verify-"),
+  });
+  const mfr = (id: "mill" | "sim", cheat: number) =>
+    createManufacturer({ name: `${id}.pcbx.eth`, address: by(id).address, cheat, simulate: true, printSeconds: 0 }, {
+      board: boardOf(id), registry, files, paymentVerifier: paymentVerifier(), claims: new MemoryClaims(), runPipeline: o.runPipeline, image: o.image,
+      sleep: async () => {}, workDir: tmp(`pcbx-chain-print-${id}-`),
+    });
+  const mill = mfr("mill", 1);
+  const sim = mfr("sim", 1.4);
+  apps["http://localhost:8788"] = verifier;
+  apps["http://localhost:8791"] = mill.app;
+  apps["http://localhost:8792"] = sim.app;
+
+  // A kit context whose ports are built by hand: the chain board and chain payments signed with this actor's key.
+  const ctxOf = (id: ActorId): KitCtx => {
+    const base = createCtx({ apiUrl: API, key: by(id).key, home: tmp(`pcbx-chain-kit-${id}-`), fetch: routed, now: () => clock.t });
+    return { ...base, ports: { board: boardOf(id), files, registry, payments: paymentsOf(id) } };
+  };
+
+  // ---- reading the chain back
+  const balance = (a: Address) => c.public.getBalance({ address: a });
+  // Every transaction mined since the actors were funded, with its fee.
+  async function history(): Promise<ChainTx[]> {
+    const out: ChainTx[] = [];
+    const head = await c.public.getBlockNumber();
+    for (let n = startBlock + 1n; n <= head; n++) {
+      const b = await c.public.getBlock({ blockNumber: n, includeTransactions: true });
+      for (const tx of b.transactions) {
+        const r = await c.public.getTransactionReceipt({ hash: tx.hash });
+        out.push({
+          hash: tx.hash, blockNumber: n, from: tx.from.toLowerCase() as Address, to: tx.to ? (tx.to.toLowerCase() as Address) : null, value: tx.value, input: tx.input,
+          fee: r.gasUsed * r.effectiveGasPrice, status: r.status,
+        });
+      }
+    }
+    return out;
+  }
+  const feesOf = (txs: ChainTx[], a: Address) => txs.filter((t) => t.from === a.toLowerCase()).reduce((s, t) => s + t.fee, 0n);
+
+  return {
+    anvil, c, actors, by, contract: deployed.address, fromBlock: deployed.blockNumber, clock, setTime, api, files, registry, reader, boardOf, paymentsOf,
+    verifier, mill, sim, ctxOf, routed, balance, history, feesOf,
+    async stop() {
+      await anvil.stop();
+    },
+  };
+}
+
+export type ChainMarket = Awaited<ReturnType<typeof chainMarket>>;
