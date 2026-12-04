@@ -1,0 +1,73 @@
+# The FabSwarm API plus a Cloudflare quick tunnel, as their own Docker project on mergit's shared Hetzner box (docs/HOSTING.md).
+# Run from ~/fabswarm/deploy/hetzner:  docker compose up -d --build
+# mergit shares this machine, so everything here is built not to disturb it: no host ports (the tunnel dials OUT to Cloudflare and
+# reaches the API over this project's own network), no host mounts, no host network, and hard caps on memory, CPU, processes and logs.
+# The box has no swap, so the kernel's out-of-memory killer picks a victim when RAM runs out: oom_score_adj 500 makes it ours.
+name: fabswarm
+
+services:
+  api:
+    # Built on the LAPTOP from `git archive HEAD` and shipped with `docker save | ssh docker load` (docs/HOSTING.md): a build runs outside every cap
+    # below, and a `pnpm install` on this no-swap box could get mergit's API killed. So the box only ever runs the image, and never pulls or builds it.
+    image: fabswarm-api:local
+    pull_policy: never
+    environment:
+      PORT: "8790"
+      # The API listens on 127.0.0.1 by default (it has no authentication); inside this project's network the tunnel must reach it.
+      PCBX_HOST: 0.0.0.0
+      DATA_DIR: /data
+      PCBX_DB: /data/live.sqlite
+      # Chain mode on Hedera testnet: the JobBoard of the 3 Dec redeploy (verified with scripts/src/external-check.ts), the units
+      # (weibars over JSON-RPC, tinybars in the contract) and the block the indexer started from. The saved cursor in the snapshot
+      # wins over the start block; the API refuses a database that was indexed for another contract.
+      PCBX_CHAIN_RPC_URL: https://testnet.hashio.io/api
+      PCBX_JOBBOARD_ADDRESS: "0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d"
+      PCBX_CHAIN_UNITS: hedera
+      PCBX_CHAIN_START_BLOCK: "43872549"
+      # The faucet and the operator token are deliberately NOT set: chain mode refuses job and money writes, and registry writes stay off.
+      # Read-only: this API is public and has no authentication, so it refuses every request that is not a read (405 READ_ONLY). Without it
+      # anyone could POST 2 MB files until mergit's shared disk is full. The agents write to the laptop's API, never to this one.
+      PCBX_READ_ONLY: "1"
+    volumes:
+      - api-data:/data
+    # Not /health: in chain mode it answers 503 while the indexer lags, which would keep the tunnel from ever starting.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8790/ledger/balances').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 200
+    oom_score_adj: 500
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  tunnel:
+    # Not pinned: no tag of this image was checked from the sandbox (it cannot reach a registry). Pin one after the first run if you want.
+    image: cloudflare/cloudflared:latest
+    # A quick tunnel: Cloudflare invents a https://<words>.trycloudflare.com URL (read it with `docker compose logs tunnel`), and it
+    # changes whenever THIS container restarts (reboot, `docker restart`). Then update the two Render variables.
+    command: tunnel --no-autoupdate --url http://api:8790
+    depends_on:
+      api:
+        condition: service_healthy
+    # Cloudflare's quick tunnels have no uptime guarantee, no Server-Sent Events (the website's live refresh through it may not stream; a
+    # reload works), and answer 429 beyond 200 requests in flight. 128m: a guess at cloudflared's need (64m risked an OOM that changes the URL).
+    mem_limit: 128m
+    cpus: 0.25
+    oom_score_adj: 500
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  api-data:

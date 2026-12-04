@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Render start command for the API service (docs/HOSTING.md). The API's database lives on the persistent disk (DATA_DIR,
-# /var/data on Render) as live.sqlite. To start from the laptop's data, copy a snapshot to $DATA_DIR/snapshot.sqlite and restart:
+# Start command for the API in the Hetzner Docker image (deploy/hetzner; docs/HOSTING.md; it was written for a Render disk first). The
+# API's database lives in a persistent volume (DATA_DIR, /data in the image, /var/data on Render) as live.sqlite. To start from the laptop's data, copy a snapshot to $DATA_DIR/snapshot.sqlite and restart:
 # this script then replaces live.sqlite with it ONCE (marker file), before the API opens the file. Never run it while the API runs.
 #   DATA_DIR  where the files live (default /var/data)
 #   API_CMD   what starts the API (default: node services/api/src/main.ts; the tests replace it)

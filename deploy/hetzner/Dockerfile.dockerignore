@@ -1,0 +1,17 @@
+# Keys and junk never go into the image (the build context is the whole repo).
+.env*
+node_modules
+**/node_modules
+.git
+rough
+data
+.superpowers
+.claude
+.mcp.json
+.vitest
+web/.next
+contracts/out
+contracts/cache
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
