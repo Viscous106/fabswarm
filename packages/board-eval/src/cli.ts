@@ -15,14 +15,14 @@ const mm = (v: number | null) => (v === null ? "-" : (v / 100).toFixed(2));
 const pct = (permille: number) => `${(permille / 10).toFixed(1)}%`;
 
 function table(rows: Entry[], winner?: string | null): string {
-  const head = ["#", "designer", "verdict", "area mm²", "W×H mm", "tightness", "placement box", "mean gap mm", "tracks mm", "vias", "holes", "min track", "min drill"];
+  const head = ["#", "designer", "verdict", "area mm2", "WxH mm", "tightness", "placement box", "mean gap mm", "tracks mm", "vias", "holes", "min track", "min drill"];
   const body = rows.map((r, i) => {
     const e: Evaluation | null = r.evaluation;
     const verdict = r.evaluation === null ? `unreadable: ${r.error ?? "?"}` : r.pass === null ? "not scored" : r.pass ? "passed" : "failed";
     const who = r.id + (winner && (r as Entry & { address?: string }).address === winner ? " (winner)" : "");
     if (!e) return [String(i + 1), who, verdict, "", "", "", "", "", "", "", "", "", ""];
     return [
-      String(i + 1), who, verdict, String(e.areaMm2), `${mm(e.width)}×${mm(e.height)}`, pct(e.utilization), pct(e.placementFill), mm(e.meanGap),
+      String(i + 1), who, verdict, String(e.areaMm2), `${mm(e.width)}x${mm(e.height)}`, pct(e.utilization), pct(e.placementFill), mm(e.meanGap),
       mm(e.trackLength), String(e.vias), String(e.holes), mm(e.minTrack), mm(e.minDrill),
     ];
   });

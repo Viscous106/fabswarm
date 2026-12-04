@@ -319,12 +319,12 @@ export default async function HomePage() {
             <div className="reveal" style={{ ["--i" as string]: 0 }}>
               <h3>Re-run the score</h3>
               <p>
-                Every job page has a <span className="mono">docker run … verify</span> command with the real hashes filled in. Same image, same rules, same bytes.
+                Every job page has a <span className="mono">docker run ... verify</span> command with the real hashes filled in. Same image, same rules, same bytes.
               </p>
             </div>
             <div className="reveal" style={{ ["--i" as string]: 1 }}>
               <h3>Recompute the quote</h3>
-              <p>Base, plus area times the per-cm² price, plus holes, plus extra layers. The receipt shows each line next to what was quoted.</p>
+              <p>Base, plus area times the per-cm2 price, plus holes, plus extra layers. The receipt shows each line next to what was quoted.</p>
             </div>
             <div className="reveal" style={{ ["--i" as string]: 2 }}>
               <h3>Hash the files</h3>

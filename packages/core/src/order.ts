@@ -46,7 +46,7 @@ export function checkOrder({ card, features: f, order, jobRules, mfrRules }: Ord
     if (jobRules.minDrill < mfrRules.minDrill) finer.push(`drill ${mm(jobRules.minDrill)} mm (makes ${mm(mfrRules.minDrill)})`);
     if (jobRules.edgeClearance < mfrRules.edgeClearance) finer.push(`edge clearance ${mm(jobRules.edgeClearance)} mm (needs ${mm(mfrRules.edgeClearance)})`);
     if (jobRules.layers > mfrRules.layers) finer.push(`${jobRules.layers} layers (makes ${mfrRules.layers})`);
-    if (jobRules.maxWidth > mfrRules.maxWidth || jobRules.maxHeight > mfrRules.maxHeight) finer.push(`boards up to ${mm(jobRules.maxWidth)} × ${mm(jobRules.maxHeight)} mm (takes ${mm(mfrRules.maxWidth)} × ${mm(mfrRules.maxHeight)})`);
+    if (jobRules.maxWidth > mfrRules.maxWidth || jobRules.maxHeight > mfrRules.maxHeight) finer.push(`boards up to ${mm(jobRules.maxWidth)} x ${mm(jobRules.maxHeight)} mm (takes ${mm(mfrRules.maxWidth)} x ${mm(mfrRules.maxHeight)})`);
     reject("CAPABILITY", `the job allows what this machine cannot make: ${finer.join("; ")}`);
   }
   if (f.layers > mfrRules.layers) reject("LAYERS", `the board has ${f.layers} copper layers; this machine makes ${mfrRules.layers}`);
@@ -54,8 +54,8 @@ export function checkOrder({ card, features: f, order, jobRules, mfrRules }: Ord
   if (card.v === 1) return issues; // a v1 card has no order form: capability is all there is to check
 
   const l = card.limits;
-  if (f.width < l.minWidth || f.height < l.minHeight) reject("SIZE_MIN", `the board is ${mm(f.width)} × ${mm(f.height)} mm; the smallest taken is ${mm(l.minWidth)} × ${mm(l.minHeight)} mm`);
-  if (!fitsBox(f.width, f.height, l.maxWidth, l.maxHeight)) reject("SIZE_MAX", `the board is ${mm(f.width)} × ${mm(f.height)} mm; the largest taken is ${mm(l.maxWidth)} × ${mm(l.maxHeight)} mm`);
+  if (f.width < l.minWidth || f.height < l.minHeight) reject("SIZE_MIN", `the board is ${mm(f.width)} x ${mm(f.height)} mm; the smallest taken is ${mm(l.minWidth)} x ${mm(l.minHeight)} mm`);
+  if (!fitsBox(f.width, f.height, l.maxWidth, l.maxHeight)) reject("SIZE_MAX", `the board is ${mm(f.width)} x ${mm(f.height)} mm; the largest taken is ${mm(l.maxWidth)} x ${mm(l.maxHeight)} mm`);
   if (order.qty > l.maxQty) reject("QTY_MAX", `${order.qty} boards ordered; at most ${l.maxQty} per order`);
 
   for (const k of ["thickness", "copper", "finish", "mask"] as const) {

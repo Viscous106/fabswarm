@@ -3,7 +3,7 @@ import { price, priceLines, type PriceContext } from "../src/price.ts";
 import { DEFAULT_ORDER, RateCard as RateCardSchema, type Features, type Order, type RateCard } from "../src/schemas.ts";
 import { JLC_STYLE_CARD, MILL_CARD, MILL_RULES } from "../src/cards.ts";
 
-// HLD §9.4 demo numbers (all tinybars)
+// HLD section 9.4 demo numbers (all tinybars)
 const mill: RateCard = { v: 1, base: 50_000_000, perCm2: 2_000_000, perHole: 100_000, perExtraLayer: 30_000_000 };
 const sim: RateCard = { v: 1, base: 30_000_000, perCm2: 1_000_000, perHole: 50_000, perExtraLayer: 30_000_000 };
 const board: Features = { areaMm2: 812, width: 3400, height: 2390, holes: 14, layers: 1 };
@@ -39,7 +39,7 @@ describe("price, v1 card", () => {
   });
 });
 
-// A board of w × h mm with a 1-layer, 0.8 mm-drill job unless stated.
+// A board of w x h mm with a 1-layer, 0.8 mm-drill job unless stated.
 const sq = (w: number, h = w, holes = 0): Features => ({ areaMm2: w * h, width: w * 100, height: h * 100, holes, layers: 2 });
 const ctx = (order: Partial<Order> = {}, minDrill = 30): PriceContext => ({
   order: { ...DEFAULT_ORDER, finish: "hasl", mask: "green", ...order },
@@ -64,11 +64,11 @@ describe("price, v2 card priced like JLCPCB (USD = tinybars / 10,000,000)", () =
     [100, 500, 383.8, 383.8],
     [150, 5, 14.9, 14.8563],
     [200, 5, 23.3, 23.3],
-  ])("%i × %i mm × %i boards: JLCPCB showed $%f, the card gives $%f", (mm, qty, _observed, expected) => {
+  ])("%i x %i mm x %i boards: JLCPCB showed $%f, the card gives $%f", (mm, qty, _observed, expected) => {
     expect(usd(price(JLC_STYLE_CARD, sq(mm), ctx({ qty })).total)).toBeCloseTo(expected, 4);
   });
 
-  test("the special offer covers boards up to 102 × 102 mm either way round, and only the listed quantities", () => {
+  test("the special offer covers boards up to 102 x 102 mm either way round, and only the listed quantities", () => {
     expect(price(JLC_STYLE_CARD, sq(102), ctx()).breakdown.offer).toBe(40_000_000);
     expect(price(JLC_STYLE_CARD, sq(103), ctx()).breakdown.offer).toBe(0);
     expect(price(JLC_STYLE_CARD, sq(30, 102), ctx()).breakdown.offer).toBe(40_000_000);
@@ -100,11 +100,11 @@ describe("price, v2 card priced like JLCPCB (USD = tinybars / 10,000,000)", () =
 
   test("the board fee rounds up to a whole tinybar and is exact for large orders", () => {
     const card = { ...MILL_CARD, tiers: [{ minQty: 1, engineering: 0, perM2: 1 }], perHole: 0 };
-    expect(price(card, sq(10), { order: DEFAULT_ORDER, rules: MILL_RULES }).breakdown.board).toBe(1); // 500 mm² · 1 / 1e6 → 1
-    // 0.36 m² × 100,000 boards: areaMm2 · qty · perM2 = 2.7e19, past 2^53 before the division by 1e6
+    expect(price(card, sq(10), { order: DEFAULT_ORDER, rules: MILL_RULES }).breakdown.board).toBe(1); // 500 mm2 * 1 / 1e6 -> 1
+    // 0.36 m2 x 100,000 boards: areaMm2 * qty * perM2 = 2.7e19, past 2^53 before the division by 1e6
     const big = price(JLC_STYLE_CARD, sq(600), ctx({ qty: 100_000 }));
     expect(Number.isSafeInteger(big.total)).toBe(true);
-    expect(big.breakdown.board).toBe(26_856_000_000_000); // 36,000 m² × 746,000,000 tinybars per m²
+    expect(big.breakdown.board).toBe(26_856_000_000_000); // 36,000 m2 x 746,000,000 tinybars per m2
   });
 
   test("an option the card does not offer cannot be priced (checkOrder rejects the order first)", () => {
@@ -126,6 +126,6 @@ describe("price, v2 card priced like JLCPCB (USD = tinybars / 10,000,000)", () =
       expect(lines.reduce((s, l) => s + l.tinybars, 0)).toBe(price(card, f, c).total);
       expect(lines.every((l) => l.label.length > 0 && l.detail.length > 0)).toBe(true);
     }
-    expect(priceLines(JLC_STYLE_CARD, sq(150), ctx()).find((l) => l.key === "engineering")?.detail).toMatch(/larger than 102 × 102 mm/);
+    expect(priceLines(JLC_STYLE_CARD, sq(150), ctx()).find((l) => l.key === "engineering")?.detail).toMatch(/larger than 102 x 102 mm/);
   });
 });

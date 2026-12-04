@@ -3,7 +3,7 @@
 //   tightness  how much of that board the parts' courtyards actually use, and how close the parts sit,
 //   routing    total track length and via count (shorter routes and fewer vias are better boards),
 //   capability the finest track and smallest drill on the board (what a fab's capability limits are checked against).
-// Lengths are integer hundredths of a mm, areas whole mm², ratios integer per-mille, so results are exact and
+// Lengths are integer hundredths of a mm, areas whole mm2, ratios integer per-mille, so results are exact and
 // reproducible across machines.
 import { type Board, type Box, grow, readBoard } from "./board.ts";
 
@@ -14,8 +14,8 @@ export interface Evaluation {
   parts: number;
   partsAreaMm2: number; // sum of the parts' courtyard areas
   placementAreaMm2: number; // the box around every courtyard
-  utilization: number; // ‰ of the board covered by courtyards: higher is tighter
-  placementFill: number; // ‰ of the board inside the placement box: low means unused margin around the parts
+  utilization: number; //  per mille of the board covered by courtyards: higher is tighter
+  placementFill: number; //  per mille of the board inside the placement box: low means unused margin around the parts
   meanGap: number; // mean distance from each part's courtyard to its nearest neighbour's (0 if they touch)
   minEdgeGap: number | null; // closest any courtyard comes to the board edge
   overlaps: number; // pairs of courtyards that overlap (parts placed on top of each other)
@@ -28,7 +28,7 @@ export interface Evaluation {
   missingCourtyards: string[]; // refs whose footprint has no courtyard (their pads stand in for it)
 }
 
-const area = (b: Box): number => Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0); // in (0.01 mm)²
+const area = (b: Box): number => Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0); // in (0.01 mm)2
 const toMm2 = (a: number): number => Math.floor(a / 10000);
 
 // Gap between two boxes: 0 if they touch or overlap.

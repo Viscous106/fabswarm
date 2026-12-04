@@ -103,7 +103,7 @@ const OPTION_GROUPS = [
 ] as const;
 
 const mmNum = (h: number): string => (h / 100).toFixed(2).replace(/\.?0+$/, "");
-const size = (w: number, h: number): string => `${mmNum(w)} × ${mmNum(h)} mm`;
+const size = (w: number, h: number): string => `${mmNum(w)} x ${mmNum(h)} mm`;
 
 export function describePriceList(card: RateCardV2): PriceList {
   const money = (t: number) => (t === 0 ? "included" : `+ ${formatHbar(t)} HBAR`);
@@ -117,7 +117,7 @@ export function describePriceList(card: RateCardV2): PriceList {
     tiers: card.tiers.map((t, i) => {
       const next = card.tiers[i + 1];
       const range = next ? `${t.minQty} to ${next.minQty - 1} boards` : `${t.minQty}+ boards`;
-      return { label: range, value: `${formatHbar(t.engineering)} HBAR + ${formatHbar(t.perM2)} HBAR per m²`, note: "engineering fee per order, plus board area × quantity" };
+      return { label: range, value: `${formatHbar(t.engineering)} HBAR + ${formatHbar(t.perM2)} HBAR per m2`, note: "engineering fee per order, plus board area x quantity" };
     }),
     options: OPTION_GROUPS.map(([key, group]) => ({
       group,

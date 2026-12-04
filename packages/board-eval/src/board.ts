@@ -63,7 +63,7 @@ const str = (s: SNode | undefined): string => (typeof s === "string" ? s : "");
 const xy = (node: SNode[] | undefined): [number, number] | null => (node ? [mm(node[1]), mm(node[2])] : null);
 
 // KiCad's footprint transform, y pointing down: a footprint at (fx, fy) with orientation `rot` (counter-clockwise on
-// screen) maps a local point to fx + x·cos + y·sin, fy − x·sin + y·cos. Checked against a real KiCad 10 board in the
+// screen) maps a local point to fx + x*cos + y*sin, fy - x*sin + y*cos. Checked against a real KiCad 10 board in the
 // tests: rotated pads land exactly on the ends of the tracks routed to them.
 export function toBoard(fx: number, fy: number, rot: number, x: number, y: number): [number, number] {
   if (rot === 0) return [fx + x, fy + y];

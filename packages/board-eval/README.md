@@ -9,13 +9,13 @@ pnpm eval -- a.kicad_pcb b.kicad_pcb                 # files on disk
 pnpm eval -- --json --job 1                          # machine-readable
 ```
 
-## What it measures (integer units: hundredths of a mm, whole mm², per-mille)
+## What it measures (integer units: hundredths of a mm, whole mm2, per-mille)
 
 | Metric | Meaning |
 |---|---|
-| area, W×H | the Edge.Cuts outline: what wins the bounty and what the client pays for |
-| tightness (utilization) | sum of the parts' courtyard areas ÷ board area. Higher is tighter |
-| placement box | the box around every courtyard ÷ board area. Below 100% is unused margin; above means parts overhang the edge |
+| area, WxH | the Edge.Cuts outline: what wins the bounty and what the client pays for |
+| tightness (utilization) | sum of the parts' courtyard areas / board area. Higher is tighter |
+| placement box | the box around every courtyard / board area. Below 100% is unused margin; above means parts overhang the edge |
 | mean gap | average distance from each part's courtyard to its nearest neighbour (0 when they touch) |
 | overlaps | pairs of courtyards on top of each other |
 | tracks, vias, holes | total routed length, via count, drilled pads + vias |

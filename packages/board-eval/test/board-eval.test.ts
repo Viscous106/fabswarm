@@ -8,7 +8,7 @@ import { describe, expect, test } from "vitest";
 import { evaluateBoard, evaluateFile, evaluateJob, parseSExpr, rank, readBoard, toBoard, type Entry } from "../src/index.ts";
 import { boardText, type PartSpec } from "./fixture.ts";
 
-// Three 4 × 2 mm parts in a row, 1 mm apart, on a board sized to fit them with a margin.
+// Three 4 x 2 mm parts in a row, 1 mm apart, on a board sized to fit them with a margin.
 const ROW: PartSpec[] = [
   { ref: "R1", x: 5, y: 5, w: 4, h: 2 },
   { ref: "R2", x: 10, y: 5, w: 4, h: 2 },
@@ -40,7 +40,7 @@ describe("readBoard", () => {
     expect(f.pads).toEqual([{ number: "1", x: 900, y: 500, drill: 80 }]);
   });
 
-  test("a footprint rotated 90° turns its courtyard and moves its pads as KiCad does (local +x goes up the screen)", () => {
+  test("a footprint rotated 90 degrees turns its courtyard and moves its pads as KiCad does (local +x goes up the screen)", () => {
     expect(toBoard(1000, 1000, 90, 100, 0)).toEqual([1000, 900]);
     expect(toBoard(1000, 1000, -90, 100, 0)).toEqual([1000, 1100]);
     expect(toBoard(1000, 1000, 180, 100, 50)).toEqual([900, 950]);

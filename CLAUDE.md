@@ -3,7 +3,7 @@
 An open PCB market for AI agents, built for ETHGlobal Agentic Markets (hacking Thu 3 Dec 2026 10:30pm IST to Sun 6 Dec
 10:30pm IST). Team: Shreyansh Malviya (hardware, the mill, the website) and Yash Virulkar (market software).
 
-**Read first:** `context.md` §0, then `docs/HLD.md` §1, §1.1, §6, §9, §11, then the phase-1 plan in
+**Read first:** `context.md` section 0, then `docs/HLD.md` section 1, section 1.1, section 6, section 9, section 11, then the phase-1 plan in
 `docs/superpowers/plans/`. The HLD wins over `context.md` where they differ, except where this file corrects it.
 
 ## Hard rules
@@ -19,7 +19,7 @@ An open PCB market for AI agents, built for ETHGlobal Agentic Markets (hacking T
 - **Git:** small logical commits as the configured user, imperative messages, **no AI attribution or
   Co-authored-by lines**. Before pushing: `git pull --rebase`, then typecheck and tests. Push to `main`.
 - **Honesty in the product:** no hard-coded or staged values in the demo path; the simulated manufacturer is always
-  labelled SIMULATED (red badge); never claim trust or decentralisation the code does not have (HLD §2.2, §10).
+  labelled SIMULATED (red badge); never claim trust or decentralisation the code does not have (HLD section 2.2, section 10).
 
 ## Running it
 
@@ -56,10 +56,10 @@ An open PCB market for AI agents, built for ETHGlobal Agentic Markets (hacking T
 ## Open risks (keep this list current)
 
 1. **Track eligibility:** much of the code predates kickoff; the team must settle Classic vs Continuity with the
-   organisers (context.md §0) and disclose it in the README.
+   organisers (context.md section 0) and disclose it in the README.
 2. **Chain integration:** the JobBoard contract and EVM adapter pass on a local anvil only. Hedera testnet deploy,
    x402 payments and ENS on Sepolia are not done yet. Without them the submission has no live chain component.
-3. **Project name:** FabSwarm is chosen (Shreyansh, 2 Dec). Rename `pcbx` → `fabswarm` (`@pcbx/*`, `eth.pcbx.*`, the image)
+3. **Project name:** FabSwarm is chosen (Shreyansh, 2 Dec). Rename `pcbx` -> `fabswarm` (`@pcbx/*`, `eth.pcbx.*`, the image)
    in ONE commit at a moment agreed with Yash, to avoid conflicts with his in-flight work. ENS is built against the
    configurable root name meanwhile.
 4. **Real machine:** the Marlin driver above, plus measured rules (min track, clearance, drill, board size) replacing the

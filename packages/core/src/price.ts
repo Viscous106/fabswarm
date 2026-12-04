@@ -1,18 +1,18 @@
 // The one price formula. The client agent, the manufacturer and the website all call this, so a quote can be
 // recomputed by anyone from the rate card, the verifier's measured features and the job's declared spec.
 //
-// v1 (HLD §9.4): base + ceil(areaMm2 · perCm2 / 100) + holes · perHole + (layers − 1) · perExtraLayer.
+// v1 (HLD section 9.4): base + ceil(areaMm2 * perCm2 / 100) + holes * perHole + (layers - 1) * perExtraLayer.
 //
 // v2, the way a PCB fab such as JLCPCB prices an order:
 //   special offer  if the board fits the offer's size (either way round), the quantity is one the offer lists and every
 //                  chosen option keeps the offer: the flat price for that quantity;
-//   otherwise      the tier for the quantity (the last with minQty ≤ qty): engineering fee
-//                  + ceil(areaMm2 · qty · perM2 / 1,000,000)  (board area in m², priced per m²);
+//   otherwise      the tier for the quantity (the last with minQty <= qty): engineering fee
+//                  + ceil(areaMm2 * qty * perM2 / 1,000,000)  (board area in m2, priced per m2);
 //   then always    + the fee of each chosen option (thickness, copper, finish, mask)
 //                  + smallDrill.fee if the job allows holes below smallDrill.below (the declared spec, as on a fab's
 //                    order form, not whatever the file happens to contain)
-//                  + holes · qty · perHole + (layers − 1) · perExtraLayer.
-// Integers only (tinybars, hundredths of a mm, mm²); products are computed exactly and an unsafe total throws.
+//                  + holes * qty * perHole + (layers - 1) * perExtraLayer.
+// Integers only (tinybars, hundredths of a mm, mm2); products are computed exactly and an unsafe total throws.
 import type { Features, Order, RateCard, RateCardV1, RateCardV2, Rules } from "./schemas.ts";
 
 export interface PriceContext {
@@ -50,9 +50,9 @@ export function priceLines(card: RateCard, f: Features, ctx?: PriceContext): Pri
     const b = priceV1(card, f).breakdown;
     return [
       { key: "base", label: "base", detail: "per board design", tinybars: b.base! },
-      { key: "area", label: "area", detail: `${f.areaMm2} mm² × ${hbar(card.perCm2)} HBAR per cm²`, tinybars: b.area! },
-      { key: "holes", label: "holes", detail: `${f.holes} holes × ${hbar(card.perHole)} HBAR`, tinybars: b.holes! },
-      { key: "extraLayers", label: "extra layers", detail: `${Math.max(0, f.layers - 1)} layers × ${hbar(card.perExtraLayer)} HBAR`, tinybars: b.extraLayers! },
+      { key: "area", label: "area", detail: `${f.areaMm2} mm2 x ${hbar(card.perCm2)} HBAR per cm2`, tinybars: b.area! },
+      { key: "holes", label: "holes", detail: `${f.holes} holes x ${hbar(card.perHole)} HBAR`, tinybars: b.holes! },
+      { key: "extraLayers", label: "extra layers", detail: `${Math.max(0, f.layers - 1)} layers x ${hbar(card.perExtraLayer)} HBAR`, tinybars: b.extraLayers! },
     ];
   }
   if (!ctx) throw new TypeError("priceLines: a v2 rate card prices an order, so pass the draft's order and the job's rules");
@@ -62,7 +62,7 @@ export function priceLines(card: RateCard, f: Features, ctx?: PriceContext): Pri
 function priceV1(card: RateCardV1, f: Features): Price {
   const breakdown = {
     base: card.base,
-    area: Math.floor((safe(f.areaMm2 * card.perCm2) + 99) / 100), // ceil(areaMm2 · perCm2 / 100) in integers
+    area: Math.floor((safe(f.areaMm2 * card.perCm2) + 99) / 100), // ceil(areaMm2 * perCm2 / 100) in integers
     holes: safe(f.holes * card.perHole),
     extraLayers: safe(Math.max(0, f.layers - 1) * card.perExtraLayer),
   };
@@ -87,7 +87,7 @@ export const fitsBox = (w: number, h: number, maxW: number, maxH: number): boole
 export function offerFor(card: RateCardV2, f: Features, order: Order): { price: number } | { price: null; reason: string } {
   const o = card.offer;
   if (!o) return { price: null, reason: "no special offer on this card" };
-  if (!fitsBox(f.width, f.height, o.maxWidth, o.maxHeight)) return { price: null, reason: `the board is larger than ${mm(o.maxWidth)} × ${mm(o.maxHeight)} mm` };
+  if (!fitsBox(f.width, f.height, o.maxWidth, o.maxHeight)) return { price: null, reason: `the board is larger than ${mm(o.maxWidth)} x ${mm(o.maxHeight)} mm` };
   const p = o.prices.find((x) => x.qty === order.qty);
   if (!p) return { price: null, reason: `the offer is for ${o.prices.map((x) => x.qty).join(" or ")} boards, not ${order.qty}` };
   const breaking = OPTION_KEYS.filter((k) => optionFee(card, k, chosenOption(order, k))?.offer === false);
@@ -108,11 +108,11 @@ function priceV2(card: RateCardV2, f: Features, { order, rules }: PriceContext):
   const offer = offerFor(card, f, order);
   if (offer.price !== null) {
     breakdown.offer = offer.price;
-    lines.push({ key: "offer", label: "special price", detail: `${order.qty} boards up to ${mm(card.offer!.maxWidth)} × ${mm(card.offer!.maxHeight)} mm`, tinybars: offer.price });
+    lines.push({ key: "offer", label: "special price", detail: `${order.qty} boards up to ${mm(card.offer!.maxWidth)} x ${mm(card.offer!.maxHeight)} mm`, tinybars: offer.price });
   } else {
     const t = tierFor(card, order.qty);
     breakdown.engineering = t.engineering;
-    // ceil(areaMm2 · qty · perM2 / 1e6), exactly
+    // ceil(areaMm2 * qty * perM2 / 1e6), exactly
     const num = BigInt(f.areaMm2) * BigInt(order.qty) * BigInt(t.perM2);
     breakdown.board = toSafe((num + 999_999n) / 1_000_000n);
     const tierName = t.minQty === 1 ? "" : ` (${t.minQty}+ boards)`;
@@ -120,7 +120,7 @@ function priceV2(card: RateCardV2, f: Features, { order, rules }: PriceContext):
     lines.push({
       key: "board",
       label: "board area",
-      detail: `${f.areaMm2} mm² × ${order.qty} boards = ${(f.areaMm2 * order.qty) / 1_000_000} m² × ${hbar(t.perM2)} HBAR per m²`,
+      detail: `${f.areaMm2} mm2 x ${order.qty} boards = ${(f.areaMm2 * order.qty) / 1_000_000} m2 x ${hbar(t.perM2)} HBAR per m2`,
       tinybars: breakdown.board,
     });
   }
@@ -139,10 +139,10 @@ function priceV2(card: RateCardV2, f: Features, { order, rules }: PriceContext):
   }
 
   breakdown.holes = toSafe(BigInt(f.holes) * BigInt(order.qty) * BigInt(card.perHole));
-  if (breakdown.holes > 0) lines.push({ key: "holes", label: "drilling", detail: `${f.holes} holes × ${order.qty} boards × ${hbar(card.perHole)} HBAR`, tinybars: breakdown.holes });
+  if (breakdown.holes > 0) lines.push({ key: "holes", label: "drilling", detail: `${f.holes} holes x ${order.qty} boards x ${hbar(card.perHole)} HBAR`, tinybars: breakdown.holes });
 
   breakdown.extraLayers = toSafe(BigInt(Math.max(0, f.layers - 1)) * BigInt(card.perExtraLayer));
-  if (breakdown.extraLayers > 0) lines.push({ key: "extraLayers", label: "extra layers", detail: `${f.layers - 1} × ${hbar(card.perExtraLayer)} HBAR`, tinybars: breakdown.extraLayers });
+  if (breakdown.extraLayers > 0) lines.push({ key: "extraLayers", label: "extra layers", detail: `${f.layers - 1} x ${hbar(card.perExtraLayer)} HBAR`, tinybars: breakdown.extraLayers });
 
   const total = toSafe(Object.values(breakdown).reduce((a, b) => a + BigInt(b), 0n));
   return { price: { total, breakdown }, lines };

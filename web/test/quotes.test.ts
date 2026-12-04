@@ -233,7 +233,7 @@ describe("buildReceipts with v2 cards: the order is priced as a fab prices it, a
   it("rebuilds each price from core's own lines: the fab's special offer, the mill's setup, milling and drilling", () => {
     const [sim, mill] = v2([log(1, "sim.pcbx.eth", false, "56000000", 40_000_000, ["AMOUNT"]), log(2, "mill.pcbx.eth", true, "97856000", 97_856_000, [])]);
     expect(sim!.verdict).toBe("refused");
-    expect(sim!.arithmetic?.lines).toEqual([{ key: "offer", label: "special price", calc: "5 boards up to 102 × 102 mm", tinybars: 40_000_000 }]);
+    expect(sim!.arithmetic?.lines).toEqual([{ key: "offer", label: "special price", calc: "5 boards up to 102 x 102 mm", tinybars: 40_000_000 }]);
     expect(sim!.cheapest).toBe(true);
     expect(mill!.arithmetic?.total).toBe(97_856_000);
     expect(mill!.arithmetic?.lines.map((l) => [l.key, l.tinybars])).toEqual([["engineering", 60_000_000], ["board", 30_856_000], ["holes", 7_000_000]]);

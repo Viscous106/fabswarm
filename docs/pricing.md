@@ -55,18 +55,18 @@ contains.
 if the board fits the offer (either way round), qty is one the offer lists, and every chosen option keeps the offer:
     base = the offer's price for that qty
 else:
-    tier = the last tier with minQty ≤ qty
-    base = tier.engineering + ceil(areaMm2 × qty × tier.perM2 / 1,000,000)
+    tier = the last tier with minQty <= qty
+    base = tier.engineering + ceil(areaMm2 x qty x tier.perM2 / 1,000,000)
 price = base + fee(thickness) + fee(copper) + fee(finish) + fee(mask)
       + (smallDrill.fee if the job's minDrill < smallDrill.below)
-      + holes × qty × perHole + (layers − 1) × perExtraLayer
+      + holes x qty x perHole + (layers - 1) x perExtraLayer
 ```
 
-All values are integers: tinybars, hundredths of a mm and mm². The products are exact (BigInt), and a total too large
+All values are integers: tinybars, hundredths of a mm and mm2. The products are exact (BigInt), and a total too large
 to represent safely throws. `priceLines` gives the same result line by line, with the arithmetic written out, for
 receipts.
 
-v1 cards (HLD §9.4, `base + area + holes + extra layers`) are still accepted, so old cards and their quotes stay
+v1 cards (HLD section 9.4, `base + area + holes + extra layers`) are still accepted, so old cards and their quotes stay
 checkable.
 
 ## 4. The demo cards
@@ -74,7 +74,7 @@ checkable.
 Demo exchange rate: **1 USD = 0.1 HBAR = 10,000,000 tinybars**. Both cards are in `packages/core/src/cards.ts`. The
 registry seed publishes exactly these, and a test checks that.
 
-### `sim.pcbx.eth`: a fab priced like JLCPCB (SIMULATED: it quotes ×1.4 of its own card)
+### `sim.pcbx.eth`: a fab priced like JLCPCB (SIMULATED: it quotes x1.4 of its own card)
 
 Sources:
 
@@ -85,13 +85,13 @@ Sources:
 
 | Card value | From |
 |---|---|
-| Offer: $4 for 5, $5 for 10, boards up to 102 × 102 mm | The quote page's 5 and 10 pcs prices. The help page states the 102 × 102 mm limit. |
-| Tier 1+: $4 engineering + $96.50 per m² | Fits the observed prices: 20 pcs $23.30, 150 × 150 × 5 $14.90 (card: $14.86), 200 × 200 × 5 $23.30. |
-| Tier 50+: $10.80 + $74.60 per m² | Reproduces the observed 50 / 100 / 200 / 500 pcs prices exactly: $48.10, $85.40, $160.00, $383.80. |
-| ENIG +$17.70, lead-free HASL +$1.30, 2 oz copper +$36.40 | Observed surcharges on 5 pcs at 100 × 100 mm. |
+| Offer: $4 for 5, $5 for 10, boards up to 102 x 102 mm | The quote page's 5 and 10 pcs prices. The help page states the 102 x 102 mm limit. |
+| Tier 1+: $4 engineering + $96.50 per m2 | Fits the observed prices: 20 pcs $23.30, 150 x 150 x 5 $14.90 (card: $14.86), 200 x 200 x 5 $23.30. |
+| Tier 50+: $10.80 + $74.60 per m2 | Reproduces the observed 50 / 100 / 200 / 500 pcs prices exactly: $48.10, $85.40, $160.00, $383.80. |
+| ENIG +$17.70, lead-free HASL +$1.30, 2 oz copper +$36.40 | Observed surcharges on 5 pcs at 100 x 100 mm. |
 | 2.0 mm and 0.4 mm lose the offer, +$29 | Observed: those thicknesses switch to a $33 engineering fee. |
 | Holes below 0.3 mm: +$17.37 | Observed via surcharge. The capabilities page says holes under 0.3 mm cost extra. |
-| Limits 3 × 3 mm to 670 × 600 mm | Capabilities page, 2 layers. |
+| Limits 3 x 3 mm to 670 x 600 mm | Capabilities page, 2 layers. |
 | Rules: 0.10 mm track and space, 0.15 mm drill, 0.20 mm to edge | Capabilities page, 1 to 2 layers. |
 
 **Simplification:** this card also offers bare copper (`none` finish and mask), which JLCPCB does not. Without it, the
@@ -103,7 +103,7 @@ demo's default order could not be quoted by both manufacturers.
 
 - No offer.
 - 0.6 HBAR engineering (setup: clamping, touch-off, bit changes).
-- 76 HBAR per m² (milling time).
+- 76 HBAR per m2 (milling time).
 - 0.001 HBAR per hole per board (drilling).
 - Bare 1.6 mm, 1 oz, single-sided boards only.
 - At most 10 per order.
@@ -112,9 +112,9 @@ The rules are still the HLD's A1 placeholders until the machine is measured.
 
 ### The demo board
 
-The board is 812 mm² with 14 holes, ordered with the default order of 5 bare boards.
+The board is 812 mm2 with 14 holes, ordered with the default order of 5 bare boards.
 
 | Manufacturer | Its card says | It quotes | Verdict |
 |---|---|---|---|
-| sim (JLC-style) | 0.4 HBAR, the $4 offer | 0.56 HBAR (×1.4), **the cheapest quote** | refused, `AMOUNT` |
+| sim (JLC-style) | 0.4 HBAR, the $4 offer | 0.56 HBAR (x1.4), **the cheapest quote** | refused, `AMOUNT` |
 | mill | 0.6 + 0.30856 + 0.07 = 0.97856 HBAR | 0.97856 HBAR | paid |

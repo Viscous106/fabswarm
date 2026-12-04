@@ -91,22 +91,22 @@ describe("v2 cards: read like a fab's price list", () => {
   it("the JLC-style card: its special offer, its price by quantity, what each option costs and what it takes", () => {
     const l = describePriceList(JLC_STYLE_CARD);
     expect(l.offer).toEqual({
-      title: "Special price, boards up to 102 × 102 mm",
+      title: "Special price, boards up to 102 x 102 mm",
       rows: [
         { label: "5 boards", value: "0.4 HBAR", note: "kept only while every option chosen keeps it" },
         { label: "10 boards", value: "0.5 HBAR", note: "kept only while every option chosen keeps it" },
       ],
     });
     expect(l.tiers.map((t) => [t.label, t.value])).toEqual([
-      ["1 to 49 boards", "0.4 HBAR + 9.65 HBAR per m²"],
-      ["50+ boards", "1.08 HBAR + 7.46 HBAR per m²"],
+      ["1 to 49 boards", "0.4 HBAR + 9.65 HBAR per m2"],
+      ["50+ boards", "1.08 HBAR + 7.46 HBAR per m2"],
     ]);
     const finish = l.options.find((g) => g.group === "Surface finish")!.rows;
     expect(finish.find((r) => r.label === "ENIG finish")).toEqual({ label: "ENIG finish", value: "+ 1.77 HBAR", note: null });
     expect(finish.find((r) => r.label === "HASL finish")!.value).toBe("included");
     const thickness = l.options.find((g) => g.group === "Board thickness")!.rows;
     expect(thickness.find((r) => r.label === "2.0 mm thick")).toEqual({ label: "2.0 mm thick", value: "+ 2.9 HBAR", note: "loses the special price" });
-    expect(l.limits.map((r) => r.value)).toEqual(["3 × 3 mm", "670 × 600 mm", "up to 100,000"]);
+    expect(l.limits.map((r) => r.value)).toEqual(["3 x 3 mm", "670 x 600 mm", "up to 100,000"]);
     expect(l.surcharges).toEqual([{ label: "holes below 0.3 mm", value: "+ 1.737 HBAR", note: "when the job allows them" }]);
   });
 

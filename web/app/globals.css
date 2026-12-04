@@ -1622,7 +1622,7 @@ main > .empty {
   margin-top: var(--space-2);
 }
 
-/* Flow marks ①–④, ✗, ↺ */
+/* Flow marks: the payments 1 to 4, a refusal, a refund */
 .mark {
   display: inline-grid;
   place-items: center;
