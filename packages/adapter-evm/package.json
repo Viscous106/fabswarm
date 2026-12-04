@@ -1,0 +1,26 @@
+{
+  "name": "@pcbx/adapter-evm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "JobBoardPort, PaymentsPort and PaymentVerifierPort over an EVM chain (local anvil, Hedera EVM via JSON-RPC).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p . --noEmit",
+    "gen:abi": "node scripts/gen-abi.ts"
+  },
+  "dependencies": {
+    "@pcbx/core": "workspace:*",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@pcbx/api": "workspace:*",
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
