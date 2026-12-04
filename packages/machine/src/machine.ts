@@ -19,8 +19,34 @@ import { clampGcode, GcodeError, type ClampEvent, type Preview } from "./safety.
 import { execFileRunner, limitsForOperation, runPcb2gcode, type CommandRunner, type FabFile, type Operation } from "./toolpath.ts";
 import type { Transport } from "./transport.ts";
 
+// Whether the machine may have moved before a print failed. "none" is reported only when no line of G-code was ever sent (the
+// toolpath was refused, a port did not open, the controller did not connect, the operator never armed, the print was stopped
+// first): the board is untouched. Anything after streaming began is "possible". The manufacturer journals a "none" failure so
+// an operator can release the job (journal release --bed-checked); a "possible" one always needs the bed checked by hand.
+export type Motion = "none" | "possible";
+export function motionOf(e: unknown): Motion {
+  return typeof e === "object" && e !== null && (e as { motion?: unknown }).motion === "none" ? "none" : "possible";
+}
+const withMotion = <E>(e: E, motion: Motion): E => {
+  if (typeof e === "object" && e !== null) {
+    try {
+      Object.defineProperty(e, "motion", { value: motion, enumerable: true, configurable: true });
+    } catch {
+      // a frozen error: motionOf() then reports "possible", the safe answer
+    }
+  }
+  return e;
+};
+
+// What the manufacturer passes with each print (agents/manufacturer/src/app.ts PrintContext).
+export interface MachinePrintContext {
+  jobId?: number;
+  signal?: AbortSignal; // aborting it stops the print: the controller's cancel (GRBL: hold + reset; Marlin: relay OFF + M410)
+  onProgress?: (p: PrintProgress) => void;
+}
+
 export class MachineError extends Error {
-  code: "UNSAFE_TOOLPATH" | "TOO_LONG";
+  code: "UNSAFE_TOOLPATH" | "TOO_LONG" | "ABORTED";
   operation: Operation | undefined;
   constructor(code: MachineError["code"], message: string, operation?: Operation, cause?: unknown) {
     super(message, cause === undefined ? undefined : { cause });
@@ -75,6 +101,8 @@ export class GrblMachine {
   private capture: Capture;
   private chain: Promise<unknown> = Promise.resolve();
   private progress: PrintProgress = { phase: "idle", op: undefined, opIndex: 0, opCount: 0, acked: 0, total: 0 };
+  private active: { cancel(): Promise<unknown> } | null = null;
+  private ctxProgress: ((p: PrintProgress) => void) | undefined;
 
   constructor(cfg: MachineConfig, deps: GrblMachineDeps) {
     if (cfg.firmware === "marlin" && !deps.openRelayTransport) throw new Error("firmware marlin needs openRelayTransport (the spindle relay's serial port)");
@@ -116,20 +144,40 @@ export class GrblMachine {
     return { operations, estimatedSeconds };
   }
 
-  // One board at a time. Resolves with the hash of the photo of the finished board.
-  print(fab: readonly FabFile[]): Promise<Hex> {
-    const p = this.chain.catch(() => {}).then(() => this.run(fab));
+  // One board at a time. Resolves with the hash of the photo of the finished board. A failure carries `motion` (see motionOf).
+  print(fab: readonly FabFile[], ctx: MachinePrintContext = {}): Promise<Hex> {
+    const p = this.chain.catch(() => {}).then(() => this.run(fab, ctx));
     this.chain = p;
     return p;
   }
 
-  private async run(fab: readonly FabFile[]): Promise<Hex> {
+  // Only the photo, for a board that was already milled (a restart between the cut and the photo). Never moves the machine.
+  takePhoto(_ctx: MachinePrintContext = {}): Promise<Hex> {
+    const p = this.chain.catch(() => {}).then(() => this.photo());
+    this.chain = p;
+    return p;
+  }
+
+  // Stops the print that is running, if any (graceful shutdown): the controller's own cancel sequence.
+  async stop(): Promise<void> {
+    await this.active?.cancel().catch(() => {});
+  }
+
+  private async run(fab: readonly FabFile[], ctx: MachinePrintContext): Promise<Hex> {
     const c = this.cfg;
+    // The context's progress callback is used only when the machine was built without one (with @pcbx/manufacturer's
+    // progressBridge the built-in callback already forwards to the same context: calling both would report twice).
+    this.ctxProgress = this.d.onProgress ? undefined : ctx.onProgress;
+    let motion: Motion = "none";
     this.set({ phase: "planning", op: undefined, opIndex: 0, opCount: c.operations.length, acked: 0, total: 0 });
     try {
+      if (ctx.signal?.aborted) throw new MachineError("ABORTED", "the print was stopped before it started");
       const plan = await this.plan(fab);
       this.set({ phase: "connecting" });
       const ctl = await this.controller();
+      this.active = ctl;
+      const onAbort = () => void ctl.cancel().catch(() => {});
+      ctx.signal?.addEventListener("abort", onAbort, { once: true });
       try {
         await ctl.connect();
         for (let i = 0; i < plan.operations.length; i++) {
@@ -137,8 +185,10 @@ export class GrblMachine {
           this.set({ phase: "waiting-arm", op: op.op, opIndex: i, acked: 0, total: op.lines.length });
           this.log(`${op.op}: waiting for the operator to arm (${this.arm instanceof ArmSwitch ? `touch ${this.arm.path}` : "arm switch"})`);
           await this.arm.waitUntilArmed({ requireDisarmFirst: i > 0, timeoutMs: c.arm.waitTimeoutMs });
+          if (ctx.signal?.aborted) throw new MachineError("ABORTED", "the print was stopped");
           this.set({ phase: "printing" });
           this.log(`${op.op}: streaming ${op.lines.length} lines`);
+          motion = "possible"; // from the first line on, the machine may have moved
           await ctl.stream(op.lines, {
             onProgress: (p) => this.set({ acked: p.acked, total: p.total }),
             gate: async () => {
@@ -155,6 +205,8 @@ export class GrblMachine {
         if (!(e instanceof GrblError || e instanceof MarlinError)) await ctl.cancel().catch(() => {});
         throw e;
       } finally {
+        ctx.signal?.removeEventListener("abort", onAbort);
+        this.active = null;
         await ctl.close().catch(() => {});
       }
       this.set({ phase: "photo" });
@@ -163,8 +215,10 @@ export class GrblMachine {
       return hash;
     } catch (e) {
       this.set({ phase: "idle" });
-      this.log(`print failed: ${e instanceof Error ? e.message : String(e)}`);
-      throw e;
+      this.log(`print failed (${motion === "none" ? "before any motion" : "the machine may have moved"}): ${e instanceof Error ? e.message : String(e)}`);
+      throw withMotion(e, motion);
+    } finally {
+      this.ctxProgress = undefined;
     }
   }
 
@@ -217,6 +271,7 @@ export class GrblMachine {
     this.progress = { ...this.progress, ...p };
     try {
       this.d.onProgress?.({ ...this.progress });
+      this.ctxProgress?.({ ...this.progress });
     } catch {
       // progress reporting must never stop a print
     }
