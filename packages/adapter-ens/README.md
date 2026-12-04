@@ -21,11 +21,11 @@ const client = createPublicClient({ chain: sepolia, transport: http(RPC_URL) });
 const registry = new EnsRegistry({
   reader: viemReader({ client }),
   fromBlock: 12_300_000n, // the block our records were first written in
-  alias: { fromRoot: "pcbx.eth", toRoot: "mergit.eth", fromKeyPrefix: "eth.pcbx.", toKeyPrefix: "eth.mergit." },
+  alias: { fromRoot: "pcbx.eth", toRoot: "fabswarm.eth", fromKeyPrefix: "eth.pcbx.", toKeyPrefix: "eth.fabswarm." },
 });
 ```
 
-`alias` lets the app keep calling its names `*.pcbx.eth` until the Mergit rename while the records live under the
+`alias` lets the app keep calling its names `*.pcbx.eth` until the FabSwarm rename while the records live under the
 real root; drop it after the rename.
 
 Public RPCs cap `eth_getLogs` (publicnode: 50,000 blocks per call), so history is read in windows of `maxLogRange`.
@@ -41,18 +41,28 @@ Public RPCs cap `eth_getLogs` (publicnode: 50,000 blocks per call), so history i
 
 | Name | Owner | Resolver (its only role holder) |
 |---|---|---|
-| `mergit.eth` | the operator (`PCBX_ENS_OPERATOR_KEY`) | the operator: the lists of manufacturers and designers, the library hash |
-| `mill.mergit.eth`, `sim.`, `verifier.`, `d1.`... | **that agent's own key** (a subname in our UserRegistry) | **that agent**: its rules, rate card, endpoint, address |
+| `fabswarm.eth` | the operator (`PCBX_ENS_OPERATOR_KEY`) | the operator: the lists of manufacturers and designers, the library hash |
+| `mill.fabswarm.eth`, `sim.`, `verifier.`, `d1.`... | **that agent's own key** (a subname in our UserRegistry) | **that agent**: its rules, rate card, endpoint, address |
 
 So only the mill's key can change the mill's rate card, and each change is a `TextUpdated` log whose block the client
 agent checks a quote against. The operator pays the gas but holds no role on any agent's resolver and no unregister
-role on the subregistry. As owner of `mergit.eth` it could still repoint the root at another subregistry; that would
+role on the subregistry. As owner of `fabswarm.eth` it could still repoint the root at another subregistry; that would
 be a public event on chain, and every agent's own resolver and history would stay as they are.
 
 ```
 pnpm ens:setup              # simulate the whole thing on live Sepolia (eth_simulateV1): no key, nothing sent
 pnpm ens:setup -- --send    # send it (PCBX_ENS_OPERATOR_KEY in .env.local, a little Sepolia ETH)
 ```
+
+**`fabswarm.eth` is already registered on Sepolia** (owner `0x36B2...a94a`, until Dec 2029). For a root that is already
+registered, the setup does not register anything. Its owner (`PCBX_ENS_OPERATOR_KEY` must be that wallet's key) points the
+name at our subregistry and root resolver (`ETHRegistry.setSubregistry` / `setResolver`): no fee, no commit, no 60 s wait.
+A root registered to someone else is refused with the owner's address. Without a key, the simulation runs as the name's
+real owner.
+
+Both paths were sent for real on Sepolia forks:
+- registering a free name;
+- adopting fabswarm.eth after moving it on the fork to a test operator, in 18 transactions. A rerun sends nothing.
 
 The simulation runs every transaction in two simulated blocks 61 s apart (the registrar's commit-reveal), then resolves
 every record through the Universal Resolver and compares it with what was written. It then proves the ownership: the operator

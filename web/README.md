@@ -200,10 +200,10 @@ PCBX_API_URL=http://localhost:8787 PCBX_PUBLIC_API_URL=https://api.<your-domain>
 
 # 3. publish both through one named tunnel (stable hostnames; a quick tunnel's URL changes on every restart)
 cloudflared tunnel login
-cloudflared tunnel create mergit
-cloudflared tunnel route dns mergit www.<your-domain>
-cloudflared tunnel route dns mergit api.<your-domain>
-cloudflared tunnel run --url http://localhost:3000 mergit   # or an ingress file mapping www -> :3000, api -> :8787
+cloudflared tunnel create fabswarm
+cloudflared tunnel route dns fabswarm www.<your-domain>
+cloudflared tunnel route dns fabswarm api.<your-domain>
+cloudflared tunnel run --url http://localhost:3000 fabswarm   # or an ingress file mapping www -> :3000, api -> :8787
 ```
 
 - **The control panel stays OFF on the public site.** Never set `PCBX_WEB_CONTROLS=1` on an instance a tunnel points

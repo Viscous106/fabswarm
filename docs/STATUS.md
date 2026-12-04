@@ -37,7 +37,7 @@ been connected**.
 | --- | --- | --- |
 | The mill's print payment on Hedera: the honest mill's card (min board 10 x 10 mm) refuses the 8 x 24 mm boards that win, so the live cycle ended "nothing was paid"; then the print, and the mirror-node event source live | decision on the mill's minimum size (Shreyansh: what the real machine can make) | one agreed number in `packages/core/src/cards.ts` and the seed |
 | Real x402 payments (`@x402/*`): the adapter exists, unwired; it also has a documented "must fix before wiring" (signed payload lives ~120 s, a verifier run can take 180 s) | facilitator not reachable | the same, plus the facilitator |
-| ENS on Sepolia: send `pnpm ens:setup -- --send` (names `mergit.eth`, one subname and resolver per agent) and run the agents with `PCBX_REGISTRY=ens` | not run live | the project name, a funded Sepolia key |
+| ENS on Sepolia: send `pnpm ens:setup -- --send` (names `fabswarm.eth`, one subname and resolver per agent) and run the agents with `PCBX_REGISTRY=ens` | not run live | the project name, a funded Sepolia key |
 | The real machine: measurements, pcb2gcode, commissioning, tunnel, filming | hardware | the machine and a person next to it |
 | Demo video, sponsor write-ups, logo/banner/screenshots, hosting | creative and decisions | both of you; rubrics appear at kickoff |
 | Team page, Classic-vs-Continuity question (the stake is paid) | yours | you |

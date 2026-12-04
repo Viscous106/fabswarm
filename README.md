@@ -15,7 +15,7 @@ Working name `pcbx`; the real name will replace it everywhere (`@pcbx/*`, `eth.p
 > to the winning designer. **Not done:** the honest mill's print payment (its card currently refuses the winning board size), the
 > print, and an x402 payments adapter that exists as a separate package, tested only against a local mock and not wired in. ENS (phase 3) is built: `PCBX_REGISTRY=ens` makes every agent
 > and the website read names, rules and rate cards straight from ENSv2 on Sepolia (reads checked live), and `pnpm ens:setup`
-> registers `mergit.eth` with one agent-owned subname and resolver per agent; it passes in a full simulation against live
+> registers `fabswarm.eth` with one agent-owned subname and resolver per agent; it passes in a full simulation against live
 > Sepolia state but has **not been sent** yet (it needs a funded Sepolia key). The Marlin driver for the real machine (an
 > Ender 3) is not written (the driver that exists is GRBL, tested on a fake serial port) and no machine has been connected.
 > What exists, what is unverified and what each person owns: [`docs/STATUS.md`](docs/STATUS.md), [`docs/LIVE-INTEGRATION.md`](docs/LIVE-INTEGRATION.md), `docs/sponsors/README.md`.
