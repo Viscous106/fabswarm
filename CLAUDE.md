@@ -68,6 +68,7 @@ Each message is a comment with a human line on top and a JSON payload; the sende
 - `pnpm -r test` and `pnpm -r typecheck` must pass on Linux **and Windows**. Tests that import modules in a child Node
   process must pass `pathToFileURL(path).href`, never a bare path; path assertions must not assume `/`; POSIX file-mode
   checks are skipped on `win32`. The chain e2e (`tests/e2e/chain-cycle`) needs Foundry (forge, anvil, solc 0.8.33).
+  `PCBX_E2E_ENS=1` adds the same cycle with the registry on ENS (an anvil fork of Sepolia; needs a Sepolia RPC).
 
 ## Architecture decisions
 
