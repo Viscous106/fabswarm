@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/app.ts"
+    ".": "./src/app.ts",
+    "./testing": "./src/testing.ts",
+    "./seed": "./registry.seed.json"
   },
   "scripts": {
     "start": "node src/main.ts",

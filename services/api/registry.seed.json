@@ -13,6 +13,11 @@
     },
     {
       "name": "pcbx.eth",
+      "key": "eth.pcbx.library",
+      "value": "0x7e45f8ec0dccad64f6decf24d121ca18aeb424e80566da33081f50b71e507234"
+    },
+    {
+      "name": "pcbx.eth",
       "key": "eth.pcbx.manufacturers",
       "value": "[\"mill.pcbx.eth\",\"sim.pcbx.eth\"]"
     },

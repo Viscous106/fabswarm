@@ -1,7 +1,7 @@
 // Start the market API: `pnpm -F @pcbx/api start`.
 // Env: PORT (8787), PCBX_DB (data/api.sqlite), PCBX_DEV_FAUCET=1 to enable /ledger/faucet,
 // PCBX_OPERATOR_TOKEN to allow registry writes over HTTP,
-// PCBX_VERIFIER_ADDRESS (required) = the only address allowed to post scores.
+// PCBX_HOST (127.0.0.1: the API has no authentication, keep it local), PCBX_VERIFIER_ADDRESS (required) = the only address allowed to post scores.
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { serve } from "@hono/node-server";
@@ -37,4 +37,7 @@ const app = createApp({
   faucet: process.env.PCBX_DEV_FAUCET === "1",
   operatorToken: process.env.PCBX_OPERATOR_TOKEN ?? "",
 });
-serve({ fetch: app.fetch, port }, (info) => console.log(`pcbx api listening on http://localhost:${info.port} (db: ${dbPath})`));
+// The phase-1 API has no authentication (anyone may move ledger funds or post scores), so it listens on localhost only
+// unless PCBX_HOST says otherwise. Do not expose it to a network you do not trust.
+const hostname = process.env.PCBX_HOST ?? "127.0.0.1";
+serve({ fetch: app.fetch, port, hostname }, (info) => console.log(`pcbx api listening on http://localhost:${info.port} (db: ${dbPath})`));

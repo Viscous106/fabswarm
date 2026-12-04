@@ -2,7 +2,9 @@
 import { describe, expect, test } from "vitest";
 import {
   commitment,
+  hashBytes,
   hashJson,
+  HttpFiles,
   HttpJobBoard,
   HttpRegistry,
   LedgerPayments,
@@ -28,6 +30,7 @@ function setup() {
     ...api,
     board: new HttpJobBoard(BASE, fetchApp),
     reg: new HttpRegistry(BASE, fetchApp),
+    files: new HttpFiles(BASE, fetchApp),
     payments: new LedgerPayments(BASE, fetchApp),
     verifier: new LedgerVerifier(BASE, fetchApp),
   };
@@ -121,5 +124,25 @@ describe("LedgerPayments and LedgerVerifier", () => {
   test("paying without funds throws RemoteError INSUFFICIENT_FUNDS", async () => {
     const s = setup();
     await expect(s.payments.pay(req(), CLIENT)).rejects.toMatchObject({ code: "INSUFFICIENT_FUNDS", status: 409 });
+  });
+});
+
+describe("HttpFiles", () => {
+  test("put returns the keccak hash of the bytes and get returns exactly those bytes", async () => {
+    const s = setup();
+    const bytes = new Uint8Array([0, 1, 2, 255, 128, 7]);
+    const hash = await s.files.put(bytes);
+    expect(hash).toBe(hashBytes(bytes));
+    expect(Array.from(await s.files.get(hash))).toEqual(Array.from(bytes));
+  });
+
+  test("get of an unknown hash is a RemoteError NOT_FOUND", async () => {
+    const s = setup();
+    await expect(s.files.get(`0x${"00".repeat(32)}`)).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+  });
+
+  test("put refuses an empty body with the API's code", async () => {
+    const s = setup();
+    await expect(s.files.put(new Uint8Array(0))).rejects.toMatchObject({ code: "EMPTY", status: 400 });
   });
 });

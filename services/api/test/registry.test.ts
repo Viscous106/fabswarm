@@ -54,6 +54,7 @@ describe("LocalRegistry", () => {
     expect(hashJson(JSON.parse(millText))).toBe(hashJson(mill)); // stored text is canonical
     expect(await registry.getText("sim.pcbx.eth", "agent-context")).toMatch(/^SIMULATED/);
     expect(await registry.getText("verifier.pcbx.eth", "eth.pcbx.verifier.price")).toBe("10000000");
+    expect(await registry.getText("pcbx.eth", "eth.pcbx.library")).toMatch(/^0x[0-9a-f]{64}$/); // Draft.library, checked against the image by a pipeline test
   });
 });
 
