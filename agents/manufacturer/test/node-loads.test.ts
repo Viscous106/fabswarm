@@ -1,0 +1,25 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, test } from "vitest";
+
+// vitest compiles TypeScript itself, so it accepts syntax Node's own type stripping rejects (enums, parameter
+// properties, namespaces). The services run under plain `node`, so load each module there.
+const src = fileURLToPath(new URL("../src/", import.meta.url));
+
+describe("every module loads under plain Node (type stripping)", () => {
+  for (const f of readdirSync(src).filter((n) => n.endsWith(".ts") && n !== "main.ts")) {
+    test(f, () => {
+      expect(() => execFileSync(process.execPath, ["--input-type=module", "-e", `await import(${JSON.stringify(src + f)})`], { stdio: "pipe" })).not.toThrow();
+    });
+  }
+});
+
+describe("main.ts", () => {
+  test("starts under plain Node and refuses a missing key with a message, not a stack trace", () => {
+    const r = spawnSync(process.execPath, [src + "main.ts", "--name", "mill.pcbx.eth", "--simulate"], { env: { PATH: process.env.PATH }, encoding: "utf8" });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/PCBX_AGENT_KEY/);
+    expect(r.stderr).not.toMatch(/at .*\.ts:\d+/);
+  });
+});
