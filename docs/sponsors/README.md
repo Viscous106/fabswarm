@@ -19,7 +19,10 @@ sponsor, so the real write-ups start from facts.
 | Piece | State |
 | --- | --- |
 | ENS-style record keys (`eth.pcbx.*`, `agent-endpoint[web]`, ...), versioned rate-card history, `RegistryPort` | built and tested against a local registry |
-| Live names and records on Sepolia (`EnsRegistry`) | **not done**: needs the project name (issue #15), a funded Sepolia key and network access |
+| `EnsRegistry` (`packages/adapter-ens`): reads through the Universal Resolver, history and block numbers from `TextUpdated` logs | built; **checked live** on Sepolia against an existing ENSv2 name |
+| `PCBX_REGISTRY=ens` in the kit, designers, manufacturers, verifier, autopilot and website | built and unit-tested; not yet run against our own names (they are not registered yet) |
+| `pnpm ens:setup`: `fabswarm.eth`, one subname and one resolver per agent, owned by that agent's key | **simulated** end to end against live Sepolia state (all transactions succeed, all records resolve, only the mill's key can change its rate card); **not sent**: needs a funded Sepolia key |
+| `pnpm ens:publish`: an agent changes its own record with its own key | built; needs the names above |
 
 ## What is real today
 
