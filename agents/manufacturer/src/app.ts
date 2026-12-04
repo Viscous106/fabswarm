@@ -322,7 +322,7 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
   // Write a journal step; the journal moves forward only, so reaching a state it is already at or past is a no-op.
   function reach(jobId: number, to: "started" | "milled" | "done", photoHash?: Hex): void {
     const cur = journal.get(jobId)?.state;
-    if (cur !== undefined && STEPS.indexOf(cur) >= STEPS.indexOf(to)) return;
+    if (cur !== undefined && cur !== "failed-before-motion" && STEPS.indexOf(cur) >= STEPS.indexOf(to)) return;
     if (to === "started") journal.started(jobId);
     else if (to === "milled") journal.milled(jobId);
     else journal.done(jobId, photoHash!);
@@ -355,6 +355,9 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
       return { kind: "refuse", reason: "the print journal is new, so it cannot tell whether the machine had already started this job (it may have been printing before the journal existed)" };
     }
     if (e.state === "started") return { kind: "refuse", reason: "the print journal says the machine had started it" };
+    if (e.state === "failed-before-motion") {
+      return { kind: "refuse", reason: `the print failed before any motion (${e.error}): check the bed, then release it with \`pnpm -F @pcbx/manufacturer journal release ${jobId} --bed-checked\`` };
+    }
     if (d.machine?.takePhoto) return { kind: "photo" };
     return { kind: "refuse", reason: "the print journal says it was milled (the cut finished) but not photographed, and this machine cannot take the photo on its own" };
   }
@@ -433,7 +436,18 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
           try {
             return await d.machine!.print(work.fab, { jobId, signal, onProgress });
           } catch (e) {
-            throw new Failure(errorCode(e, "PRINT_FAILED"), e);
+            const code = errorCode(e, "PRINT_FAILED");
+            // The driver proved nothing was sent to the machine: journal it, so after an operator's look at the bed the paid job
+            // can be released and printed again. Anything else stays `started` and needs the operator anyway.
+            if ((e as { motion?: unknown } | null)?.motion === "none") {
+              try {
+                journal.failedBeforeMotion(jobId, code);
+                console.error(`job ${jobId}: the print failed before any motion (${code}); the board is untouched. Check the bed, then: pnpm -F @pcbx/manufacturer journal release ${jobId} --bed-checked`);
+              } catch (je) {
+                console.error(`job ${jobId}: could not record 'failed-before-motion' in the print journal: ${je instanceof Error ? je.message : String(je)}`);
+              }
+            }
+            throw new Failure(code, e);
           }
         });
       }
@@ -484,12 +498,13 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
     const l = live.get(jobId);
     const e = journal.get(jobId);
     const active = completing.has(jobId);
-    const state: PrintStatus["state"] | null = l?.failed ? "failed" : e?.state === "done" ? "done" : e?.state === "milled" ? "milled" : e?.state === "started" ? "printing" : active ? "queued" : null;
+    const state: PrintStatus["state"] | null =
+      l?.failed || e?.state === "failed-before-motion" ? "failed" : e?.state === "done" ? "done" : e?.state === "milled" ? "milled" : e?.state === "started" ? "printing" : active ? "queued" : null;
     if (state === null) throw new HttpError(404, "NO_PRINT");
     const out: PrintStatus = { jobId, state };
     if (state === "failed") {
       out.milled = e?.state === "milled" || e?.state === "done";
-      out.error = l!.failed!;
+      out.error = l?.failed ?? e?.error ?? "PRINT_FAILED";
     }
     if (l?.progress && state !== "queued") out.progress = l.progress;
     if (e && e.state !== "done" && state !== "failed" && !active) out.interrupted = true;

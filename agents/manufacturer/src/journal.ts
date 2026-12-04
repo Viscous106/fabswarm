@@ -5,6 +5,11 @@
 //   started  written (and fsynced) right before the machine is told to print
 //   milled   written (and fsynced) the moment the machine reports the cut finished, before the photo
 //   done     the photo was taken and its hash is kept here BEFORE the job board is told, so a crash in between can finish the job
+//   failed-before-motion
+//            the print failed and the driver reported that NO G-code was ever sent (the toolpath was refused, a port did not open,
+//            the operator never armed): the board is untouched. Not retried automatically. An operator who has looked at the bed
+//            releases it with `pnpm -F @pcbx/manufacturer journal release <jobId> --bed-checked` (with the agent stopped: the
+//            journal lock guarantees it), which removes the entry so the paid job can print again.
 //
 // States only move forward. Every change is an atomic replace of the whole file: write a temp file, fsync it, rename it over the
 // journal, fsync the directory. All of it is synchronous on purpose: the caller (a progress callback of the machine) must not move
@@ -27,13 +32,15 @@ export class JournalError extends Error {
   }
 }
 
-export type JournalState = "started" | "milled" | "done";
+export type JournalState = "started" | "failed-before-motion" | "milled" | "done";
 export interface JournalEntry {
   state: JournalState;
   startedAt: number;
   milledAt?: number;
   doneAt?: number;
   photoHash?: `0x${string}`;
+  failedAt?: number; // failed-before-motion only
+  error?: string; // failed-before-motion only: the failure's code
 }
 
 // The file system operations the journal needs, as a seam so tests can crash between any two of them.
@@ -82,14 +89,18 @@ export const nodeJournalFs: JournalFs = {
 const Hash = z.string().regex(/^0x[0-9a-fA-F]{64}$/);
 const Time = z.number().int().nonnegative();
 const Entry = z
-  .strictObject({ state: z.enum(["started", "milled", "done"]), startedAt: Time, milledAt: Time.optional(), doneAt: Time.optional(), photoHash: Hash.optional() })
+  .strictObject({
+    state: z.enum(["started", "failed-before-motion", "milled", "done"]), startedAt: Time, milledAt: Time.optional(), doneAt: Time.optional(), photoHash: Hash.optional(),
+    failedAt: Time.optional(), error: z.string().regex(/^[A-Z][A-Z0-9_]{1,40}$/).optional(),
+  })
+  .refine((e) => (e.state === "failed-before-motion" ? e.failedAt !== undefined && e.error !== undefined && e.milledAt === undefined && e.doneAt === undefined && e.photoHash === undefined : e.failedAt === undefined && e.error === undefined))
   .refine((e) => (e.state === "started" ? e.milledAt === undefined && e.doneAt === undefined && e.photoHash === undefined : true))
   .refine((e) => (e.state === "milled" ? e.milledAt !== undefined && e.doneAt === undefined && e.photoHash === undefined : true))
   .refine((e) => (e.state === "done" ? e.milledAt !== undefined && e.doneAt !== undefined && e.photoHash !== undefined : true));
 const File = z.strictObject({ v: z.literal(1), legacyScanned: z.boolean(), jobs: z.record(z.string().regex(/^[1-9]\d{0,15}$/), Entry) });
 type FileData = { v: 1; legacyScanned: boolean; jobs: Record<string, JournalEntry> };
 
-const rank: Record<JournalState, number> = { started: 0, milled: 1, done: 2 };
+const rank: Record<Exclude<JournalState, "failed-before-motion">, number> = { started: 0, milled: 1, done: 2 };
 
 export class PrintJournal {
   private data: FileData;
@@ -170,9 +181,38 @@ export class PrintJournal {
     this.advance(jobId, "done", { doneAt: this.now(), photoHash });
   }
 
-  private advance(jobId: number, to: JournalState, fields: Partial<JournalEntry>): void {
+  // The print failed and the driver proved nothing moved (see @pcbx/machine motionOf). Only from `started`.
+  failedBeforeMotion(jobId: number, error: string): void {
+    if (!/^[A-Z][A-Z0-9_]{1,40}$/.test(error)) throw new JournalError("ILLEGAL", `job ${jobId}: the failure code must be an UPPER_CASE code`);
+    const cur = this.data.jobs[String(jobId)];
+    if (cur?.state === "failed-before-motion") return;
+    if (cur?.state !== "started") throw new JournalError("ILLEGAL", `job ${jobId} is ${cur?.state ?? "not in the journal"}; only a started job can fail before motion`);
+    this.commit({ ...this.data, jobs: { ...this.data.jobs, [String(jobId)]: { state: "failed-before-motion", startedAt: cur.startedAt, failedAt: this.now(), error } } });
+  }
+
+  // Operator only (journal-cli.ts, never an HTTP route or an agent action): forget a job whose board is known to be untouched, so
+  // the paid job can print again. `bedChecked` is the operator's statement that they looked at the machine. A milled or done job
+  // is never released: its board exists.
+  release(jobId: number, o: { bedChecked: boolean }): JournalEntry {
+    if (!o.bedChecked) throw new JournalError("ILLEGAL", "look at the machine bed first, then pass --bed-checked");
+    const cur = this.data.jobs[String(jobId)];
+    if (cur === undefined) throw new JournalError("ILLEGAL", `job ${jobId} is not in the print journal`);
+    if (cur.state === "milled" || cur.state === "done") throw new JournalError("ILLEGAL", `job ${jobId} is ${cur.state}: its board was cut, so it is never released to be cut again`);
+    const jobs = { ...this.data.jobs };
+    delete jobs[String(jobId)];
+    this.commit({ ...this.data, jobs });
+    return { ...cur };
+  }
+
+  // Every job in the journal (for the operator's `journal show`).
+  entries(): [number, JournalEntry][] {
+    return Object.entries(this.data.jobs).map(([k, v]) => [Number(k), { ...v }]);
+  }
+
+  private advance(jobId: number, to: Exclude<JournalState, "failed-before-motion">, fields: Partial<JournalEntry>): void {
     if (!Number.isSafeInteger(jobId) || jobId < 1) throw new JournalError("ILLEGAL", `bad job id ${String(jobId)}`);
     const cur = this.data.jobs[String(jobId)];
+    if (cur?.state === "failed-before-motion") throw new JournalError("ILLEGAL", `job ${jobId} failed before any motion; an operator must release it (journal release ${jobId} --bed-checked) before it can be printed`);
     if (cur === undefined) {
       if (to !== "started") throw new JournalError("ILLEGAL", `job ${jobId} cannot be ${to}: it never started`);
     } else {

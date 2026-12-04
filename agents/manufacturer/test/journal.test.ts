@@ -227,3 +227,51 @@ describe("PrintJournal: crash points", () => {
     }
   });
 });
+
+describe("PrintJournal: failed-before-motion and the operator's release (#25)", () => {
+  test("only a started job can fail before motion; it keeps its code; it cannot move on until released", () => {
+    let t = 0;
+    const j = PrintJournal.open(null, { now: () => (t += 10) });
+    expect(() => j.failedBeforeMotion(1, "UNSAFE_TOOLPATH")).toThrow(/not in the journal/);
+    j.started(1);
+    j.failedBeforeMotion(1, "UNSAFE_TOOLPATH");
+    expect(j.get(1)).toEqual({ state: "failed-before-motion", startedAt: 10, failedAt: 20, error: "UNSAFE_TOOLPATH" });
+    j.failedBeforeMotion(1, "UNSAFE_TOOLPATH"); // idempotent
+    expect(() => j.milled(1)).toThrow(/release/);
+    expect(() => j.started(1)).toThrow(/release/);
+    expect(() => j.failedBeforeMotion(1, "lower case")).toThrow(/UPPER_CASE/);
+    j.started(2);
+    j.milled(2);
+    expect(() => j.failedBeforeMotion(2, "X_Y")).toThrow(/only a started job/);
+  });
+
+  test("release needs the bed check, forgets started or failed-before-motion, and never a cut board", () => {
+    const j = PrintJournal.open(null);
+    j.started(1);
+    j.failedBeforeMotion(1, "NOT_READY");
+    expect(() => j.release(1, { bedChecked: false })).toThrow(/bed-checked/);
+    expect(j.release(1, { bedChecked: true }).error).toBe("NOT_READY");
+    expect(j.get(1)).toBeUndefined();
+    j.started(1); // printable again
+    j.started(2);
+    expect(j.release(2, { bedChecked: true }).state).toBe("started");
+    j.started(3);
+    j.milled(3);
+    expect(() => j.release(3, { bedChecked: true })).toThrow(/never released/);
+    j.done(3, PHOTO);
+    expect(() => j.release(3, { bedChecked: true })).toThrow(/never released/);
+    expect(() => j.release(9, { bedChecked: true })).toThrow(/not in the print journal/);
+  });
+
+  test("the new state survives a reopen, and a file with a malformed failure is refused", async () => {
+    const path = join(dir, "fbm.journal.json");
+    const j = PrintJournal.open(path);
+    j.started(4);
+    j.failedBeforeMotion(4, "IO");
+    expect(PrintJournal.open(path).get(4)).toMatchObject({ state: "failed-before-motion", error: "IO" });
+    await writeFile(path, JSON.stringify({ v: 1, legacyScanned: true, jobs: { "4": { state: "failed-before-motion", startedAt: 1 } } }));
+    expect(() => PrintJournal.open(path)).toThrow(JournalError);
+    await writeFile(path, JSON.stringify({ v: 1, legacyScanned: true, jobs: { "4": { state: "started", startedAt: 1, error: "IO" } } }));
+    expect(() => PrintJournal.open(path)).toThrow(JournalError);
+  });
+});

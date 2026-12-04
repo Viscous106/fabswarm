@@ -614,3 +614,51 @@ describe("the machine is only ever called after a FRESH `started` write", () => 
     expect(machine.prints).toEqual([]);
   });
 });
+
+describe("a print that fails before any motion (#25): journaled, never retried by itself, released by the operator", () => {
+  const noMotion = () => Object.assign(new Error("the toolpath was refused"), { code: "UNSAFE_TOOLPATH", motion: "none" });
+
+  test("journaled failed-before-motion with its code; the status says failed; the paid retry does not run the machine again", async () => {
+    const machine = new FakeMachine();
+    machine.fail = noMotion();
+    const r = await rig({ machine });
+    const { paymentRef } = await r.pay();
+    await r.m.settled();
+    expect(r.journal.get(r.s.jobId)).toMatchObject({ state: "failed-before-motion", error: "UNSAFE_TOOLPATH" });
+    expect(logged()).toMatch(new RegExp(`journal release ${r.s.jobId} --bed-checked`));
+    expect(await r.status(r.s.jobId)).toMatchObject({ code: 200, body: { state: "failed", milled: false, error: "UNSAFE_TOOLPATH" } });
+    await r.post(r.s.jobId, { [HEADERS.signature]: encodeHeader({ paymentRef }) });
+    await r.m.settled();
+    expect(machine.prints).toHaveLength(1);
+    // after a restart the status still comes from the journal
+    expect(await r.status(r.s.jobId, r.make())).toMatchObject({ body: { state: "failed", error: "UNSAFE_TOOLPATH" } });
+  });
+
+  test("resume refuses it, with the release command; after the operator's release the next resume prints the paid job", async () => {
+    const machine = new FakeMachine();
+    machine.fail = noMotion();
+    const r = await rig({ machine });
+    await r.pay();
+    await r.m.settled();
+    expect(await r.make().resume()).toBe(0);
+    expect(logged()).toMatch(/failed before any motion \(UNSAFE_TOOLPATH\).*journal release/);
+    expect(machine.prints).toHaveLength(1);
+    machine.fail = null; // the operator fixed the cause (e.g. the config), looked at the bed, and releases it
+    expect(r.journal.release(r.s.jobId, { bedChecked: true }).state).toBe("failed-before-motion");
+    const restarted = r.make();
+    expect(await restarted.resume()).toBe(1);
+    await restarted.settled();
+    expect(machine.prints).toHaveLength(2);
+    expect(r.journal.get(r.s.jobId)?.state).toBe("done");
+    expect((await r.s.board.getJob(r.s.jobId)).state).toBe("Done");
+  });
+
+  test("a failure where the machine may have moved stays 'started' (an operator must look at the bed)", async () => {
+    const machine = new FakeMachine();
+    machine.fail = Object.assign(new Error("Unknown command"), { code: "UNKNOWN_COMMAND", motion: "possible" });
+    const r = await rig({ machine });
+    await r.pay();
+    await r.m.settled();
+    expect(r.journal.get(r.s.jobId)?.state).toBe("started");
+  });
+});
