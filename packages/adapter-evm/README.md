@@ -16,7 +16,9 @@ Hashio URL and tinybar units are configuration. Built and tested against a local
   pass `units` explicitly. Conversions are exact or they throw.
 
 Signers: every port call names its actor; the adapter sends as that actor, so `accounts` must hold its key
-(`privateKeyToAccount(...)`), or name a node-managed address (anvil). Otherwise `NO_SIGNER`.
+(`privateKeyToAccount(...)`), or name a node-managed address (anvil). Otherwise `NO_SIGNER`. Transactions of one signer
+are sent one at a time (until the receipt) across every adapter instance in the process, so parallel calls never race
+for a nonce (`oneAtATime`, `test/sameSigner.test.ts`); two processes sharing a key are not covered.
 
 ```sh
 pnpm -F @pcbx/adapter-evm test       # needs forge, anvil and solc 0.8.33 on PATH; runs forge build first

@@ -34,6 +34,33 @@ export interface Clients {
   public: PublicClient;
   wallet: WalletClient;
   signer(actor: Address): Account | Address; // throws NO_SIGNER
+  // Runs fn (send a transaction and wait for its receipt) while no other transaction of `actor` on this chain is in
+  // flight in this process, whichever adapter instance sends it. See oneAtATime.
+  serial<T>(actor: Address, fn: () => Promise<T>): Promise<T>;
+}
+
+// One transaction at a time per (chain, signer), across every adapter instance in this process.
+// A locally signed transaction takes its nonce from eth_getTransactionCount("pending"). Two sends from the same key at
+// the same moment (the kit runs MCP tool calls in parallel; the verifier scores several designers at once; a board and
+// a payments adapter share the actor's key) read the same count, and the node refuses one as "nonce too low", which
+// surfaces as RPC_ERROR: for a payment, "maybe paid". Holding the queue until the receipt (not just the broadcast) also
+// covers nodes whose pending count lags until consensus (Hedera's relay has no mempool). Other processes using the same
+// key are not covered: give each running agent its own key.
+const inFlight = new Map<string, Promise<void>>();
+
+export async function oneAtATime<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = inFlight.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const tail = prev.then(() => gate); // never rejects: every link is a gate that only resolves
+  inFlight.set(key, tail);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (inFlight.get(key) === tail) inFlight.delete(key);
+  }
 }
 
 export function makeClients(cfg: ChainConfig): Clients {
@@ -52,5 +79,6 @@ export function makeClients(cfg: ChainConfig): Clients {
       if (!s) throw new ChainError("NO_SIGNER", 400, { message: `no key configured for ${actor}` });
       return s;
     },
+    serial: (actor, fn) => oneAtATime(`${cfg.chainId}:${String(actor).toLowerCase()}`, fn),
   };
 }

@@ -171,20 +171,22 @@ export class EvmJobBoard implements JobBoardPort {
     const account: Account | Address = this.c.signer(actor);
     // viem cannot type a call whose function name is a union; the ABI still checks names and the tests the args.
     const call = { address: this.cfg.contractAddress, abi: jobBoardAbi, functionName, args, account, ...(value !== undefined ? { value } : {}) } as never;
-    let hash: Hex;
-    try {
-      const { request } = await this.c.public.simulateContract(call);
-      hash = await this.c.wallet.writeContract({ ...(request as object), account, chain: this.c.chain } as never);
-    } catch (e) {
-      throw toRemoteError(e);
-    }
-    let receipt: TransactionReceipt;
-    try {
-      receipt = await this.c.public.waitForTransactionReceipt({ hash, confirmations: this.cfg.confirmations ?? 1 });
-    } catch (e) {
-      const err = toRemoteError(e);
-      throw new ChainError(err.code, err.status, { cause: e, txHash: hash });
-    }
+    // One transaction of this actor at a time (nonces): see oneAtATime in clients.ts.
+    const { hash, receipt } = await this.c.serial(actor, async () => {
+      let hash: Hex;
+      try {
+        const { request } = await this.c.public.simulateContract(call);
+        hash = await this.c.wallet.writeContract({ ...(request as object), account, chain: this.c.chain } as never);
+      } catch (e) {
+        throw toRemoteError(e);
+      }
+      try {
+        return { hash, receipt: await this.c.public.waitForTransactionReceipt({ hash, confirmations: this.cfg.confirmations ?? 1 }) };
+      } catch (e) {
+        const err = toRemoteError(e);
+        throw new ChainError(err.code, err.status, { cause: e, txHash: hash });
+      }
+    });
     if (receipt.status !== "success") {
       // Name the rule that failed by simulating again on the state that beat us (e.g. SETTLED when another
       // caller's finalize landed first). If the call would now succeed, all we can say is REVERTED.

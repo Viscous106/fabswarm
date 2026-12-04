@@ -49,14 +49,18 @@ export class ChainPayments implements PaymentsPort {
     const account = this.c.signer(payer);
     const to = hederaAccountToEvm(req.payTo);
     const value = toRpcValue(Number(req.amount), this.units); // throws BAD_AMOUNT above 2^53 instead of rounding
-    let hash: Hex;
-    try {
-      hash = await this.c.wallet.sendTransaction({ account, chain: this.c.chain, to, value, data: paymentMemo(req) });
-    } catch (e) {
-      throw toRemoteError(e);
-    }
-    const r = await this.c.public.waitForTransactionReceipt({ hash, confirmations: this.confirmations }).catch((e: unknown) => {
-      throw new ChainError(toRemoteError(e).code, undefined, { cause: e, txHash: hash });
+    // One transaction of this payer at a time (nonces): see oneAtATime in clients.ts.
+    const { hash, r } = await this.c.serial(payer, async () => {
+      let hash: Hex;
+      try {
+        hash = await this.c.wallet.sendTransaction({ account, chain: this.c.chain, to, value, data: paymentMemo(req) });
+      } catch (e) {
+        throw toRemoteError(e);
+      }
+      const r = await this.c.public.waitForTransactionReceipt({ hash, confirmations: this.confirmations }).catch((e: unknown) => {
+        throw new ChainError(toRemoteError(e).code, undefined, { cause: e, txHash: hash });
+      });
+      return { hash, r };
     });
     if (r.status !== "success") throw new ChainError("TX_FAILED", 409, { txHash: hash, message: "payment reverted" });
     return { paymentRef: hash };
