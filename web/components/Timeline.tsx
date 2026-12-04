@@ -6,6 +6,7 @@ import { CopyButton } from "./CopyButton.tsx";
 import { Hash } from "./Hash.tsx";
 import { Hbar } from "./Hbar.tsx";
 import { PartyName } from "./PartyName.tsx";
+import { txHref } from "../lib/server.ts";
 
 function ProofView({ proof }: { proof: Proof }) {
   if (proof.kind === "hash") {
@@ -17,6 +18,7 @@ function ProofView({ proof }: { proof: Proof }) {
     );
   }
   if (proof.kind === "ledgerTx") {
+    const explorer = txHref(proof.value);
     return (
       <span className="proof">
         <span className="proof__kind">ledger tx</span>
@@ -24,6 +26,11 @@ function ProofView({ proof }: { proof: Proof }) {
           {proof.value}
         </Link>
         <CopyButton text={proof.value} label={`Copy ledger transaction ${proof.value}`} />
+        {explorer ? (
+          <a className="proof__explorer" href={explorer} target="_blank" rel="noreferrer noopener">
+            explorer<span className="sr-only"> for {proof.value}</span>
+          </a>
+        ) : null}
       </span>
     );
   }

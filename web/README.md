@@ -11,6 +11,8 @@ HLD's constants (record keys, the `verifier.<root>` name rule, the ①–④ flo
 | `/flow` | Money flow: every Payment as from → to, reason, HBAR, tagged ①–④ and ↺; every refused quote as a red **REFUSED, no payment** row with the quoted and expected amounts; balances. |
 | `/m/[name]` | Any registry name: records, rules, rate card and its hash, **rate-card history** (block, value, what changed), the quotes it was checked on. |
 | `/kit` | Install instructions for the agent kit (Claude Code, Claude Desktop, Cursor; ChatGPT marked "later"), and the rule "Never pay an unverified quote." |
+| `/control` | **The control panel** (off unless `PCBX_WEB_CONTROLS=1`, localhost only): service health, post a job from a preset, watch its phases with a countdown, finalize, compare quotes against each rate card, pay a verified one, follow the print, an autopilot for the whole cycle, and a log of what it did. See "Control panel" below. |
+| `/stack` | Which adapters are active (local ledger, job board and registry in phase 1) and what phases 2 to 4 swap in. |
 | `/api/events` | Same-origin proxy of the API's SSE stream (`GET /events/stream`; the API sends no CORS headers). |
 
 **SIMULATED is always a red badge** wherever a name's `agent-context` record starts with `SIMULATED` (names in
@@ -23,7 +25,8 @@ pnpm install
 # the API (services/api), in another terminal:
 PCBX_DEV_FAUCET=1 PCBX_OPERATOR_TOKEN=demo-token PCBX_VERIFIER_ADDRESS=0x00000000000000000000000000000000000000fe \
   pnpm -F @pcbx/api start
-pnpm -F web dev            # http://localhost:3000
+pnpm -F web dev            # http://localhost:3000 (read-only site)
+pnpm -F web dev:local      # the same, bound to 127.0.0.1 only (use this with the control panel)
 pnpm -F web build && pnpm -F web start
 ```
 
@@ -32,8 +35,36 @@ pnpm -F web build && pnpm -F web start
 | `PCBX_API_URL` | `http://localhost:8787` | Where this server reads the market from |
 | `PCBX_PUBLIC_API_URL` | `PCBX_API_URL` | What a visitor's browser/shell can reach: file links and the copyable commands. Set it when the site reaches the API on a private address |
 | `PCBX_ROOT_NAME` | `pcbx.eth` | The registry's parent name (the lists live on it, the verifier is `verifier.<root>`) |
+| `PCBX_EXPLORER_TX_URL` | unset | A block-explorer template with `{tx}`, e.g. `https://hashscan.io/testnet/transaction/{tx}`. Set: every ledger or chain transaction reference on `/jobs/[id]` and `/flow` is a link. Unset (phase 1): none are. |
+| `PCBX_WEB_CONTROLS` | unset | `1` turns the control panel on. Anything else, or unset: `/control` only says how to enable it |
+| `PCBX_ENV_FILE` | `.env.local` here, then `../.env.local` | The env file with `PCBX_KEY_CLIENT` (what `pnpm keys` writes). Read on the server only |
+| `PCBX_KIT_HOME` | a new directory under the OS temp dir per run | The control panel's own kit home (budget file, lock). It never uses `~/.pcbx-kit` |
 
 Other port: `pnpm -F web exec next dev -p 3100`.
+
+## Control panel
+
+`/control` lets the owner drive the whole market by clicking, so a human can test every claim without a terminal.
+
+```
+DEMO_NO_WEB=1 make demo                      # terminal 1: API, verifier, mill, sim, three designers (no website)
+PCBX_WEB_CONTROLS=1 pnpm -F web dev:local    # terminal 2: the website with the panel on, bound to 127.0.0.1
+# open http://localhost:3000/control
+```
+
+(`make demo` without `DEMO_NO_WEB=1` also starts a website on :3000, but without the flag; stop it, or run the controlled one on another port with `pnpm -F web exec next dev -H 127.0.0.1 -p 3100`.)
+
+What to click: **Services** shows API, verifier and both manufacturers up or down (the sim carries the red SIMULATED badge) and what each designer last did. **Post job** (a preset draft, a bounty in HBAR, a window length in whole minutes) shows the job with a countdown to the current deadline and the designers' commit, reveal and score as they arrive. **Finalize** switches on when the score window closes (if no layout passed it offers **Refund bounty** instead). **Get quotes** lists each manufacturer's quoted amount next to the amount recomputed from its own rate card, with the refused one in red and its receipt; **Pay this quote** exists only on verified rows. After paying, the page follows the print to Done. **Run autopilot** does all of that on the server with the same rule as `scripts/src/autopilot.ts` (pay the cheapest quote that verified); only one run at a time. **Last actions** lists every step with its payment reference and links to `/jobs/[id]` and `/flow`.
+
+How it is kept safe:
+
+- Everything runs on the server (Next server actions, `app/control/actions.ts`) through the agent kit's client functions (`createCtx`, `postJob`, `getQuotes`, `payAndPrint`, `jobStatus`). Its budget guard and "never pay an unverified quote" apply unchanged, and its refusals (`BudgetError`, "does not verify") are shown word for word.
+- **Off unless `PCBX_WEB_CONTROLS=1`.** Then only for requests whose `Host`, `x-forwarded-for`, `x-forwarded-host`, `x-real-ip` and `Forwarded` are all loopback; anything else is refused.
+- Every mutation must pass: Next's own Origin-vs-Host check on server actions, then this site's own check (same Origin as Host, `Sec-Fetch-Site: same-origin`) and a per-process CSRF token printed into the page. Next does not expose the socket address, so the header checks are best effort: **run with `pnpm -F web dev:local` (`-H 127.0.0.1`)** so nothing off the machine can connect at all.
+- The client key is read from the env file on the server, handed to the kit, and never put in a response, the HTML or the bundle. All text leaving the server is redacted against every secret in the env file, and only messages (never stacks) are returned. `test/control-service.test.ts` scans results, the log, the autopilot state and the rendered forms for them.
+- The panel has its own kit home. Restarting the website starts a fresh budget file (like the autopilot script); if you keep the API database but restart the website, set `PCBX_KIT_HOME` to a fixed directory so earlier payments are remembered.
+- The autopilot is a background promise in the Node process: it needs a long-running server (`next dev` or `next start`), not a serverless host.
+- In phase 1 the simulated mill records the hash of its fab manifest as the print's "photo", so the page shows that hash, not an image.
 
 ## Fill it with data
 
@@ -60,7 +91,7 @@ prices on the receipts are computed from them. Everything else goes through the 
 ## Test it
 
 ```
-pnpm -F web test           # vitest: 186 tests in test/
+pnpm -F web test           # vitest: 401 tests in test/
 pnpm -F web typecheck
 pnpm -F web build
 pnpm -F web coverage       # lib/ only: ~98% statements, ~91% branches
@@ -70,7 +101,7 @@ The logic lives in `lib/` as pure functions, tested against typed fixtures in `t
 `timeline.ts` (`buildTimeline`), `money.ts` (HBAR formatting, ①–④ classification), `names.ts` (address → name book,
 SIMULATED detection), `quotes.ts` (receipts, headline), `flow.ts`, `board.ts`, `phases.ts`, `registry.ts`,
 `reports.ts`, `verifyCommand.ts`, `events.ts`, `format.ts`, `api.ts` (HTTP client over core's adapters),
-`loaders.ts` (what each page fetches, tested against an in-memory API). Components are thin and only render.
+`loaders.ts` (what each page fetches, tested against an in-memory API), `explorer.ts` (transaction links), and under `lib/control/` the control panel: `guard.ts` (flag, localhost, same-origin, CSRF), `secrets.ts`, `forms.ts` and `presets.ts`, `clock.ts` (countdown and phase), `quoteTable.ts` (the comparison and the autopilot rule), `health.ts`, `autopilot.ts`, `service.ts` (the guarded actions), `loaders.ts`, and `kit.ts` / `runtime.ts` (the wiring, not unit-tested; exercised by a real run). Components are thin and only render.
 
 ### By hand (what to click, what to expect)
 

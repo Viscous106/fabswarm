@@ -8,6 +8,8 @@ const LINKS = [
   { href: "/", label: "Jobs" },
   { href: "/flow", label: "Money flow" },
   { href: "/kit", label: "Agent kit" },
+  { href: "/control", label: "Control" },
+  { href: "/stack", label: "Stack" },
 ] as const;
 
 export function NavLinks({ manufacturers }: { manufacturers: { name: string; simulated: boolean }[] }) {

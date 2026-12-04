@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ApiDown, Empty } from "../../components/Empty.tsx";
 import { Hbar } from "../../components/Hbar.tsx";
 import { PartyName } from "../../components/PartyName.tsx";
+import { TxLink } from "../../components/TxLink.tsx";
 import { formatUtc } from "../../lib/format.ts";
 import type { FlowRow } from "../../lib/flow.ts";
 import { config, guard, loaders } from "../../lib/server.ts";
@@ -59,7 +60,7 @@ function Row({ row }: { row: FlowRow }) {
         <span>{row.title}</span> <span className="small muted">{row.reason}</span>
       </div>
       <div className="ledger__amount">{row.amount !== null ? <Hbar tinybars={row.amount} /> : null}</div>
-      <div className="ledger__tx mono">{row.txId}</div>
+      <div className="ledger__tx mono">{row.txId ? <TxLink tx={row.txId} /> : null}</div>
     </li>
   );
 }

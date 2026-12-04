@@ -5,6 +5,7 @@ import type { Receipt } from "../lib/quotes.ts";
 import { Hash } from "./Hash.tsx";
 import { Hbar } from "./Hbar.tsx";
 import { PartyName } from "./PartyName.tsx";
+import { TxLink } from "./TxLink.tsx";
 
 export interface BoardSource {
   features: Features;
@@ -37,7 +38,7 @@ export function ReceiptCard({ r, board }: { r: Receipt; board: BoardSource | nul
         ) : r.verdict === "paid" ? (
           <p className="stamp stamp--paid">
             <span>PAID {"②"}</span>
-            <span className="stamp__sub">{r.payment?.txId}</span>
+            <span className="stamp__sub">{r.payment ? <TxLink tx={r.payment.txId} /> : null}</span>
           </p>
         ) : (
           <p className="stamp stamp--accepted">

@@ -1,0 +1,120 @@
+"use client";
+
+import { startTransition, useActionState, useState, type FormEvent } from "react";
+import type { Policy } from "@pcbx/agent-kit";
+import { formatHbar } from "../../lib/money.ts";
+import type { Preset } from "../../lib/control/presets.ts";
+import type { ServerAction } from "./ActionForm.tsx";
+import { ResultView } from "./ActionForm.tsx";
+
+// Preset, bounty, window length: the same three fields drive "Post job" (you click through each step) and
+// "Run autopilot" (the server does the whole cycle). Both validate on the server against the kit's budget; the
+// limits shown here are the kit's own.
+export function PostJobForm({
+  csrf, presets, policy, action, autopilotAction, title, busy = false,
+}: {
+  csrf: string;
+  presets: readonly Preset[];
+  policy: Policy;
+  action: ServerAction;
+  autopilotAction?: ServerAction;
+  title: string;
+  busy?: boolean;
+}) {
+  const [post, runPost, posting] = useActionState(action, null);
+  const [auto, runAuto, starting] = useActionState(autopilotAction ?? action, null);
+  const errors = (post && !post.ok ? post.errors : undefined) ?? (auto && !auto.ok ? auto.errors : undefined) ?? {};
+  const pending = posting || starting;
+  // React clears a form after its action runs, which would wipe the choices just when they have to be corrected.
+  // Submitting the same FormData ourselves, in a transition, keeps them.
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const data = new FormData(e.currentTarget);
+    startTransition(() => (submitter?.dataset.kind === "autopilot" && autopilotAction ? runAuto(data) : runPost(data)));
+  };
+  const [preset, setPreset] = useState(presets[0]?.id ?? "");
+  const [bounty, setBounty] = useState("1");
+  const [minutes, setMinutes] = useState("1");
+  return (
+    <form className="ctl-form" action={runPost} onSubmit={submit} aria-labelledby="post-heading">
+      <h2 className="heading" id="post-heading">
+        {title}
+      </h2>
+      <input type="hidden" name="csrf" value={csrf} />
+
+      <fieldset className="ctl-presets" aria-describedby={errors.preset ? "err-preset" : undefined}>
+        <legend className="subheading">Draft</legend>
+        {presets.map((p) => (
+          <label key={p.id} className="ctl-preset">
+            <input type="radio" name="preset" value={p.id} checked={preset === p.id} onChange={() => setPreset(p.id)} />
+            <span className="ctl-preset__body">
+              <span className="ctl-preset__title">{p.title}</span>
+              <span className="small muted">{p.blurb}</span>
+            </span>
+          </label>
+        ))}
+        {errors.preset ? (
+          <p id="err-preset" className="ctl-error">
+            {errors.preset}
+          </p>
+        ) : null}
+      </fieldset>
+
+      <div className="ctl-fields">
+        <div className="ctl-field">
+          <label htmlFor="bounty">Bounty (HBAR)</label>
+          <input
+            id="bounty" name="bountyHbar" inputMode="decimal" autoComplete="off" value={bounty} onChange={(e) => setBounty(e.target.value)} required
+            aria-invalid={errors.bountyHbar ? true : undefined} aria-describedby={errors.bountyHbar ? "err-bounty" : "help-bounty"}
+          />
+          {errors.bountyHbar ? (
+            <p id="err-bounty" className="ctl-error">
+              {errors.bountyHbar}
+            </p>
+          ) : (
+            <p id="help-bounty" className="ctl-hint">
+              Kit limit {formatHbar(policy.maxBounty)} HBAR per job, {formatHbar(policy.maxPerDay)} HBAR per day.
+            </p>
+          )}
+        </div>
+        <div className="ctl-field">
+          <label htmlFor="minutes">Window length (whole minutes)</label>
+          <input
+            id="minutes" name="windowMinutes" inputMode="numeric" autoComplete="off" value={minutes} onChange={(e) => setMinutes(e.target.value)} required
+            aria-invalid={errors.windowMinutes ? true : undefined} aria-describedby={errors.windowMinutes ? "err-minutes" : "help-minutes"}
+          />
+          {errors.windowMinutes ? (
+            <p id="err-minutes" className="ctl-error">
+              {errors.windowMinutes}
+            </p>
+          ) : (
+            <p id="help-minutes" className="ctl-hint">
+              Applies to each of commit, reveal and score. The designers need about a minute each.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="ctl-buttons">
+        <button className="ctl-btn ctl-btn--primary" type="submit" disabled={pending}>
+          {posting ? "Posting…" : "Post job"}
+        </button>
+        {autopilotAction ? (
+          <button className="ctl-btn" type="submit" data-kind="autopilot" disabled={pending || busy} aria-describedby="why-autopilot">
+            {starting ? "Starting…" : "Run autopilot"}
+          </button>
+        ) : null}
+      </div>
+      {autopilotAction ? (
+        <p id="why-autopilot" className="ctl-hint">
+          {busy
+            ? "The autopilot is running. Only one run at a time."
+            : "Post job: you click through each step below. Run autopilot: the server posts, waits, finalizes, asks for quotes and pays the cheapest verified one."}
+        </p>
+      ) : null}
+      <ResultView state={post} />
+      {autopilotAction ? <ResultView state={auto} /> : null}
+    </form>
+  );
+}

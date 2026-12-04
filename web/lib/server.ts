@@ -2,6 +2,7 @@
 // Import this only from server components and route handlers.
 import { cache } from "react";
 import { ApiUnavailable, createApi } from "./api.ts";
+import { explorerTxUrl, parseExplorerTemplate } from "./explorer.ts";
 import { DEFAULT_ROOT_NAME } from "./keys.ts";
 import { createLoaders } from "./loaders.ts";
 
@@ -14,10 +15,15 @@ export const config = {
   // the website reaches the API on a private address.
   publicApiUrl: (process.env.PCBX_PUBLIC_API_URL ?? apiUrl).replace(/\/+$/, ""),
   rootName: process.env.PCBX_ROOT_NAME ?? DEFAULT_ROOT_NAME,
+  // PCBX_EXPLORER_TX_URL, e.g. https://hashscan.io/testnet/transaction/{tx}. Unset (phase 1): transactions are not linked.
+  explorer: parseExplorerTemplate(process.env.PCBX_EXPLORER_TX_URL),
 };
 
 export const api = createApi({ apiUrl: config.apiUrl });
 export const loaders = createLoaders(api, config, cache);
+
+// The block-explorer link for a ledger or chain transaction reference, or null when no explorer is configured.
+export const txHref = (tx: string): string | null => explorerTxUrl(config.explorer.template, tx);
 
 export const fileHref = (hash: string): string => `${config.publicApiUrl}/files/${encodeURIComponent(hash)}`;
 
