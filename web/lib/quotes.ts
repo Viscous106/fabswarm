@@ -1,7 +1,7 @@
 // The quote check, as a receipt per quote (HLD 6.6, diagram 03): what the manufacturer asked, what its own rate
 // card times the measured board comes to, and the verdict the client agent signed. The arithmetic is core's
 // price(), the same function the client agent and the manufacturer call, so the page recomputes rather than repeats.
-import { price, type BoardEvent, type Features, type RateCard } from "@pcbx/core";
+import { checkOrder, price, priceLines, type BoardEvent, type Features, type Order, type OrderIssue, type RateCard, type Rules } from "@pcbx/core";
 import { asQuote, type PaymentData, type QuoteEvent } from "./events.ts";
 import { formatHbar, parseTinybars } from "./money.ts";
 import { describeName, normalizeAccount, type NameBook, type Party } from "./names.ts";
@@ -17,12 +17,15 @@ export interface ReceiptInput {
   history: Readonly<Record<string, readonly CardVersion[]>>; // by manufacturer name, any order
   features: Features | null; // the winning board's measurements, from its verified report
   book: NameBook;
+  order: Order | null; // the draft's order (hash-checked); a v2 card prices it. null: the draft could not be read
+  jobRules: Rules | null; // the job's rules file (hash-checked): the declared spec
+  mfrRules: Readonly<Record<string, Rules | null>>; // each manufacturer's published rules, for the order check
 }
 
 export type Verdict = "refused" | "paid" | "accepted";
 
 export interface ReceiptLine {
-  key: "base" | "area" | "holes" | "layers";
+  key: string;
   label: string;
   calc: string | null; // "812 mm² × 0.01 HBAR per cm²"
   tinybars: number;
@@ -41,6 +44,7 @@ export interface Receipt {
   reasons: { code: string; text: string }[];
   arithmetic: { block: number; total: number; lines: ReceiptLine[] } | null;
   note: string | null; // why there is no arithmetic
+  issues: OrderIssue[]; // the order check against this manufacturer, recomputed here: surcharges, or why it cannot make it
   signer: string;
   signature: string;
   payment: { txId: string; amount: number } | null; // a print payment to this manufacturer for exactly the quoted amount
@@ -57,7 +61,7 @@ const REASONS: Record<string, string> = {
   CARD_STALE: "the quote used a rate card that is not the current one",
   AMOUNT: "the quoted amount is not rate card × board",
   PAY_TO: "payTo is not the manufacturer's registered account",
-  RULES: "the manufacturer's rules do not allow this job's rules",
+  RULES: "this manufacturer cannot make this order (its capability or its options)",
 };
 
 export const reasonText = (code: string): string => REASONS[code] ?? code;
@@ -73,7 +77,9 @@ export function buildReceipts(i: ReceiptInput): Receipt[] {
     const manufacturer = describeName(i.book, entry.manufacturer);
     const payment = findPayment(i.payments, manufacturer, amount);
     const over = amount !== null && entry.expected > 0 && amount > BigInt(entry.expected);
-    const { arithmetic, note } = recompute(entry.manufacturer, entry.expected, i);
+    const { arithmetic, note, card } = recompute(entry.manufacturer, entry.expected, i);
+    const mfrRules = i.mfrRules[entry.manufacturer] ?? null;
+    const issues = card && i.features && i.order && i.jobRules && mfrRules ? checkOrder({ card, features: i.features, order: i.order, jobRules: i.jobRules, mfrRules }) : [];
     return {
       seq: q.seq,
       at: entry.ts,
@@ -87,6 +93,7 @@ export function buildReceipts(i: ReceiptInput): Receipt[] {
       reasons: entry.reasons.map((code) => ({ code, text: reasonText(code) })),
       arithmetic,
       note,
+      issues,
       signer: entry.signer,
       signature: q.signature,
       payment,
@@ -108,33 +115,40 @@ function findPayment(payments: readonly PaymentData[], who: Party, quoted: bigin
 
 // Prices the winning board with each published version of the card, newest first, and keeps the one that gives
 // the amount the client agent logged: that is the card the verdict was made with, even if it changed since.
-function recompute(name: string, expected: number, i: ReceiptInput): Pick<Receipt, "arithmetic" | "note"> {
+// A v2 card prices the draft's order against the job's rules, as the agent did.
+function recompute(name: string, expected: number, i: ReceiptInput): Pick<Receipt, "arithmetic" | "note"> & { card: RateCard | null } {
   if (expected === 0) {
-    return { arithmetic: null, note: "the client agent logged no expected amount: the quote was unreadable or its rate card did not match" };
+    return { arithmetic: null, card: null, note: "the client agent logged no expected amount: the quote was unreadable, its rate card did not match, or the card cannot price this order" };
   }
   if (i.features === null) {
-    return { arithmetic: null, note: "the winning board's report could not be read, so the price cannot be recomputed here" };
+    return { arithmetic: null, card: null, note: "the winning board's report could not be read, so the price cannot be recomputed here" };
   }
   const versions = [...(i.history[name] ?? [])].sort((a, b) => b.block - a.block);
-  if (versions.length === 0) return { arithmetic: null, note: `${name} has no rate card in the registry` };
+  if (versions.length === 0) return { arithmetic: null, card: null, note: `${name} has no rate card in the registry` };
+  const ctx = i.order && i.jobRules ? { order: i.order, rules: i.jobRules } : undefined;
   for (const v of versions) {
+    const card = v.card;
+    if (card.v === 2 && !ctx) continue; // cannot price an order without the draft and the job's rules
     try {
-      const p = price(v.card, i.features);
-      if (p.total === expected) return { arithmetic: { block: v.block, total: p.total, lines: linesOf(v.card, i.features, p.breakdown) }, note: null };
+      const p = card.v === 1 ? price(card, i.features) : price(card, i.features, ctx!);
+      if (p.total === expected) return { arithmetic: { block: v.block, total: p.total, lines: linesOf(card, i.features, p.breakdown, ctx) }, card, note: null };
     } catch {
-      // unsafe arithmetic on a hostile card: not this version
+      // unsafe arithmetic on a hostile card, or an option it does not offer: not this version
     }
   }
-  return { arithmetic: null, note: `no published rate card for ${name} gives ${formatHbar(expected)} HBAR for this board` };
+  if (!ctx && versions.some((v) => v.card.v === 2)) return { arithmetic: null, card: null, note: "the job's draft or rules file could not be read, so the order cannot be priced here" };
+  return { arithmetic: null, card: null, note: `no published rate card for ${name} gives ${formatHbar(expected)} HBAR for this board` };
 }
 
-function linesOf(card: RateCard, f: Features, b: { base: number; area: number; holes: number; extraLayers: number }): ReceiptLine[] {
+// v1 keeps its four fixed lines; v2 uses core's own lines, the same explanation the agent and the manufacturer give.
+function linesOf(card: RateCard, f: Features, b: Record<string, number>, ctx: { order: Order; rules: Rules } | undefined): ReceiptLine[] {
+  if (card.v === 2) return ctx ? priceLines(card, f, ctx).map((l) => ({ key: l.key, label: l.label, calc: l.detail, tinybars: l.tinybars })) : [];
   const extra = Math.max(0, f.layers - 1);
   return [
-    { key: "base", label: "base", calc: null, tinybars: b.base },
-    { key: "area", label: "area", calc: `${f.areaMm2} mm² × ${formatHbar(card.perCm2)} HBAR per cm²`, tinybars: b.area },
-    { key: "holes", label: "holes", calc: `${f.holes} holes × ${formatHbar(card.perHole)} HBAR`, tinybars: b.holes },
-    { key: "layers", label: "extra layers", calc: `${extra} layers × ${formatHbar(card.perExtraLayer)} HBAR`, tinybars: b.extraLayers },
+    { key: "base", label: "base", calc: null, tinybars: b.base! },
+    { key: "area", label: "area", calc: `${f.areaMm2} mm² × ${formatHbar(card.perCm2)} HBAR per cm²`, tinybars: b.area! },
+    { key: "holes", label: "holes", calc: `${f.holes} holes × ${formatHbar(card.perHole)} HBAR`, tinybars: b.holes! },
+    { key: "layers", label: "extra layers", calc: `${extra} layers × ${formatHbar(card.perExtraLayer)} HBAR`, tinybars: b.extraLayers! },
   ];
 }
 

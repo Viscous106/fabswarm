@@ -1,9 +1,9 @@
-import type { BoardEvent } from "@pcbx/core";
+import { DEFAULT_ORDER, JLC_STYLE_CARD, JLC_STYLE_RULES, MILL_CARD as MILL_V2, MILL_RULES, type BoardEvent } from "@pcbx/core";
 import { describe, expect, it } from "vitest";
 import { asPayment, quotesOf } from "../lib/events.ts";
 import { buildNameBook } from "../lib/names.ts";
 import { buildReceipts, latestRefusal, quoteHeadline, reasonText, type CardVersion, type ReceiptInput } from "../lib/quotes.ts";
-import { CLIENT, SIGNATURE_SIM } from "./fixtures/addresses.ts";
+import { CLIENT, SIGNATURE_MILL, SIGNATURE_SIM } from "./fixtures/addresses.ts";
 import { EVENTS, eventsOf } from "./fixtures/events.ts";
 import { T0 } from "./fixtures/jobs.ts";
 import { MILL_CARD, NAME_RECORDS, SIM_CARD, WINNER_FEATURES } from "./fixtures/registry.ts";
@@ -24,6 +24,9 @@ function input(over: Partial<ReceiptInput> = {}): ReceiptInput {
     },
     features: WINNER_FEATURES,
     book,
+    order: null, // v1 cards price the board alone; the v2 tests pass an order
+    jobRules: null,
+    mfrRules: {},
     ...over,
   };
 }
@@ -206,5 +209,51 @@ describe("latestRefusal: the newest refused quote across all jobs, for the front
   it("is null when nothing was refused", () => {
     expect(latestRefusal(EVENTS.filter((e) => !(e.type === "QuoteLog" && e.data.ok === false)), book)).toBeNull();
     expect(latestRefusal([], book)).toBeNull();
+  });
+});
+
+describe("buildReceipts with v2 cards: the order is priced as a fab prices it, and checked", () => {
+  const log = (seq: number, manufacturer: string, ok: boolean, amount: string, expected: number, reasons: string[]): BoardEvent => ({
+    seq, type: "QuoteLog", jobId: 1, ts: T0 + seq,
+    data: { jobId: 1, manufacturer, ok, amount, expected, reasons, signer: CLIENT, ts: T0 + seq, signature: manufacturer.startsWith("sim") ? SIGNATURE_SIM : SIGNATURE_MILL },
+  });
+  const v2 = (events: BoardEvent[], over: Partial<ReceiptInput> = {}) =>
+    buildReceipts(
+      input({
+        quotes: quotesOf(events),
+        payments: [],
+        history: { "sim.pcbx.eth": [{ block: 1, card: JLC_STYLE_CARD }], "mill.pcbx.eth": [{ block: 1, card: MILL_V2 }] },
+        order: DEFAULT_ORDER,
+        jobRules: MILL_RULES,
+        mfrRules: { "sim.pcbx.eth": JLC_STYLE_RULES, "mill.pcbx.eth": MILL_RULES },
+        ...over,
+      }),
+    );
+
+  it("rebuilds each price from core's own lines: the fab's special offer, the mill's setup, milling and drilling", () => {
+    const [sim, mill] = v2([log(1, "sim.pcbx.eth", false, "56000000", 40_000_000, ["AMOUNT"]), log(2, "mill.pcbx.eth", true, "97856000", 97_856_000, [])]);
+    expect(sim!.verdict).toBe("refused");
+    expect(sim!.arithmetic?.lines).toEqual([{ key: "offer", label: "special price", calc: "5 boards up to 102 × 102 mm", tinybars: 40_000_000 }]);
+    expect(sim!.cheapest).toBe(true);
+    expect(mill!.arithmetic?.total).toBe(97_856_000);
+    expect(mill!.arithmetic?.lines.map((l) => [l.key, l.tinybars])).toEqual([["engineering", 60_000_000], ["board", 30_856_000], ["holes", 7_000_000]]);
+    expect(mill!.issues).toEqual([]);
+  });
+
+  it("shows the order check: an ENIG order is an extra at the fab and impossible at the mill", () => {
+    const order = { ...DEFAULT_ORDER, finish: "enig" as const };
+    const receipts = v2([log(1, "sim.pcbx.eth", false, "303800000", 217_000_000, ["AMOUNT"]), log(2, "mill.pcbx.eth", false, "97856000", 0, ["RULES"])], { order });
+    const by = (name: string) => receipts.find((r) => r.manufacturer.name === name);
+    const [sim, mill] = [by("sim.pcbx.eth"), by("mill.pcbx.eth")]; // receipts are sorted by amount: look them up by name
+    expect(sim!.issues).toEqual([{ code: "OPTION_FEE", severity: "extra", message: "ENIG finish costs extra" }]);
+    expect(sim!.arithmetic?.lines.find((l) => l.key === "finish")).toMatchObject({ label: "ENIG finish", tinybars: 177_000_000 });
+    expect(mill!.arithmetic).toBeNull();
+    expect(mill!.reasons).toEqual([{ code: "RULES", text: "this manufacturer cannot make this order (its capability or its options)" }]);
+  });
+
+  it("without the draft or the job's rules a v2 price cannot be rebuilt, and the receipt says why", () => {
+    const [mill] = v2([log(2, "mill.pcbx.eth", true, "97856000", 97_856_000, [])], { order: null });
+    expect(mill!.arithmetic).toBeNull();
+    expect(mill!.note).toMatch(/draft or rules file could not be read/);
   });
 });

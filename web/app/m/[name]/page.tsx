@@ -7,8 +7,8 @@ import { ApiDown } from "../../../components/Empty.tsx";
 import { Hash } from "../../../components/Hash.tsx";
 import { Hbar } from "../../../components/Hbar.tsx";
 import { formatUtc } from "../../../lib/format.ts";
-import { formatHbar } from "../../../lib/money.ts";
-import { cardChanges, describeRateCard, describeRules, rateCardHash } from "../../../lib/registry.ts";
+import { cardChanges, describePriceList, describeRateCard, describeRules, rateCardHash } from "../../../lib/registry.ts";
+import { PriceList } from "../../../components/PriceList.tsx";
 import { config, guard, loaders } from "../../../lib/server.ts";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const FIELD_LABEL: Record<string, string> = { base: "base", perCm2: "area, per cm²", perHole: "per hole", perExtraLayer: "per extra layer" };
+const fieldLabel = (f: string): string => FIELD_LABEL[f] ?? f.replace(/\./g, " › ");
 
 export default async function NamePage({ params }: Props) {
   const name = decodeURIComponent((await params).name);
@@ -169,10 +170,26 @@ export default async function NamePage({ params }: Props) {
           <h2 className="heading" id="card-heading">
             Rate card
           </h2>
-          <p className="prose muted">
-            A quote must equal this card applied to the measured board: <span className="mono">base + ceil(area mm² × per cm² ÷ 100) + holes × per hole + (layers − 1) × per extra layer</span>.
-          </p>
-          {p.card ? (
+          {p.card?.v === 2 ? (
+            <p className="prose muted">
+              Priced the way a PCB fab prices an order. The special price applies when the board, the quantity and every option qualify; otherwise an engineering
+              fee plus the board area times the quantity, at the rate for that quantity. Then each option&apos;s fee. A quote must equal this, for the job&apos;s own order.
+            </p>
+          ) : (
+            <p className="prose muted">
+              A quote must equal this card applied to the measured board: <span className="mono">base + ceil(area mm² × per cm² ÷ 100) + holes × per hole + (layers − 1) × per extra layer</span>.
+            </p>
+          )}
+          {p.card?.v === 2 ? (
+            <>
+              <PriceList list={describePriceList(p.card)} />
+              {p.cardHash ? (
+                <p className="small">
+                  Card hash, the <span className="mono">rateCardHash</span> a quote carries (keccak256 of the canonical JSON): <Hash value={p.cardHash} label="rate card hash" />
+                </p>
+              ) : null}
+            </>
+          ) : p.card ? (
             <>
               <dl className="spec">
                 {describeRateCard(p.card).map((row) => (
@@ -193,7 +210,7 @@ export default async function NamePage({ params }: Props) {
             </>
           ) : (
             <>
-              <p className="verdict--refused">This record is not a valid v1 rate card, so no quote can be checked against it. Raw value:</p>
+              <p className="verdict--refused">This record is not a valid rate card, so no quote can be checked against it. Raw value:</p>
               <CodeBlock code={p.cardRaw} title="eth.pcbx.pcb.ratecard" />
             </>
           )}
@@ -229,7 +246,7 @@ export default async function NamePage({ params }: Props) {
                     </p>
                     {changes.map((c) => (
                       <p className="change num" key={c.field}>
-                        {FIELD_LABEL[c.field] ?? c.field}: {formatHbar(c.from)} to {formatHbar(c.to)} HBAR
+                        {fieldLabel(c.field)}: {c.from} to {c.to}
                       </p>
                     ))}
                     <p className="mono muted" style={{ overflowWrap: "anywhere" }}>

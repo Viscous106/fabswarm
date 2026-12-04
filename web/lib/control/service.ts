@@ -10,6 +10,7 @@
 import { BudgetError, type PrintPurchase, type Policy, type QuoteEntry } from "@pcbx/agent-kit";
 import type { Draft, Hex, JobView } from "@pcbx/core";
 import { formatHbar } from "../money.ts";
+import { describeOrder } from "../order.ts";
 import { AutopilotBusy, AutopilotRunner, type AutopilotParams, type RunState } from "./autopilot.ts";
 import { countdownText, jobClock } from "./clock.ts";
 import { parsePostForm, type FieldErrors } from "./forms.ts";
@@ -109,9 +110,9 @@ export function createControlService(deps: ControlDeps) {
     if (!form.ok) return fail("INVALID", "Fix the highlighted fields.", form.errors);
     if (snap.library === null) return fail("NOT_SEEDED", "The registry has no eth.pcbx.library record: is the API seeded? Run `pnpm seed` with the API up.");
     try {
-      const draft = buildDraft(form.value.preset, snap.library);
+      const draft = buildDraft(form.value.preset, snap.library, form.value.order);
       const posted = await kit.postJob(draft, form.value.bountyTinybar, form.value.windowMinutes);
-      const message = `Posted job ${posted.jobId}: ${draft.title}, bounty ${formatHbar(form.value.bountyTinybar)} HBAR, ${form.value.windowMinutes} min per window.`;
+      const message = `Posted job ${posted.jobId}: ${draft.title}, ${describeOrder(form.value.order)}, bounty ${formatHbar(form.value.bountyTinybar)} HBAR, ${form.value.windowMinutes} min per window.`;
       note({ action: "Posted job", jobId: posted.jobId, ok: true, message, refs: [{ label: "ledger tx", value: posted.txRef }], via });
       return { ok: true, message, jobId: posted.jobId, post: posted };
     } catch (e) {

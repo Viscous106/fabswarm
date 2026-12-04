@@ -31,7 +31,7 @@
 // Everything else (ledger moves, commit-reveal, scores, signatures, quote verdicts) goes through the real API.
 import { randomBytes } from "node:crypto";
 import {
-  canonicalBytes, commitment, Draft, hashBytes, hashJson, mergeRules, price, quoteLogDigest, RateCard, Report, Rules,
+  canonicalBytes, commitment, Draft, hashBytes, hashJson, mergeRules, orderOf, price, quoteLogDigest, RateCard, Report, Rules,
   type Address, type Features, type Hex, type QuoteLogEntry,
 } from "@pcbx/core";
 import { keccak256, stringToBytes } from "viem";
@@ -153,7 +153,7 @@ const DRAFT = Draft.parse({
   limits: { maxWidth: 6000, maxHeight: 4000 },
 });
 
-async function sharedFiles(): Promise<{ draftHash: Hex; rulesHash: Hex; photoHash: Hex }> {
+async function sharedFiles(): Promise<{ draftHash: Hex; rulesHash: Hex; photoHash: Hex; rules: Rules }> {
   const rulesOf = async (name: string) => {
     const raw = await text(name, "eth.pcbx.pcb.rules");
     if (raw === null) throw new Error(`${name} has no eth.pcbx.pcb.rules record: is the registry seeded?`);
@@ -163,7 +163,7 @@ async function sharedFiles(): Promise<{ draftHash: Hex; rulesHash: Hex; photoHas
   const draftHash = await upload(canonicalBytes(DRAFT));
   const rulesHash = await upload(canonicalBytes(rules));
   const photoHash = await upload(stringToBytes("demo placeholder: the webcam photo of the finished board would be here"));
-  return { draftHash, rulesHash, photoHash };
+  return { draftHash, rulesHash, photoHash, rules };
 }
 
 // A layout and its report for one designer. Both are synthetic placeholders (see HONESTY above).
@@ -223,14 +223,15 @@ async function revealAndScore(jobId: number, entries: Entry[], verifierFee: numb
 
 // ---------------------------------------------------------------- the quote check (client agent)
 
-async function quoteCheck(jobId: number, winnerFeatures: Features) {
+async function quoteCheck(jobId: number, winnerFeatures: Features, jobRules: Rules) {
   const quotes: { name: string; quoted: number; expected: number; ok: boolean; reasons: string[] }[] = [];
   // The SIMULATED manufacturer charges its own card x 1.4 (HLD 6.6); the mill charges its card. Integer arithmetic only.
   const FACTOR: Record<string, [number, number]> = { [NAMES.sim]: [14, 10], [NAMES.mill]: [1, 1] };
   for (const name of [NAMES.sim, NAMES.mill]) {
     const raw = await text(name, "eth.pcbx.pcb.ratecard");
     if (raw === null) throw new Error(`${name} has no rate card`);
-    const expected = price(RateCard.parse(JSON.parse(raw)), winnerFeatures).total; // the client agent's recomputation
+    // the client agent's recomputation: the card applied to the board, for the draft's order, under the job's rules
+    const expected = price(RateCard.parse(JSON.parse(raw)), winnerFeatures, { order: orderOf(DRAFT), rules: jobRules }).total;
     const [num, den] = FACTOR[name]!;
     const quoted = Math.ceil((expected * num) / den); // what the manufacturer asks
     quotes.push({ name, quoted, expected, ok: quoted === expected, reasons: quoted === expected ? [] : ["AMOUNT"] });
@@ -308,7 +309,7 @@ async function main() {
   }
 
   const winner = entries1.reduce((a, b) => (b.features.areaMm2 < a.features.areaMm2 ? b : a));
-  const quotes = await quoteCheck(main1.jobId, winner.features);
+  const quotes = await quoteCheck(main1.jobId, winner.features, shared.rules);
   const mill = quotes.find((q) => q.name === NAMES.mill && q.ok);
   if (mill) await payAndPrint(main1.jobId, shared.photoHash, mill);
 

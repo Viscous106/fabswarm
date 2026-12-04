@@ -11,6 +11,7 @@ import { ReceiptCard } from "../../../components/ReceiptCard.tsx";
 import { StateChip } from "../../../components/StateChip.tsx";
 import { Timeline } from "../../../components/Timeline.tsx";
 import { describeAddress } from "../../../lib/names.ts";
+import { describeOrder } from "../../../lib/order.ts";
 import { quoteHeadline } from "../../../lib/quotes.ts";
 import { config, guard, loaders } from "../../../lib/server.ts";
 
@@ -35,7 +36,7 @@ export default async function JobPage({ params }: Props) {
     );
   }
   if (r.value === null) notFound();
-  const { job, steps, receipts, winnerReport, winnerReportHash, names } = r.value;
+  const { job, order, steps, receipts, winnerReport, winnerReportHash, names } = r.value;
 
   const board = winnerReport
     ? { features: winnerReport.report.features, reportHash: winnerReportHash, verified: winnerReport.verified }
@@ -115,6 +116,10 @@ export default async function JobPage({ params }: Props) {
               <dd>
                 <PartyName party={describeAddress(names, job.client)} />
               </dd>
+            </div>
+            <div className="facts__item">
+              <dt>Order</dt>
+              <dd>{order ? describeOrder(order) : <span className="muted">draft unreadable</span>}</dd>
             </div>
             <div className="facts__item">
               <dt>Draft</dt>

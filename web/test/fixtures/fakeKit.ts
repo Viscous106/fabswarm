@@ -34,8 +34,8 @@ export function fakeKit(over: Partial<Kit> = {}, job: JobView = { ...FRESH_JOB, 
     async getQuotes(jobId): Promise<QuoteEntry[]> {
       calls.push(`quotes:${jobId}`);
       return [
-        { manufacturer: "sim.pcbx.eth", amount: "54348000", req: null, verdict: { ok: false, expected: 38820000, reasons: ["AMOUNT"] } as QuoteEntry["verdict"] },
-        { manufacturer: "mill.pcbx.eth", amount: "67640000", req: null, verdict: { ok: true, expected: 67640000, reasons: [] } as QuoteEntry["verdict"] },
+        { manufacturer: "sim.pcbx.eth", amount: "54348000", req: null, verdict: { ok: false, expected: 38820000, reasons: ["AMOUNT"], issues: [] } as QuoteEntry["verdict"] },
+        { manufacturer: "mill.pcbx.eth", amount: "67640000", req: null, verdict: { ok: true, expected: 67640000, reasons: [], issues: [] } as QuoteEntry["verdict"] },
       ];
     },
     async payAndPrint(jobId, manufacturer): Promise<PrintPurchase> {

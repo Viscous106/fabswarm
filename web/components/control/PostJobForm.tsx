@@ -10,9 +10,19 @@ import { ResultView } from "./ActionForm.tsx";
 // Preset, bounty, window length: the same three fields drive "Post job" (you click through each step) and
 // "Run autopilot" (the server does the whole cycle). Both validate on the server against the kit's budget; the
 // limits shown here are the kit's own.
+// The order form's choices, passed in by the server page (so the browser bundle does not carry the core library).
+export interface OrderChoices {
+  quantities: readonly number[];
+  thicknesses: readonly number[]; // hundredths of a mm
+  finishes: readonly { value: string; label: string }[];
+  masks: readonly string[];
+  defaults: { qty: number; thickness: number; copper: number; finish: string; mask: string };
+}
+
 export function PostJobForm({
-  csrf, presets, policy, action, autopilotAction, title, busy = false,
+  csrf, presets, policy, action, autopilotAction, title, busy = false, choices,
 }: {
+  choices: OrderChoices;
   csrf: string;
   presets: readonly Preset[];
   policy: Policy;
@@ -36,6 +46,9 @@ export function PostJobForm({
   const [preset, setPreset] = useState(presets[0]?.id ?? "");
   const [bounty, setBounty] = useState("1");
   const [minutes, setMinutes] = useState("1");
+  const d = choices.defaults;
+  const [order, setOrder] = useState({ qty: String(d.qty), thickness: String(d.thickness), copper: String(d.copper), finish: d.finish, mask: d.mask });
+  const setO = (k: keyof typeof order) => (v: string) => setOrder((o) => ({ ...o, [k]: v }));
   return (
     <form className="ctl-form" action={runPost} onSubmit={submit} aria-labelledby="post-heading">
       <h2 className="panel-title" id="post-heading">
@@ -63,6 +76,71 @@ export function PostJobForm({
             {errors.preset}
           </p>
         ) : null}
+      </fieldset>
+
+      <fieldset className="ctl-order" aria-describedby={errors.order ? "err-order" : "help-order"}>
+        <legend className="subheading">Order</legend>
+        <div className="ctl-fields ctl-fields--order">
+          <div className="ctl-field">
+            <label htmlFor="qty">Quantity</label>
+            <select id="qty" name="qty" value={order.qty} onChange={(e) => setO("qty")(e.target.value)}>
+              {choices.quantities.map((q) => (
+                <option key={q} value={q}>
+                  {q} boards
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="ctl-field">
+            <label htmlFor="thickness">Thickness</label>
+            <select id="thickness" name="thickness" value={order.thickness} onChange={(e) => setO("thickness")(e.target.value)}>
+              {choices.thicknesses.map((t) => (
+                <option key={t} value={t}>
+                  {(t / 100).toFixed(1)} mm
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="ctl-field">
+            <label htmlFor="copper">Copper</label>
+            <select id="copper" name="copper" value={order.copper} onChange={(e) => setO("copper")(e.target.value)}>
+              <option value="1">1 oz</option>
+              <option value="2">2 oz</option>
+            </select>
+          </div>
+          <div className="ctl-field">
+            <label htmlFor="finish">Surface finish</label>
+            <select id="finish" name="finish" value={order.finish} onChange={(e) => setO("finish")(e.target.value)}>
+              {choices.finishes.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="ctl-masks" role="radiogroup" aria-label="Solder mask">
+          <span className="ctl-masks__label">Solder mask</span>
+          {choices.masks.map((m) => (
+            <label key={m} className="ctl-mask">
+              <input type="radio" name="mask" value={m} checked={order.mask === m} onChange={() => setO("mask")(m)} />
+              <span className="ctl-mask__body">
+                <span className={`ctl-mask__swatch ctl-mask__swatch--${m}`} aria-hidden="true" />
+                {m === "none" ? "none" : m}
+              </span>
+            </label>
+          ))}
+        </div>
+        {errors.order ? (
+          <p id="err-order" className="ctl-error">
+            {errors.order}
+          </p>
+        ) : (
+          <p id="help-order" className="ctl-hint">
+            Checked like a fab checks an order: a manufacturer that does not offer an option will not quote, and options with a fee are priced in. The mill makes
+            bare boards only (no finish, no mask), at most 10 per order.
+          </p>
+        )}
       </fieldset>
 
       <div className="ctl-fields">

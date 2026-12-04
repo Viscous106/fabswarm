@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cardChanges, describeRateCard, describeRules, parseCardHistory, parseRateCard, parseRules, rateCardHash } from "../lib/registry.ts";
+import { JLC_STYLE_CARD, MILL_CARD as MILL_V2 } from "@pcbx/core";
+import { cardChanges, describePriceList, describeRateCard, describeRules, parseCardHistory, parseRateCard, parseRules, rateCardHash } from "../lib/registry.ts";
 import { MILL_CARD, SIM_CARD } from "./fixtures/registry.ts";
 
 const rules = { v: 1, layers: 1, minTrack: 40, minClearance: 40, minDrill: 80, edgeClearance: 100, maxWidth: 10000, maxHeight: 7500 };
@@ -49,8 +50,8 @@ describe("parseCardHistory", () => {
 describe("cardChanges: what a new version of a card changed", () => {
   it("lists the fields that differ", () => {
     expect(cardChanges(MILL_CARD, { ...MILL_CARD, perCm2: 2500000, base: 60000000 })).toEqual([
-      { field: "base", from: 50000000, to: 60000000 },
-      { field: "perCm2", from: 2000000, to: 2500000 },
+      { field: "base", from: "0.5 HBAR", to: "0.6 HBAR" },
+      { field: "perCm2", from: "0.02 HBAR", to: "0.025 HBAR" },
     ]);
   });
   it("is empty for an identical card, and for the first version", () => {
@@ -78,5 +79,55 @@ describe("describeRateCard and describeRules turn records into labelled values",
       { key: "maxWidth", label: "max width", value: "100.00 mm" },
       { key: "maxHeight", label: "max height", value: "75.00 mm" },
     ]);
+  });
+});
+
+describe("v2 cards: read like a fab's price list", () => {
+  it("parses the seeded v2 cards", () => {
+    expect(parseRateCard(JSON.stringify(JLC_STYLE_CARD))).toEqual(JLC_STYLE_CARD);
+    expect(parseRateCard(JSON.stringify(MILL_V2))).toEqual(MILL_V2);
+  });
+
+  it("the JLC-style card: its special offer, its price by quantity, what each option costs and what it takes", () => {
+    const l = describePriceList(JLC_STYLE_CARD);
+    expect(l.offer).toEqual({
+      title: "Special price, boards up to 102 × 102 mm",
+      rows: [
+        { label: "5 boards", value: "0.4 HBAR", note: "kept only while every option chosen keeps it" },
+        { label: "10 boards", value: "0.5 HBAR", note: "kept only while every option chosen keeps it" },
+      ],
+    });
+    expect(l.tiers.map((t) => [t.label, t.value])).toEqual([
+      ["1 to 49 boards", "0.4 HBAR + 9.65 HBAR per m²"],
+      ["50+ boards", "1.08 HBAR + 7.46 HBAR per m²"],
+    ]);
+    const finish = l.options.find((g) => g.group === "Surface finish")!.rows;
+    expect(finish.find((r) => r.label === "ENIG finish")).toEqual({ label: "ENIG finish", value: "+ 1.77 HBAR", note: null });
+    expect(finish.find((r) => r.label === "HASL finish")!.value).toBe("included");
+    const thickness = l.options.find((g) => g.group === "Board thickness")!.rows;
+    expect(thickness.find((r) => r.label === "2.0 mm thick")).toEqual({ label: "2.0 mm thick", value: "+ 2.9 HBAR", note: "loses the special price" });
+    expect(l.limits.map((r) => r.value)).toEqual(["3 × 3 mm", "670 × 600 mm", "up to 100,000"]);
+    expect(l.surcharges).toEqual([{ label: "holes below 0.3 mm", value: "+ 1.737 HBAR", note: "when the job allows them" }]);
+  });
+
+  it("the mill: no offer, one tier, bare boards only, drilling per hole", () => {
+    const l = describePriceList(MILL_V2);
+    expect(l.offer).toBeNull();
+    expect(l.options.map((g) => g.rows.map((r) => r.label))).toEqual([["1.6 mm thick"], ["1 oz copper"], ["bare copper (no finish)"], ["no solder mask"]]);
+    expect(l.surcharges).toEqual([{ label: "drilling", value: "0.001 HBAR", note: "per hole, per board" }]);
+  });
+
+  it("changes between v2 versions name the nested field, in HBAR or mm", () => {
+    const next = { ...MILL_V2, tiers: [{ ...MILL_V2.tiers[0]!, engineering: 70_000_000 }], limits: { ...MILL_V2.limits, maxWidth: 12000 } };
+    expect(cardChanges(MILL_V2, next)).toEqual([
+      { field: "limits.maxWidth", from: "100.00 mm", to: "120.00 mm" },
+      { field: "tiers[0].engineering", from: "0.6 HBAR", to: "0.7 HBAR" },
+    ]);
+  });
+
+  it("a v1 card replaced by a v2 card lists what appeared and vanished", () => {
+    const c = cardChanges(MILL_CARD, MILL_V2);
+    expect(c.find((x) => x.field === "base")).toEqual({ field: "base", from: "0.5 HBAR", to: "absent" });
+    expect(c.find((x) => x.field === "tiers[0].engineering")).toEqual({ field: "tiers[0].engineering", from: "absent", to: "0.6 HBAR" });
   });
 });

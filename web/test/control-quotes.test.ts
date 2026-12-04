@@ -14,7 +14,7 @@ const book = buildNameBook(NAME_RECORDS);
 const history = { "sim.pcbx.eth": [{ block: 1, card: SIM_CARD }], "mill.pcbx.eth": [{ block: 1, card: MILL_CARD }] };
 const receiptsOf = (events: BoardEvent[], payments = true): Receipt[] => {
   const quotes = quotesOf(events);
-  return buildReceipts({ quotes, payments: payments ? events.flatMap((e) => (e.type === "Payment" ? [{ txId: String(e.data.txId), from: String(e.data.from), to: String(e.data.to), amount: Number(e.data.amount), reason: String(e.data.reason), memo: null }] : [])) : [], history, features: WINNER_FEATURES, book });
+  return buildReceipts({ quotes, payments: payments ? events.flatMap((e) => (e.type === "Payment" ? [{ txId: String(e.data.txId), from: String(e.data.from), to: String(e.data.to), amount: Number(e.data.amount), reason: String(e.data.reason), memo: null }] : [])) : [], history, features: WINNER_FEATURES, book, order: null, jobRules: null, mfrRules: {} });
 };
 const quoteLog = (seq: number, manufacturer: string, ok: boolean, amount: string, expected: number, reasons: string[]): BoardEvent => ({
   seq, type: "QuoteLog", jobId: 1, ts: T0 + seq,

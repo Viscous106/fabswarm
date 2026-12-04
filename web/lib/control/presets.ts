@@ -1,7 +1,7 @@
 // The drafts the owner can post with one click. Each uses only footprints of the pinned library
 // (pipeline/library/manifest.json, mirrored by core's LIBRARY_FOOTPRINTS), and the tests check that every one passes
 // core's Draft schema. Lengths are hundredths of a millimetre (6000 = 60 mm).
-import { Draft, type Hex } from "@pcbx/core";
+import { DEFAULT_ORDER, Draft, type Hex, type Order } from "@pcbx/core";
 
 export interface Preset {
   id: string;
@@ -53,8 +53,11 @@ export const PRESETS: readonly Preset[] = [
   },
 ];
 
-export function buildDraft(id: string, library: Hex): Draft {
+// The default order is left out of the draft, so a default draft is byte-for-byte (and hash-for-hash) the one the
+// autopilot script and the end-to-end test post.
+export function buildDraft(id: string, library: Hex, order: Order = DEFAULT_ORDER): Draft {
   const p = PRESETS.find((x) => x.id === id);
   if (!p) throw new Error(`unknown preset ${JSON.stringify(id)}`);
-  return Draft.parse({ v: 1, title: p.title, library, parts: p.parts, nets: p.nets, limits: p.limits });
+  const isDefault = (Object.keys(DEFAULT_ORDER) as (keyof Order)[]).every((k) => order[k] === DEFAULT_ORDER[k]);
+  return Draft.parse({ v: 1, title: p.title, library, parts: p.parts, nets: p.nets, limits: p.limits, ...(isDefault ? {} : { order }) });
 }

@@ -2705,3 +2705,231 @@ li[id] {
 .spec + .small {
   margin-top: var(--space-3);
 }
+
+/* ---------- Order check on a receipt ---------- */
+.receipt__issues {
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-muted);
+  border: 1px dashed var(--color-control-border);
+}
+.receipt__issues-title {
+  margin: 0 0 var(--space-1);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-primary-strong);
+}
+.receipt__issues ul {
+  display: grid;
+  gap: 4px;
+  font-size: 0.95rem;
+}
+.receipt__issue-kind {
+  display: inline-block;
+  min-width: 5.5em;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 1px 8px;
+  margin-right: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-tint);
+  color: var(--color-primary-strong);
+  text-align: center;
+}
+.receipt__issue--reject {
+  color: var(--color-destructive-strong);
+}
+.receipt__issue--reject .receipt__issue-kind {
+  background: var(--color-destructive-strong);
+  color: #fff;
+}
+
+/* ---------- A v2 rate card as a price list ---------- */
+.pricelist {
+  display: grid;
+  gap: var(--space-4);
+}
+@media (min-width: 700px) {
+  .pricelist {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.pricelist__card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-tint-deep);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  box-shadow: var(--shadow-1);
+  min-width: 0;
+}
+.pricelist__card--offer {
+  grid-column: 1 / -1;
+  border: 2px solid var(--color-primary-strong);
+  background: var(--color-tint);
+}
+.pricelist__title {
+  font: 700 1.7rem/1 var(--font-heading);
+  margin: 0 0 var(--space-3);
+}
+.pricelist__rows {
+  display: grid;
+  gap: var(--space-2);
+}
+.pricelist__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--space-3);
+  align-items: baseline;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-tint-deep);
+}
+.pricelist__row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.pricelist__row dt {
+  font-weight: 600;
+}
+.pricelist__row dd {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+}
+.pricelist__value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pricelist__value--free {
+  color: var(--color-success);
+}
+.pricelist__note {
+  font-size: 0.82rem;
+  color: var(--color-text-soft);
+}
+/* A v2 price list needs the page's width: the rules above it, the list below, both full width. */
+.split:has(.pricelist) {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1100px) {
+  .pricelist {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.pricelist__row dt {
+  min-width: 7em;
+}
+.pricelist__rows--stacked .pricelist__row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pricelist__rows--stacked .pricelist__row dd {
+  justify-items: start;
+  text-align: left;
+}
+.pricelist__rows--stacked .pricelist__value {
+  white-space: normal;
+}
+
+/* ---------- The order form (control panel) ---------- */
+.ctl-order {
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--space-5);
+  min-width: 0;
+}
+.ctl-order legend {
+  padding: 0;
+  margin-bottom: var(--space-3);
+}
+.ctl-fields--order {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 900px) {
+  .ctl-fields--order {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.7fr); /* the finish names are the longest */
+  }
+}
+.ctl-field select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  font: inherit;
+  color: inherit;
+  border: 2px solid var(--color-control-border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease-out);
+}
+.ctl-field select:hover {
+  border-color: var(--color-foreground);
+}
+.ctl-field select:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+  border-color: var(--color-accent);
+}
+.ctl-masks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.ctl-masks__label {
+  font-weight: 700;
+  margin-right: var(--space-2);
+}
+.ctl-mask {
+  position: relative;
+}
+.ctl-mask input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.ctl-mask__body {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 14px 4px 8px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--color-control-border);
+  background: #fff;
+  font-weight: 600;
+  text-transform: capitalize;
+  transition: border-color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out);
+}
+.ctl-mask:hover .ctl-mask__body {
+  border-color: var(--color-accent);
+}
+.ctl-mask input:checked + .ctl-mask__body {
+  border-color: var(--color-accent);
+  background: var(--color-info-bg);
+}
+.ctl-mask input:focus-visible + .ctl-mask__body {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.ctl-mask__swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.25);
+}
+.ctl-mask__swatch--none {
+  background: linear-gradient(135deg, #d97706, #fbbf24); /* bare copper */
+}
+.ctl-mask__swatch--green { background: #166534; }
+.ctl-mask__swatch--red { background: #b91c1c; }
+.ctl-mask__swatch--yellow { background: #eab308; }
+.ctl-mask__swatch--blue { background: #1d4ed8; }
+.ctl-mask__swatch--white { background: #fff; }
+.ctl-mask__swatch--black { background: #0f172a; }
+.ctl-mask__swatch--purple { background: #6b21a8; }

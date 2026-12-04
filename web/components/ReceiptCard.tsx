@@ -101,6 +101,19 @@ export function ReceiptCard({ r, board }: { r: Receipt; board: BoardSource | nul
         </ul>
       ) : null}
 
+      {r.issues.length > 0 ? (
+        <div className="receipt__issues">
+          <p className="receipt__issues-title">Order check</p>
+          <ul aria-label="Order check">
+            {r.issues.map((x) => (
+              <li key={`${x.code}-${x.message}`} className={x.severity === "reject" ? "receipt__issue receipt__issue--reject" : "receipt__issue"}>
+                <span className="receipt__issue-kind">{x.severity === "reject" ? "cannot make" : x.code === "NO_OFFER" ? "price" : "extra"}</span> {x.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       <footer className="receipt__sig">
         {board?.reportHash ? (
           <p>

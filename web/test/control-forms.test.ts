@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Draft, LIBRARY_FOOTPRINTS, LIBRARY_PADS, type Hex } from "@pcbx/core";
+import { DEFAULT_ORDER, Draft, LIBRARY_FOOTPRINTS, LIBRARY_PADS, type Hex } from "@pcbx/core";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_POLICY } from "@pcbx/agent-kit";
 import { buildDraft, DEFAULT_PRESET, PRESETS } from "../lib/control/presets.ts";
@@ -73,7 +73,7 @@ describe("parsePostForm: validated against the kit's budget before anything is s
   const good = { preset: "sensor-led", bountyHbar: "3", windowMinutes: "1" };
 
   it("accepts a good form", () => {
-    expect(parsePostForm(good, ctx)).toEqual({ ok: true, value: { preset: "sensor-led", bountyTinybar: 300_000_000, windowMinutes: 1 } });
+    expect(parsePostForm(good, ctx)).toEqual({ ok: true, value: { preset: "sensor-led", bountyTinybar: 300_000_000, windowMinutes: 1, order: DEFAULT_ORDER } });
   });
 
   it("rejects an unknown preset", () => {
@@ -121,5 +121,27 @@ describe("parsePostForm: validated against the kit's budget before anything is s
 
   it("treats missing fields as empty", () => {
     expect(parsePostForm({}, ctx).ok).toBe(false);
+  });
+});
+
+describe("the order form, like a fab's quote page", () => {
+  const ctx = { policy: { maxPerBoard: 200_000_000, maxPerDay: 1_000_000_000, maxBounty: 500_000_000, askHumanAbove: 200_000_000 }, spentToday: 0 };
+  const good = { preset: "sensor-led", bountyHbar: "3", windowMinutes: "1" };
+
+  it("reads quantity, thickness, copper, finish and mask", () => {
+    const r = parsePostForm({ ...good, qty: "10", thickness: "120", copper: "2", finish: "enig", mask: "black" }, ctx);
+    expect(r).toMatchObject({ ok: true, value: { order: { qty: 10, thickness: 120, copper: 2, finish: "enig", mask: "black" } } });
+  });
+
+  it("refuses values no fab offers, and says which", () => {
+    const r = parsePostForm({ ...good, thickness: "150", finish: "gold", qty: "0" }, ctx);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.order).toMatch(/qty.*thickness.*finish/s);
+  });
+
+  it("a default order is left out of the draft (the same bytes as before), any other order is part of it", () => {
+    expect("order" in buildDraft("sensor-led", LIB)).toBe(false);
+    expect("order" in buildDraft("sensor-led", LIB, DEFAULT_ORDER)).toBe(false);
+    expect(buildDraft("sensor-led", LIB, { ...DEFAULT_ORDER, qty: 10 }).order).toEqual({ ...DEFAULT_ORDER, qty: 10 });
   });
 });

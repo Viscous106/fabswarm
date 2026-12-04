@@ -11,6 +11,7 @@ import { AutopilotPanel } from "../../components/control/AutopilotPanel.tsx";
 import { DisabledNotice } from "../../components/control/DisabledNotice.tsx";
 import { JobPanel } from "../../components/control/JobPanel.tsx";
 import { PostJobForm } from "../../components/control/PostJobForm.tsx";
+import { ORDER_CHOICES } from "../../lib/control/orderChoices.ts";
 import { ServiceStrip } from "../../components/control/ServiceStrip.tsx";
 import { PRESETS } from "../../lib/control/presets.ts";
 import { controlLoaders, controlService } from "../../lib/control/runtime.ts";
@@ -104,7 +105,7 @@ export default async function ControlPage({ searchParams }: Props) {
               <Fragment key="form">
           <section className="section ctl-new" aria-label="Post a job">
         <PostJobForm
-          csrf={csrf} presets={PRESETS} policy={snap.policy} action={postJobAction} autopilotAction={autopilotStartAction}
+          csrf={csrf} presets={PRESETS} policy={snap.policy} action={postJobAction} autopilotAction={autopilotStartAction} choices={ORDER_CHOICES}
           title="Post a job" busy={busy}
         />
         <aside className="summary" aria-labelledby="budget-h">

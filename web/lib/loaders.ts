@@ -2,7 +2,7 @@
 // that do not depend on each other run together (Promise.all); the second wave (reports, rate-card history)
 // starts as soon as the first says which ones. `memo` is React's cache() on the server, so the layout and the
 // page share one events fetch per request; tests pass the default, which does not cache.
-import type { JobView, RateCard, Rules } from "@pcbx/core";
+import { Draft, hashBytes, orderOf, Rules, type JobView, type Order, type RateCard } from "@pcbx/core";
 import { ApiUnavailable, type Api } from "./api.ts";
 import { boardRows, type BoardRow } from "./board.ts";
 import { asPayment, lastSeq, quotesOf, type PaymentData, type QuoteEvent } from "./events.ts";
@@ -37,6 +37,7 @@ export interface BoardPage {
 }
 export interface JobPage {
   job: JobView;
+  order: Order | null; // the draft's order (or the default when the draft names none); null if the draft is unreadable
   steps: TimelineStep[];
   receipts: Receipt[];
   winnerReport: LoadedReport | null;
@@ -80,6 +81,18 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
     return bytes === null ? null : parseReportFile(bytes, hash);
   }
 
+  // A JSON file by its hash, re-hashed here (the API is never trusted) and parsed strictly; null if any step fails.
+  async function loadJsonFile<T>(hash: string, schema: { safeParse(x: unknown): { success: true; data: T } | { success: false } }): Promise<T | null> {
+    const bytes = await api.file(hash);
+    if (bytes === null || hashBytes(bytes).toLowerCase() !== hash.toLowerCase()) return null;
+    try {
+      const r = schema.safeParse(JSON.parse(new TextDecoder().decode(bytes)));
+      return r.success ? r.data : null;
+    } catch {
+      return null;
+    }
+  }
+
   return {
     // The layout's one question: where does the live stream start. An unreachable API must not break the chrome.
     async loadShell(): Promise<Shell> {
@@ -115,14 +128,19 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
       if (job === null) return null;
 
       const quotes = quotesOf(evs, jobId);
-      const [reportList, historyList] = await Promise.all([
+      const quotedNames = unique(quotes.map((q) => q.entry.manufacturer));
+      const [reportList, historyList, draft, jobRules, mfrRulesList] = await Promise.all([
         Promise.all(unique(job.scores.map((s) => s.reportHash)).map(async (h) => [h, await loadReport(h)] as const)),
         Promise.all(
           unique(quotes.map((q) => q.entry.manufacturer)).map(
             async (m) => [m, parseCardHistory(await api.history(m, RECORD.rateCard))] as const,
           ),
         ),
+        loadJsonFile<Draft>(job.draftHash, Draft),
+        loadJsonFile<Rules>(job.rulesHash, Rules),
+        Promise.all(quotedNames.map(async (m) => [m, parseRules(await api.text(m, RECORD.rules))] as const)),
       ]);
+      const order = draft ? orderOf(draft) : null;
       const reports = new Map(reportList);
       const winnerScore = job.winner === null ? undefined : job.scores.find((s) => normalizeAccount(s.designer) === normalizeAccount(job.winner!));
       const winnerReport = winnerScore ? (reports.get(winnerScore.reportHash) ?? null) : null;
@@ -142,7 +160,8 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
       return {
         job,
         steps: buildTimeline(job, evs, { names: book, apiUrl: cfg.publicApiUrl, image: image ?? undefined, reportImages }),
-        receipts: buildReceipts({ quotes, payments, history, features: winnerReport?.report.features ?? null, book }),
+        order,
+        receipts: buildReceipts({ quotes, payments, history, features: winnerReport?.report.features ?? null, book, order, jobRules, mfrRules: Object.fromEntries(mfrRulesList) }),
         winnerReport,
         winnerReportHash: winnerScore?.reportHash ?? null,
         names: book,

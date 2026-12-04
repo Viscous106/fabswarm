@@ -106,7 +106,7 @@ describe("loadName", () => {
     const page = (await loaders().loadName("sim.pcbx.eth"))!;
     expect(page.party).toMatchObject({ name: "sim.pcbx.eth", simulated: true, role: "manufacturer" });
     expect(page.address).toBe(SIM);
-    expect(page.card?.base).toBe(30000000);
+    expect(page.card?.v === 1 ? page.card.base : null).toBe(30000000);
     expect(page.rules?.layers).toBe(1);
     expect(page.history.map((h) => h.block)).toEqual([1]);
     expect(page.quotes.map((q) => [q.jobId, q.entry.ok])).toEqual([[1, false]]);

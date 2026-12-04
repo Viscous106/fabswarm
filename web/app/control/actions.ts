@@ -14,7 +14,10 @@ const text = (f: FormData, k: string): string => {
   const v = f.get(k);
   return typeof v === "string" ? v : "";
 };
-const fieldsOf = (f: FormData) => ({ preset: text(f, "preset"), bountyHbar: text(f, "bountyHbar"), windowMinutes: text(f, "windowMinutes") });
+const fieldsOf = (f: FormData) => ({
+  preset: text(f, "preset"), bountyHbar: text(f, "bountyHbar"), windowMinutes: text(f, "windowMinutes"),
+  qty: text(f, "qty"), thickness: text(f, "thickness"), copper: text(f, "copper"), finish: text(f, "finish"), mask: text(f, "mask"),
+});
 
 async function run(f: FormData, action: Action): Promise<ActionResult> {
   const result = await controlService().handle({ headers: await headers(), csrf: text(f, "csrf") }, action);

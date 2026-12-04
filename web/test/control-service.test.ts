@@ -226,12 +226,13 @@ describe("secrets never leave the server", () => {
     const { PostJobForm } = await import("../components/control/PostJobForm.tsx");
     const { ActionForm } = await import("../components/control/ActionForm.tsx");
     const { PRESETS } = await import("../lib/control/presets.ts");
+    const { ORDER_CHOICES } = await import("../lib/control/orderChoices.ts");
     const { service } = setup();
     const snap = await service.snapshot();
     if (snap.error !== null) throw new Error("snapshot failed");
     const noop = async () => ({ ok: true as const, message: "" });
     const html =
-      renderToStaticMarkup(createElement(PostJobForm, { csrf: service.csrfToken(), presets: PRESETS, policy: snap.policy, action: noop, title: "Post a job" })) +
+      renderToStaticMarkup(createElement(PostJobForm, { csrf: service.csrfToken(), presets: PRESETS, policy: snap.policy, action: noop, title: "Post a job", choices: ORDER_CHOICES })) +
       renderToStaticMarkup(createElement(ActionForm, { csrf: service.csrfToken(), action: noop, fields: { jobId: "7" }, label: "Finalize" }));
     expect(html).toContain(CSRF);
     expect(findLeaks(html, secrets)).toEqual([]);
