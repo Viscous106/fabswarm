@@ -1,0 +1,25 @@
+{
+  "name": "@pcbx/machine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Drives a desktop CNC mill (GRBL over USB serial) for the manufacturer agent: toolpaths, G-code safety clamps, arm switch, streaming, photo.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "dependencies": {
+    "@pcbx/core": "workspace:*",
+    "serialport": "^13.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
