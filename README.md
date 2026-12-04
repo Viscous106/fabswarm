@@ -10,9 +10,10 @@ Working name `pcbx`; the real name will replace it everywhere (`@pcbx/*`, `eth.p
 > **Status.** The whole market (post a job, designers compete, the verifier judges with real KiCad, the client agent refuses
 > the cheating manufacturer and pays the honest one, the board is exported) runs end to end, on a local ledger (`make demo`)
 > and on a **local** EVM chain (`make demo-chain`), with a website and a control panel to drive it.
-> **Not done:** nothing has been sent or run on a live network. The Solidity `JobBoard` and the EVM adapter pass the same
-> behaviour suite on a local anvil but are not deployed on Hedera testnet; an x402 payments adapter exists as a separate
-> package, tested only against a local mock and not wired in. ENS (phase 3) is built: `PCBX_REGISTRY=ens` makes every agent
+> **Live on Hedera testnet (2 Dec 2026):** `JobBoard` is deployed at `0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038` (chain 296, from block 43839889) and one full
+> cycle ran on it with real transactions: job posted, bounty escrowed, commits, reveals, verification fees, scores, finalize, bounty paid
+> to the winning designer. **Not done:** the honest mill's print payment (its card currently refuses the winning board size), the
+> print, and an x402 payments adapter that exists as a separate package, tested only against a local mock and not wired in. ENS (phase 3) is built: `PCBX_REGISTRY=ens` makes every agent
 > and the website read names, rules and rate cards straight from ENSv2 on Sepolia (reads checked live), and `pnpm ens:setup`
 > registers `fabswarm.eth` with one agent-owned subname and resolver per agent; it passes in a full simulation against live
 > Sepolia state but has **not been sent** yet (it needs a funded Sepolia key). The Marlin driver for the real machine (an
@@ -84,7 +85,7 @@ that is fixed. The step-by-step, including the first failures to expect, is [`do
 The API database is a persistent file per chain and contract (`data/api-chain-<chainId>-<contract>.sqlite`, override with `DEMO_DB`), so
 a restart resumes where the indexer stopped; the first catch-up on a live chain can take many minutes and the start waits for it as
 long as it makes progress. Use the deployment block exactly as `PCBX_CHAIN_START_BLOCK` (it also goes to every agent and to `.env.chain`).
-**Tested against a local anvil standing in for a remote chain; never run against Hedera.**
+**Run for real against Hedera testnet once (2 Dec 2026), through finalize; see `docs/HEDERA-RUNBOOK.md` "First live run" for what was and was not verified.**
 
 ## Test it
 

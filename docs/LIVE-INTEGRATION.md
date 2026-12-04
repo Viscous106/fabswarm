@@ -20,7 +20,7 @@ Owners (from `CLAUDE.md`): **Yash = market software** (this page), **Shreyansh =
 
 ## Order of work (each step gives something visible; stop at any point and the demo still works)
 
-1. **Hedera, board and payments as they are today (issue #10).** Follow [`HEDERA-RUNBOOK.md`](HEDERA-RUNBOOK.md): deploy
+1. **Hedera, board and payments as they are today (issue #10). DONE through finalize on 2 Dec 2026** (contract `0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038`, block 43839889; see "First live run" in `HEDERA-RUNBOOK.md`; what is left is the mill's payment and the print). Follow [`HEDERA-RUNBOOK.md`](HEDERA-RUNBOOK.md): deploy
    `JobBoard` with `contracts/script/deploy.sh`, set `PCBX_CHAIN_UNITS=hedera` and the **exact deployment block**, run
    `make demo-external`. Payments are native transfers (not x402). Success = `make autopilot-chain` completes a cycle and
    `/flow` shows transactions you can open on HashScan (set `PCBX_EXPLORER_TX_URL=https://hashscan.io/testnet/transaction/{tx}`).

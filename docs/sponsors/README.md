@@ -10,7 +10,7 @@ sponsor, so the real write-ups start from facts.
 | --- | --- |
 | Same 402 header names as x402 v2 (`PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE`), quote-bound payments | built and tested against the local ledger |
 | `JobBoard.sol` + `EvmJobBoard` adapter, tested on a local EVM | see `contracts/README.md` (phase 2 work, local EVM only) |
-| Deployed on Hedera testnet (chain 296) | **not done**: needs a funded ECDSA testnet account and network access |
+| Deployed on Hedera testnet (chain 296) | **done 2 Dec 2026**: `JobBoard` at `0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038`, deployment block 43839889. A full cycle ran through finalize with real native transfers (bounty, fees, award). The print payment to the mill has not happened yet. Contract source not yet verified on Sourcify/HashScan |
 | Real x402 settlement through a facilitator (`@x402/*` 2.32.0) | **not done**: the facilitator could not be reached from the build environment, and no testnet account exists yet |
 | HashScan links on the website | the site turns a configured URL template into links (`PCBX_EXPLORER_TX_URL`); unset in phase 1 |
 

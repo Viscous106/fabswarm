@@ -3,7 +3,7 @@
 How to run the whole market (`make demo-external`) against the JobBoard contract on **Hedera testnet**, step by step, and
 how to read what goes wrong first.
 
-> **Never run against a live network.** Everything on this page about Hedera, the Hashio relay, the faucet, rate limits and
+> **First live run: 2 Dec 2026** (section "First live run" at the end). Before that this page was **never run against a live network**. Everything on this page about Hedera, the Hashio relay, the faucet, rate limits and
 > the mirror node is **unverified**: written from the docs and from what the local anvil does. What *has* been run is the
 > mode itself, against a local anvil standing in for a remote chain (contract deployed with `contracts/script/deploy.sh`,
 > actors funded with `cast`, then `make autopilot-chain` to a finished cycle). Steps marked **[UNTESTED LIVE]** are where
@@ -221,3 +221,33 @@ when you switch. Local `make demo` and `make demo-chain` use a new temporary dat
 3. Fund the seven addresses (step 3); the check (step 4's subshell form) until it exits 0.
 4. `( set -a; . ./.env.hedera; set +a; make demo-external )`, then `make autopilot-chain` (it reads `.env.chain`).
 5. Write what actually happened (every failure and its fix) into this page: the rows above are guesses until then.
+
+## First live run (2 Dec 2026)
+
+Contract `0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038` on Hedera testnet (chain 296), deployment block 43839889, deployed with
+`contracts/script/deploy.sh --slow` and nothing else. The market's seven actors were funded from one portal account with `cast`.
+
+**Verified live (observed, not assumed):**
+- the deploy (about 6.4 HBAR was the forge estimate; no extra flags needed) and the deployment block read from forge's receipt;
+- `node scripts/src/external-check.ts`: chain 296, contract code present, `verifier()` equals the verifier actor, all balances `ok`;
+- `make demo-external`: the API indexed from the start block and caught up within about a minute (a few hundred blocks), `/health`
+  reported `mode chain, chainId 296, units hedera, lagging null`; one `poll failed (RPC_ERROR, HttpRequestError)` from the relay was retried
+  by the indexer on its own;
+- `make autopilot-chain` posted job 1 (3 HBAR bounty), three designers committed and revealed, the verifier scored (201, 522, 201 mm2),
+  the client finalized and the 3 HBAR bounty was paid to the winner on chain. Amounts matched exactly (bounty 300000000 tinybars = 3 HBAR,
+  verification fees 0.1 HBAR each), so the `hedera` units setting is right;
+- `finalize` said `TOO_EARLY` twice (the host clock was ahead of consensus time) and the autopilot's retry handled it (3rd try);
+- the website showed the whole timeline with five HashScan transaction links (links not opened; see `rough/playwright/live-hedera/`, local only).
+
+**Did not happen:** the mill's payment and the print. The honest mill answered `CANNOT_MAKE` (its card requires a board of at least
+10 x 10 mm; the winner was 8.26 x 24.38 mm), the simulated manufacturer's quote (0.56 HBAR against 0.4 recomputed) was refused, so the
+autopilot ended with "nothing was paid". That is a rate-card decision, not a Hedera problem.
+
+**Practical notes from the day:** a shell variable holding the deployer key is lost in a new terminal tab; set it and use it in one
+command (`bash -c 'read -rsp ... K; DEPLOYER_PRIVATE_KEY="$K" ... bash contracts/script/deploy.sh --slow'`). Keep `.env.hedera` to
+single-line writes (`printf`), a pasted heredoc once carried terminal escape codes into the file. If `cat` is aliased to `bat`, use
+`command cat`. `cast wallet import deployer --interactive --unsafe-password <pw>` avoids retyping a hidden password (testnet only);
+`cast send ... --account deployer --password <pw>`.
+
+**Still unverified live:** the print payment to a manufacturer, `eth_getLogs` range limits for the agents' event reader (1,000 blocks per
+request; the run was short), Hashio's rate limits over a long run, the mirror node, Sourcify verification, x402.

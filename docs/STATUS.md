@@ -7,8 +7,9 @@ was only tested locally, what is not built, and who takes what. Counts are from 
 
 The whole market (post a job, three designer agents compete, a verifier judges with real KiCad, the client agent refuses
 the cheating manufacturer and pays the honest one, the board is exported) **runs end to end today**, on a local ledger
-and also on a local EVM chain, with a website and a control panel to drive it. **Nothing has run on a live network yet**
-(Hedera, x402, ENS), and **no real machine has been connected**.
+and also on a local EVM chain, with a website and a control panel to drive it. **One cycle has run on Hedera testnet** (2 Dec,
+through finalize; the mill's print payment did not happen, see below); x402 and ENS have not been sent live, and **no real machine has
+been connected**.
 
 ## What is done, and how it was checked
 
@@ -34,7 +35,7 @@ and also on a local EVM chain, with a website and a control panel to drive it. *
 
 | Item | Why | Needs |
 | --- | --- | --- |
-| Deploy `JobBoard` on Hedera testnet; run the mirror-node event source live | not reachable from the build sandbox | a funded ECDSA testnet account, network |
+| The mill's print payment on Hedera: the honest mill's card (min board 10 x 10 mm) refuses the 8 x 24 mm boards that win, so the live cycle ended "nothing was paid"; then the print, and the mirror-node event source live | decision on the mill's minimum size (Shreyansh: what the real machine can make) | one agreed number in `packages/core/src/cards.ts` and the seed |
 | Real x402 payments (`@x402/*`): the adapter exists, unwired; it also has a documented "must fix before wiring" (signed payload lives ~120 s, a verifier run can take 180 s) | facilitator not reachable | the same, plus the facilitator |
 | ENS on Sepolia: send `pnpm ens:setup -- --send` (names `fabswarm.eth`, one subname and resolver per agent) and run the agents with `PCBX_REGISTRY=ens` | not run live | the project name, a funded Sepolia key |
 | The real machine: measurements, pcb2gcode, commissioning, tunnel, filming | hardware | the machine and a person next to it |

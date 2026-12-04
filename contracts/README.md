@@ -69,7 +69,7 @@ bash script/deploy.sh
 # -> JOBBOARD_ADDRESS=0x...
 ```
 
-### Hedera testnet (not done here: no network access in this environment)
+### Hedera testnet (deployed 2 Dec 2026 with exactly the commands below; no extra forge flags were needed)
 
 Needed: an **ECDSA** testnet account with HBAR (portal.hedera.com; ED25519 accounts cannot deploy), its hex
 private key, and the verifier's EVM address.
@@ -81,8 +81,7 @@ read -rs DEPLOYER_PRIVATE_KEY && export DEPLOYER_PRIVATE_KEY    # paste the key;
 RPC_URL=https://testnet.hashio.io/api VERIFIER_ADDRESS=0x<verifier> bash script/deploy.sh --slow
 ```
 
-Untested against Hedera: whether Hashio needs extra forge flags (`--legacy`, `--with-gas-price`,
-`--skip-simulation`) and the Sourcify verification on chain 296, which would be something like
+Not needed on Hashio so far: `--legacy`, `--with-gas-price`, `--skip-simulation` (the deploy worked with only `--slow`). Still untested: the Sourcify verification on chain 296, which would be something like
 
 ```sh
 forge verify-contract <address> src/JobBoard.sol:JobBoard --chain-id 296 \
