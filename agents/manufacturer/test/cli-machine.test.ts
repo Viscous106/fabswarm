@@ -9,6 +9,13 @@ const refuses = (args: string[], e: Record<string, string | undefined>, message:
   expect(() => parseCli(args, e)).toThrow(message);
 };
 
+describe("parseCli: --machine marlin (the Ender 3)", () => {
+  test("is accepted like grbl, with the same config and arm file", () => {
+    expect(ok(["--name", "mill.pcbx.eth", "--machine", "marlin"]).machine).toEqual({ kind: "marlin", configPath: "/etc/pcbx/machine.json" });
+    expect(() => parseCli(["--name", "a.b", "--machine", "marlin", "--cheat"], env)).toThrow(/--cheat/);
+  });
+});
+
 describe("parseCli: --machine grbl", () => {
   test("the real mill: name, --machine grbl and the config path from the environment", () => {
     const c = ok(["--name", "mill.pcbx.eth", "--machine", "grbl"]);
@@ -35,8 +42,8 @@ describe("parseCli: --machine grbl", () => {
     ["no config path in the environment", ["--name", "a.b", "--machine", "grbl"], { PCBX_AGENT_KEY: KEY }, /PCBX_MACHINE_CONFIG/],
     ["an empty config path", ["--name", "a.b", "--machine", "grbl"], { PCBX_AGENT_KEY: KEY, PCBX_MACHINE_CONFIG: "" }, /PCBX_MACHINE_CONFIG/],
     ["both --simulate and --machine", ["--name", "a.b", "--simulate", "--machine", "grbl"], env, /not both/],
-    ["neither --simulate nor --machine", ["--name", "a.b"], env, /--simulate.*--machine grbl/],
-    ["an unknown machine type", ["--name", "a.b", "--machine", "marlin"], env, /--machine must be "grbl"/],
+    ["neither --simulate nor --machine", ["--name", "a.b"], env, /--simulate.*--machine grbl\|marlin/],
+    ["an unknown machine type", ["--name", "a.b", "--machine", "prusa"], env, /--machine must be "grbl".*or "marlin"/],
     ["--machine with no value", ["--name", "a.b", "--machine"], env, /machine/],
     ["--cheat on a real machine", ["--name", "a.b", "--machine", "grbl", "--cheat"], env, /--cheat.*simulated/],
     ["--cheat with a value on a real machine", ["--name", "a.b", "--machine", "grbl", "--cheat", "1.5"], env, /--cheat/],

@@ -77,3 +77,26 @@ describe("main.ts --machine grbl with a good config", () => {
     expect(out).toContain(`print journal: ${join(dir, "data", "mill.pcbx.eth.journal.json")}`);
   }, 30_000);
 });
+
+describe("main.ts --machine marlin (the Ender 3)", () => {
+  const runAs = (kind: string, configPath: string) =>
+    spawnSync(process.execPath, [main, "--name", "mill.pcbx.eth", "--machine", kind], {
+      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, PCBX_AGENT_KEY: KEY, PCBX_MACHINE_CONFIG: configPath, PCBX_DATA_DIR: join(dir, "data-marlin") }, encoding: "utf8", timeout: 20_000,
+    });
+  test("the flag and the config's firmware must agree, both ways", async () => {
+    const grbl = await config("is-grbl.json", { serial: { device: "COM5" } });
+    const r = runAs("marlin", grbl);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/--machine marlin but .* says firmware "grbl"/);
+    const marlin = await config("is-marlin.json", { firmware: "marlin", serial: { device: "COM5" }, marlin: { relay: { device: "COM6" } }, toolpath: { zsafe: 5 } });
+    const r2 = runAs("grbl", marlin);
+    expect(r2.status).toBe(1);
+    expect(r2.stderr).toMatch(/--machine grbl but .* says firmware "marlin"/);
+  });
+  test("a Marlin config without the relay port, or with travel under 5 mm, is refused at startup", async () => {
+    const r = runAs("marlin", await config("no-relay.json", { firmware: "marlin", serial: { device: "COM5" }, toolpath: { zsafe: 2 } }));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/marlin\.relay\.device/);
+    expect(r.stderr).toMatch(/at least 5 mm/);
+  });
+});

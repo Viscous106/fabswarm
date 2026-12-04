@@ -1,5 +1,5 @@
 // Start a manufacturer agent: `pnpm -F @pcbx/manufacturer start -- --name mill.pcbx.eth --simulate` (see cli.ts).
-// With `--machine grbl` the print is made by the real mill (@pcbx/machine). The serial port is opened only when a print starts, so
+// With `--machine grbl` or `--machine marlin` the print is made by the real machine (@pcbx/machine). The serial port is opened only when a print starts, so
 // the agent starts, answers /health and quotes with the machine unplugged.
 // Chain mode: with PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS both set, the board and the payment verifier come from the
 // chain (adapter-evm's chainPortsFromEnv, signing with PCBX_AGENT_KEY); files and the registry still use the API.
@@ -41,9 +41,10 @@ let machine: Machine | undefined;
 if (cli.machine) {
   try {
     const cfg = await loadMachineConfig(cli.machine.configPath, { armedFile: cli.machine.armedFile });
+    if (cfg.firmware !== cli.machine.kind) throw new MachineConfigError(`--machine ${cli.machine.kind} but ${cli.machine.configPath} says firmware "${cfg.firmware}": they must agree`);
     const bridge = progressBridge(); // the driver's progress goes to the print that is running (status endpoint, journal)
     machine = bridge.wrap(createGrblMachine(cfg, { files, log: (line) => console.log(line), onProgress: bridge.onProgress }));
-    console.log(`REAL MACHINE (${cli.machine.kind} driver) on ${cfg.serial.device} @ ${cfg.serial.baud}, operations ${cfg.operations.join("+")}, bed X ${cfg.limits.x.join("..")} Y ${cfg.limits.y.join("..")} mm, arm file ${cfg.arm.file} (valid ${cfg.arm.maxAgeMs} ms after a touch)`);
+    console.log(`REAL MACHINE (${cli.machine.kind} driver) on ${cfg.serial.device} @ ${cfg.serial.baud}${cfg.firmware === "marlin" ? `, spindle relay on ${cfg.marlin.relay.device} @ ${cfg.marlin.relay.baud}` : ""}, operations ${cfg.operations.join("+")}, bed X ${cfg.limits.x.join("..")} Y ${cfg.limits.y.join("..")} mm, arm file ${cfg.arm.file} (valid ${cfg.arm.maxAgeMs} ms after a touch)`);
   } catch (e) {
     if (!(e instanceof MachineConfigError)) throw e;
     console.error(e.message);

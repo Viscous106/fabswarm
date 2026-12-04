@@ -4,12 +4,14 @@
 //   node src/main.ts --name sim.pcbx.eth --simulate --cheat     the SIMULATED cheater: charges x1.4 its own rate card
 //   node src/main.ts --name sim.pcbx.eth --simulate --cheat 1.25
 //   node src/main.ts --name mill.pcbx.eth --machine grbl         the REAL mill (G-code over USB serial); see packages/machine/README.md
+//   node src/main.ts --name mill.pcbx.eth --machine marlin       the REAL Ender 3 (Marlin, spindle on an Arduino relay; issue #25)
 //
-// Exactly one of --simulate and --machine grbl is required. A real machine is always honest: --cheat is refused with it.
+// Exactly one of --simulate and --machine grbl|marlin is required. A real machine is always honest: --cheat is refused with it.
+// The machine config's `firmware` must match the --machine flag (checked at startup in main.ts).
 //
 // Env: PCBX_AGENT_KEY (required), PCBX_API_URL (http://localhost:8787), PORT, PCBX_PIPELINE_IMAGE (pcbx-pipeline:dev),
 // PCBX_PRINT_SECONDS (8, how long a simulated print takes).
-// With --machine grbl: PCBX_MACHINE_CONFIG (required: path to the machine's JSON config), PCBX_ARMED_FILE (the operator's arm file;
+// With --machine grbl|marlin: PCBX_MACHINE_CONFIG (required: path to the machine's JSON config), PCBX_ARMED_FILE (the operator's arm file;
 // overrides arm.file in that config).
 // Print journal (the record of which boards the machine already cut; see journal.ts): PCBX_JOURNAL_FILE is the file itself,
 // PCBX_DATA_DIR the directory for <name>.journal.json (default: the user's state directory). A real machine always has one; the
@@ -24,7 +26,7 @@ export interface Cli {
   name: string;
   cheat: number;
   simulate: boolean;
-  machine?: { kind: "grbl"; configPath: string; armedFile?: string }; // set instead of `simulate`
+  machine?: { kind: "grbl" | "marlin"; configPath: string; armedFile?: string }; // set instead of `simulate`
   port: number;
   apiUrl: string;
   image: string;
@@ -51,14 +53,16 @@ export function parseCli(rawArgv: string[], env: Record<string, string | undefin
   }
   const name = values.name ?? "";
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name)) throw new CliError("--name <registry name> is required, e.g. --name mill.pcbx.eth");
-  if (values.machine !== undefined && values.machine !== "grbl") throw new CliError(`--machine must be "grbl" (a GRBL mill over USB serial), got ${JSON.stringify(values.machine)}`);
-  if (values.simulate && values.machine !== undefined) throw new CliError("choose either --simulate or --machine grbl, not both");
-  if (!values.simulate && values.machine === undefined) throw new CliError("pass --simulate (the print is simulated by waiting) or --machine grbl (the real mill)");
+  if (values.machine !== undefined && values.machine !== "grbl" && values.machine !== "marlin") {
+    throw new CliError(`--machine must be "grbl" (a GRBL mill over USB serial) or "marlin" (the Ender 3 with its relay spindle), got ${JSON.stringify(values.machine)}`);
+  }
+  if (values.simulate && values.machine !== undefined) throw new CliError("choose either --simulate or --machine grbl|marlin, not both");
+  if (!values.simulate && values.machine === undefined) throw new CliError("pass --simulate (the print is simulated by waiting) or --machine grbl|marlin (the real machine)");
   let machine: Cli["machine"];
   if (values.machine !== undefined) {
     const configPath = env.PCBX_MACHINE_CONFIG ?? "";
-    if (configPath === "") throw new CliError("--machine grbl needs PCBX_MACHINE_CONFIG: the path to the machine's JSON config (see packages/machine/README.md)");
-    machine = { kind: "grbl", configPath, ...(env.PCBX_ARMED_FILE ? { armedFile: env.PCBX_ARMED_FILE } : {}) };
+    if (configPath === "") throw new CliError(`--machine ${values.machine} needs PCBX_MACHINE_CONFIG: the path to the machine's JSON config (see packages/machine/README.md)`);
+    machine = { kind: values.machine as "grbl" | "marlin", configPath, ...(env.PCBX_ARMED_FILE ? { armedFile: env.PCBX_ARMED_FILE } : {}) };
     if (values.cheat !== undefined) throw new CliError("--cheat is for the simulated manufacturer only: a real machine is always honest");
   }
   const key = env.PCBX_AGENT_KEY ?? "";
