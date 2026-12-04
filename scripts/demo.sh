@@ -46,6 +46,8 @@ node scripts/src/chain-env.ts || exit 1
 . "$ENV_FILE"
 export PCBX_ENV_FILE="$ENV_FILE"
 EXTERNAL=""; [ -z "${PCBX_CHAIN_EXTERNAL:-}" ] || [ "$PCBX_CHAIN_EXTERNAL" = 0 ] || EXTERNAL=1
+# x402 settles on Hedera testnet through a facilitator: it needs a real chain, never the local ledger or an anvil.
+[ "${PCBX_PAYMENTS:-}" != x402 ] || [ -n "$EXTERNAL" ] || { echo "PCBX_PAYMENTS=x402 needs 'make demo-external' (Hedera testnet): the facilitator cannot settle on a local ledger or anvil" >&2; exit 1; }
 if [ -n "$EXTERNAL" ]; then
   PCBX_CHAIN=1
   # first of all, before Docker or anything else is touched: is the chain configured? (no network here)
@@ -61,6 +63,7 @@ VERIFIER_STATE="${PCBX_VERIFIER_STATE_FILE:-$LOG_DIR/verifier-state.json}"
 PIDS=()
 LAST_PID=""
 WROTE_ENV_CHAIN=""
+X402_MILL=(); X402_SIM=()
 CHAIN_ENV=()  # chain-mode variables, handed to every service that talks to the chain (empty in phase 1)
 set -m  # every background job gets its own process group, so `pnpm`/`next dev` children are stopped with it
 cleanup() {
@@ -110,6 +113,22 @@ if [ -n "$EXTERNAL" ]; then
   CHAIN_START="${PCBX_CHAIN_START_BLOCK:-0}"
   CHAIN_ENV=(PCBX_CHAIN_RPC_URL="$CHAIN_RPC" PCBX_JOBBOARD_ADDRESS="$CHAIN_ADDRESS" PCBX_CHAIN_UNITS="$PCBX_CHAIN_UNITS" PCBX_CHAIN_START_BLOCK="$CHAIN_START")
   ENV_CHAIN_VARS=("${CHAIN_ENV[@]}" PCBX_API_URL="$PCBX_API_URL")
+  # ENS registry (PCBX_REGISTRY=ens): every service and the autopilot read names, rules and rate cards from ENS themselves.
+  if [ "${PCBX_REGISTRY:-}" = ens ]; then
+    for v in PCBX_REGISTRY PCBX_ENS_ROOT PCBX_ENS_FROM_BLOCK PCBX_ENS_RPC_URL; do
+      [ -z "${!v:-}" ] || { CHAIN_ENV+=("$v=${!v}"); ENV_CHAIN_VARS+=("$v=${!v}"); }
+    done
+  fi
+  # x402 (PCBX_PAYMENTS=x402): the verifier fee and the print are signed Hedera transfers settled by the facilitator. No secret in
+  # these (the keys stay in each process's own PCBX_AGENT_KEY). PCBX_X402_FEE_PAYERS is the facilitator's fee payer from its
+  # /supported, checked by a human (the buyer refuses any other); there is no default on purpose.
+  X402_MILL=(); X402_SIM=()
+  if [ "${PCBX_PAYMENTS:-}" = x402 ]; then
+    [ -n "${PCBX_X402_FEE_PAYERS:-}" ] || { echo "PCBX_PAYMENTS=x402 needs PCBX_X402_FEE_PAYERS (the facilitator's fee payer accounts, e.g. 0.0.9185802 from https://x402.org/facilitator/supported)" >&2; exit 1; }
+    X402_VARS=(PCBX_PAYMENTS=x402 PCBX_X402_FACILITATOR_URL="${PCBX_X402_FACILITATOR_URL:-https://x402.org/facilitator}" PCBX_X402_FEE_PAYERS="$PCBX_X402_FEE_PAYERS" PCBX_X402_MAX_TINYBARS="${PCBX_X402_MAX_TINYBARS:-500000000}")
+    [ -z "${PCBX_MIRROR_URL:-}" ] || X402_VARS+=(PCBX_MIRROR_URL="$PCBX_MIRROR_URL")
+    CHAIN_ENV+=("${X402_VARS[@]}"); ENV_CHAIN_VARS+=("${X402_VARS[@]}")
+  fi
   API_EXTRA=()  # settings only the API reads
   [ -z "${PCBX_CHAIN_ID:-}" ] || { CHAIN_ENV+=(PCBX_CHAIN_ID="$PCBX_CHAIN_ID"); ENV_CHAIN_VARS+=(PCBX_CHAIN_ID="$PCBX_CHAIN_ID"); }
   [ "${PCBX_ALLOW_MAINNET:-}" != 1 ] || { CHAIN_ENV+=(PCBX_ALLOW_MAINNET=1); ENV_CHAIN_VARS+=(PCBX_ALLOW_MAINNET=1); }  # chain 295 only: refused everywhere without it
@@ -122,6 +141,10 @@ if [ -n "$EXTERNAL" ]; then
   [ -n "${DEMO_DB:-}" ] || DB="data/api-chain-$CHAIN_ID-$CHAIN_ADDRESS.sqlite"
   [ -n "${PCBX_VERIFIER_STATE_FILE:-}" ] || VERIFIER_STATE="${DB%.sqlite}.verifier-state.json"
   mkdir -p "$(dirname "$DB")"
+  # The x402 claim stores (spent payments) live next to the database and survive restarts: one per payee, never shared.
+  if [ "${PCBX_PAYMENTS:-}" = x402 ]; then
+    X402_MILL=(PCBX_X402_CLAIMS_FILE="${DB%.sqlite}.mill.x402-claims.json"); X402_SIM=(PCBX_X402_CLAIMS_FILE="${DB%.sqlite}.sim.x402-claims.json")
+  fi
   echo "  external chain $CHAIN_ID: JobBoard $CHAIN_ADDRESS from block $CHAIN_START, units $PCBX_CHAIN_UNITS (nothing deployed, nobody funded)"
   echo "  database $DB, verifier state $VERIFIER_STATE (kept between runs)"
   # for `make autopilot-chain` in a second terminal (an RPC URL, a contract address, the start block and the units: no keys)
@@ -167,8 +190,8 @@ else
 fi
 
 start verifier PCBX_AGENT_KEY="$PCBX_KEY_VERIFIER" PORT=8788 PCBX_VERIFIER_STATE_FILE="$VERIFIER_STATE" node services/verifier/src/main.ts
-start mill PCBX_AGENT_KEY="$PCBX_KEY_MILL" node agents/manufacturer/src/main.ts --name mill.fabswarm.eth --simulate --port 8791
-start sim PCBX_AGENT_KEY="$PCBX_KEY_SIM" node agents/manufacturer/src/main.ts --name sim.fabswarm.eth --simulate --cheat --port 8792
+start mill PCBX_AGENT_KEY="$PCBX_KEY_MILL" ${X402_MILL[@]+"${X402_MILL[@]}"} node agents/manufacturer/src/main.ts --name mill.fabswarm.eth --simulate --port 8791
+start sim PCBX_AGENT_KEY="$PCBX_KEY_SIM" ${X402_SIM[@]+"${X402_SIM[@]}"} node agents/manufacturer/src/main.ts --name sim.fabswarm.eth --simulate --cheat --port 8792
 wait_for http://localhost:8788/health; wait_for http://localhost:8791/health; wait_for http://localhost:8792/health
 
 HOMES="$LOG_DIR/kit-homes"

@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chainModeFromEnv, chainPortsFromEnv } from "@fabswarm/adapter-evm";
 import { HttpFiles, HttpRegistry } from "@fabswarm/core";
-import { getQuotes, createCtx, payAndPrint, postJob, type KitCtx, type QuoteEntry } from "@fabswarm/agent-kit";
+import { getQuotes, createCtx, payAndPrint, postJob, X402_ASSET, X402_NETWORK, x402PaymentsFromEnv, type KitCtx, type QuoteEntry } from "@fabswarm/agent-kit";
 import { Draft, type Address, type Hex, type JobBoardPort } from "@fabswarm/core";
 import { refuseChainVarsInKeysFile } from "./chain-env.ts";
 import { parseActors, parseEnv } from "./keys.ts";
@@ -37,11 +37,17 @@ export async function clientCtx(env: Record<string, string | undefined>, key: `0
   const apiUrl = env.PCBX_API_URL ?? "http://localhost:8787";
   const registry = registryFromEnv(env) ?? undefined; // PCBX_REGISTRY=ens: the client checks quotes against the rate card on ENS
   const reg = registry ? { registry } : {};
-  if (!chainModeFromEnv(env)) return createCtx({ apiUrl, key, home, ...reg });
+  if (!chainModeFromEnv(env)) {
+    if (env.PCBX_PAYMENTS?.trim()) throw new Error("PCBX_PAYMENTS=x402 needs chain mode (PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS)");
+    return createCtx({ apiUrl, key, home, ...reg });
+  }
   const chain = await chainPortsFromEnv(env, { key });
+  // PCBX_PAYMENTS=x402: the print is a signed Hedera transfer the manufacturer settles through the facilitator; the bounty is
+  // still the JobBoard's. The client's own account is looked up from its key (a complete ECDSA account is required).
+  const x402 = await x402PaymentsFromEnv(env, key);
   return createCtx({
-    apiUrl, key, home, ...reg, network: chain.network, asset: chain.asset,
-    ports: { board: chain.board, payments: chain.payments, files: new HttpFiles(apiUrl), registry: new HttpRegistry(apiUrl) },
+    apiUrl, key, home, ...reg, network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
+    ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(apiUrl), registry: new HttpRegistry(apiUrl) },
   });
 }
 
