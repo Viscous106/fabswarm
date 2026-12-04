@@ -71,8 +71,13 @@ export interface FilesPort {
 }
 
 // Buyer side: pay a 402 requirement (a verified print quote, or a verifier fee).
+// `expect.payTo` is the payee the CALLER verified against the registry; a port that signs (x402) pays only to it, never to
+// what the 402 says. The two optional methods are for ports whose paymentRef is a bearer instrument (x402: the signed
+// transaction itself): `signatureHeader` is what goes into PAYMENT-SIGNATURE, `display` is what may appear in logs.
 export interface PaymentsPort {
-  pay(req: PaymentRequirements, payer: Address): Promise<{ paymentRef: string }>;
+  pay(req: PaymentRequirements, payer: Address, expect?: { payTo?: string }): Promise<{ paymentRef: string }>;
+  signatureHeader?(paymentRef: string): string;
+  display?(paymentRef: string): string;
 }
 
 // Seller side: is this payment reference a real payment for exactly these requirements?

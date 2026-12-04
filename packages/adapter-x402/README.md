@@ -4,9 +4,13 @@ x402 v2 payments on Hedera testnet, both halves: a seller middleware that settle
 handler succeeds, and a buyer `PaymentsPort` that **signs** a payment and never submits it. Built against the installed
 `@x402/core`, `@x402/hedera` (and, in tests, `@x402/hono`, `@x402/fetch`), all pinned at 2.32.0.
 
-**Nothing here has run against a live network.** x402.org, Blocky402, Hashio and the mirror node were not reachable
-from where this was built. Every test talks to a local **MOCK facilitator** and **MOCK mirror node**
-(`test/mockFacilitator.ts`). See "Unverified live" below. No other package imports this one yet.
+**Nothing here has been confirmed against a live network yet.** Every test talks to a local **MOCK facilitator** and **MOCK
+mirror node** (`test/mockFacilitator.ts`). `scripts/live-smoke.ts` is the first live check (one real payment on Hedera testnet
+through the public facilitator, which lists `exact` on `hedera:testnet`). See "Unverified live" below.
+
+**Wired (3 Dec):** the verifier fee (`services/verifier`, deliver-first, `PCBX_PAYMENTS=x402`), the print (`agents/manufacturer`,
+`settleFirst`), and the buyer in `packages/agent-kit` (also used by `agents/designers` and the autopilot). Core's `QuoteExtra`
+accepts the facilitator's `feePayer`; `PaymentsPort` has `signatureHeader`/`display` and `pay(req, payer, { payTo })`.
 
 ## What exists
 
@@ -107,6 +111,21 @@ checklist.
 `x402PaymentRefOf(header)` gives the `paymentRef` the handler will see (the transaction id), decoded without
 verifying anything. Code that looks at the presented payment before the middleware runs, such as the manufacturer's
 `presentedRef`, should use it.
+
+#### `settleFirst: true` (the print)
+
+For a handler that cannot be undone (a print, an on-chain `markPrinting`), settle BEFORE running it. A fresh payload goes
+`running` -> `settling` (written before `/settle`, so a crash after the facilitator submitted is confirmed on the network,
+never burned) -> `paid` (settled, handler not yet successful) -> `done`. Rules:
+
+- a definite settlement failure: the handler never ran; the payload is burned (`402 SETTLEMENT_FAILED`);
+- an indeterminate one: `502 SETTLEMENT_UNKNOWN`, the handler has not run; the same payload is resent, the network is asked, and
+  the handler runs once it is confirmed;
+- a settled payment whose handler fails or throws stays `paid`, and the answer carries `PAYMENT-RESPONSE` (the buyer learns it
+  was charged). The SAME payload runs the handler again and never settles again, so **the handler must be idempotent per
+  `paymentRef`** (the manufacturer's print is: the same reference continues the same print);
+- the payload's ~112 s window covers verify + settle only, not the handler;
+- a handler that never succeeds leaves a payment taken for nothing: the operator refunds it (no automatic refund).
 
 ### Buyer: `X402Payments` (`src/buyer.ts`)
 
@@ -325,7 +344,7 @@ facilitator `ExactHederaScheme`. It is served over real local HTTP. Only the net
       strict MOCK network; +11, +30 and +60 s get PAYMENT_WINDOW;
     - a retry of our own settling claim after the payer's balance was debited, or after the fee payer was rotated out,
       is never told "not paid": 502 while the mirror lags, then 200, one run, one transfer.
-- `claims.test.ts`: state semantics (memory and file, including running/abandon/interrupted), durability across
+- `claims.test.ts`: state semantics (memory and file, including running/abandon/interrupted; the `paid` state is covered through the `settleFirst` seller tests), durability across
   reopen, atomic parallel writes, the temp file removed and the store unchanged after a failed write, memory unchanged
   after a failed persist, settling retention, a cap that never drops a live payment, a corrupt file refused.
 - `settlement.test.ts`: the mirror check's success / failed / not_found / unknown, `mirrorNodeTxStatus`, and the id

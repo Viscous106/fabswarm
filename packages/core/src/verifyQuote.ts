@@ -23,6 +23,9 @@ export const QuoteExtra = z.strictObject({
   breakdown: z
     .record(z.string().regex(/^[a-zA-Z]{1,32}$/), uint)
     .refine((b) => Object.keys(b).length <= 16, "at most 16 breakdown lines"),
+  // x402 only: the facilitator's fee payer account, added to the 402 by the seller's x402 layer. Not part of the price or the
+  // terms (the buyer checks it against its own allow-list when it signs), so the quote check just accepts its shape.
+  feePayer: z.string().regex(/^\d+\.\d+\.\d+$/).optional(),
 });
 export type QuoteExtra = z.infer<typeof QuoteExtra>;
 

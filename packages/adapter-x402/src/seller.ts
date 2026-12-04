@@ -38,7 +38,7 @@ import { x402ResourceServer, type FacilitatorClient } from "@x402/core/server";
 import { SettleError, VerifyError, type Network, type PaymentPayload, type PaymentRequirements as X402Requirements, type SettleResponse } from "@x402/core/types";
 import { assertSupportedHederaNetwork, isValidHederaAsset, Transaction } from "@x402/hedera";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
-import type { Context, MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler, Next } from "hono";
 import { MemoryX402Claims, type X402Claims, type X402Record } from "./claims.ts";
 import { mirrorNodeSettlementCheck, mirrorNodeTxStatus, type SettlementCheck, type TxStatusCheck } from "./settlement.ts";
 
@@ -102,7 +102,12 @@ export interface RequireX402PaymentOptions {
   assetId: string; // "0.0.0" (HBAR); amounts are tinybars
   claims?: X402Claims; // default in memory (one per middleware); a service needs openX402FileClaims(path), ONE per payTo
   maxTimeoutSeconds?: number; // the advertised window, <= MAX_TIMEOUT_SECONDS (checked here, once); longer values from getRequirements are clamped to it
-  handlerBudgetSeconds?: number; // seconds the handler plus settlement may take; default 30
+  handlerBudgetSeconds?: number; // seconds the handler plus settlement may take; default 30 (with settleFirst: only the settlement)
+  // Settle BEFORE the handler runs (default: after). For handlers that cannot be undone and must not start unpaid (a print,
+  // an on-chain mark): a definite settlement failure means the handler never ran; a settled payment whose handler then fails
+  // stays "paid", and a retry of the SAME payload runs the handler again without settling. So the handler MUST be idempotent
+  // for one payment reference (txId). The payload's ~112 s window then covers only verify + settle, not the handler.
+  settleFirst?: boolean;
   maxFutureStartSeconds?: number; // default 10; separate from clockSkewSeconds, which only widens the expiry side
   maxValidDurationSeconds?: number; // default 180
   clockSkewSeconds?: number; // allowance for this server's clock against the network's; default 120
@@ -222,6 +227,32 @@ export function requireX402Payment(o: RequireX402PaymentOptions): MiddlewareHand
     return json({ code: "SETTLEMENT_UNKNOWN" }, 502);
   };
 
+  // settle-first: the payment is settled, the handler has not succeeded yet. Run it (again), and keep its response.
+  // The receipt goes on every answer, handler failure included: the buyer must learn it WAS charged and must resend the
+  // SAME payload, never sign a fresh one.
+  const deliver = async (c: Context, next: Next, d: Decoded, rec: X402Record): Promise<void> => {
+    c.set("payment", { paymentRef: d.txId, requirements: rec.issued as PaymentRequirements });
+    try {
+      await next();
+    } catch (e) {
+      await claims.release(d.txId); // stays "paid": a retry runs the handler again
+      throw e;
+    }
+    const res = c.res;
+    res.headers.set(HEADERS.response, rec.receipt!);
+    if (res.status >= 400) {
+      await claims.release(d.txId);
+      return;
+    }
+    const done: X402Record = { ...rec, status: res.status, contentType: res.headers.get("content-type") ?? "application/json", body: await res.clone().text(), at: now() };
+    try {
+      await claims.complete(d.txId, done);
+    } catch (e) {
+      console.error(`requireX402Payment: payment ${d.txId} was delivered but its claim could not be saved: ${(e as Error).message}`); // stays "paid": a retry runs the idempotent handler again
+    }
+    await claims.release(d.txId);
+  };
+
   return async (c, next) => {
     const url = c.req.url;
     const sig = c.req.header(HEADERS.signature);
@@ -239,6 +270,14 @@ export function requireX402Payment(o: RequireX402PaymentOptions): MiddlewareHand
       } else if (held.state === "failed") {
         const reason = held.record.reason ?? "settle_failed";
         verdict = same(held.record) && reason !== ALREADY_SETTLED ? { code: "PAYMENT_FAILED", body: { code: "PAYMENT_FAILED", reason } } : { code: "PAYMENT_USED" };
+      } else if (held.state === "paid") {
+        if (!same(held.record)) {
+          await claims.release(d.txId);
+          verdict = { code: "PAYMENT_USED" };
+        } else {
+          await deliver(c, next, d, held.record); // settled earlier, the handler did not succeed: run it again, never settle again
+          return;
+        }
       } else if (held.state === "settling") {
         if (!same(held.record)) {
           await claims.release(d.txId);
@@ -252,7 +291,15 @@ export function requireX402Payment(o: RequireX402PaymentOptions): MiddlewareHand
               await claims.release(d.txId);
               return c.json({ code: "FACILITATOR_UNAVAILABLE" }, 502);
             }
-            const out = await finish(srv, url, d, await settle(srv, d, held.record.issued as X402Requirements, true), held.record);
+            const first = await settle(srv, d, held.record.issued as X402Requirements, true);
+            if (held.record.status === 0 && first.kind === "paid") {
+              // a settle-first record: the handler never ran. Settled now, so run it.
+              const rec = { ...held.record, receipt: first.receipt, at: now() };
+              await claims.paid(d.txId, rec);
+              await deliver(c, next, d, rec);
+              return;
+            }
+            const out = await finish(srv, url, d, first, held.record);
             return typeof out === "string" ? replay({ ...held.record, receipt: out }) : out;
           } catch (e) {
             await claims.release(d.txId);
@@ -355,6 +402,18 @@ export function requireX402Payment(o: RequireX402PaymentOptions): MiddlewareHand
 
       const base0: X402Record = { issued: match, txHash: d.txHash, expiresAt: d.expiresAt, status: 0, contentType: "", body: "", at: now() };
       await claims.start(txId, base0); // durable before the handler; if it cannot be written: 500, the handler does not run
+      if (o.settleFirst) {
+        await claims.settling(txId, base0); // durable BEFORE settling: a crash after the facilitator submitted is confirmed on the network, never burned
+        if (d.validStart >= now()) await sleep(d.validStart - now() + 1000); // the network refuses a not-yet-valid transaction
+        const out = await settle(srv, d, match, false);
+        if (out.kind === "paid") {
+          const rec: X402Record = { ...base0, receipt: out.receipt, at: now() };
+          await claims.paid(txId, rec);
+          await deliver(c, next, d, rec);
+          return;
+        }
+        return (await finish(srv, url, d, out, base0)) as Response; // not paid (burned) or unknown (502): the handler never ran
+      }
       c.set("payment", { paymentRef: txId, requirements: match as PaymentRequirements });
       try {
         await next();

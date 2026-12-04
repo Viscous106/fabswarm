@@ -398,6 +398,7 @@ describe("indeterminate settlement: the claim stays 'settling', the handler neve
       claim: (id) => inner.claim(id),
       release: (id) => inner.release(id),
       settling: (id, r) => inner.settling(id, r),
+      paid: (id, r) => inner.paid(id, r),
       start: (id, r) => inner.start(id, r),
       abandon: (id) => inner.abandon(id),
       fail: (id, r) => inner.fail(id, r),
@@ -686,6 +687,7 @@ test("if the durable 'running' record cannot be written, the answer is 500 and t
     },
     abandon: (id) => inner.abandon(id),
     settling: (id, r) => inner.settling(id, r),
+    paid: (id, r) => inner.paid(id, r),
     complete: (id, r) => inner.complete(id, r),
     fail: (id, r) => inner.fail(id, r),
   };
@@ -775,5 +777,121 @@ describe("a retry of OUR OWN settling claim never burns on a re-verify failure: 
     await settlingThen((w) => {
       w.mock.feePayers.splice(0, w.mock.feePayers.length, "0.0.9001");
     });
+  });
+});
+
+describe("settleFirst: the payment is settled BEFORE the handler runs (a print must not start unpaid)", () => {
+  const first = { settleFirst: true } as const;
+
+  test("the handler runs after settlement, the receipt is on the answer, and a replay never runs it or charges again", async () => {
+    w = await world();
+    const s = shop(w, undefined, first);
+    const { paymentRef } = await paid(w, s);
+    const txId = txIdOf(paymentRef);
+    let settledWhenItRan = -1;
+    s.handler.during = () => void (settledWhenItRan = w.mock.submitted.length);
+    const res = await post(s, paymentRef);
+    expect(res.status).toBe(200);
+    expect(settledWhenItRan).toBe(1); // already on the (MOCK) network when the handler started
+    expect(decodePaymentResponseHeader(res.headers.get(HEADERS.response)!)).toMatchObject({ success: true, transaction: txId });
+    expect(w.mock.accounts[PAYEE]!.balance).toBe(50_000_000n);
+    const replay = await post(s, paymentRef);
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual({ ok: true, run: 1 });
+    expect(s.runs).toHaveLength(1);
+    expect(w.mock.submitted).toEqual([txId]);
+  });
+
+  test("a settlement that definitely fails means the handler NEVER ran, and the payload is burned", async () => {
+    w = await world();
+    const inner = new MemoryX402Claims();
+    // The balance disappears between the facilitator's verify and its settle (settling() is written in between).
+    const claims: X402Claims = {
+      claim: (id) => inner.claim(id), release: (id) => inner.release(id), start: (id, r) => inner.start(id, r), abandon: (id) => inner.abandon(id),
+      paid: (id, r) => inner.paid(id, r), complete: (id, r) => inner.complete(id, r), fail: (id, r) => inner.fail(id, r),
+      settling: async (id, r) => {
+        w.mock.accounts[PAYER]!.balance = 0n;
+        return inner.settling(id, r);
+      },
+    };
+    const s = shop(w, undefined, { ...first, claims });
+    const { paymentRef } = await paid(w, s);
+    const res = await post(s, paymentRef);
+    expect(res.status).toBe(402);
+    expect((await res.json()) as { code: string }).toMatchObject({ code: "SETTLEMENT_FAILED" });
+    expect(s.runs).toHaveLength(0); // nothing started unpaid
+    expect(w.mock.submitted).toHaveLength(0);
+    const again = await post(s, paymentRef);
+    expect(again.status).toBe(402);
+    expect(((await again.json()) as { code: string }).code).toBe("PAYMENT_FAILED");
+    expect(s.runs).toHaveLength(0);
+  });
+
+  test("a handler that fails AFTER settlement answers with the receipt; the SAME payload runs it again, and is charged once", async () => {
+    w = await world();
+    const s = shop(w, undefined, first);
+    const { paymentRef } = await paid(w, s);
+    s.handler.status = 409;
+    const refused = await post(s, paymentRef);
+    expect(refused.status).toBe(409);
+    expect(decodePaymentResponseHeader(refused.headers.get(HEADERS.response)!)).toMatchObject({ success: true }); // the buyer learns it was charged
+    expect(w.mock.accounts[PAYEE]!.balance).toBe(50_000_000n);
+
+    s.handler.status = 200;
+    w.mock.mirrorHidden = true; // the retry must not depend on the mirror node's lag, nor ask the facilitator to settle again
+    const retried = await post(s, paymentRef);
+    expect(retried.status).toBe(200);
+    expect(w.mock.settleCalls).toHaveLength(1);
+    expect(s.runs).toHaveLength(2); // the handler ran again for the same payment reference
+    expect(s.runs[1]!.paymentRef).toBe(s.runs[0]!.paymentRef);
+    expect(w.mock.submitted).toHaveLength(1); // settled once
+    expect(w.mock.accounts[PAYEE]!.balance).toBe(50_000_000n);
+
+    const replay = await post(s, paymentRef);
+    expect(replay.status).toBe(200);
+    expect(s.runs).toHaveLength(2); // done: replayed, not run
+  });
+
+  test("a handler that throws after settlement is retried the same way", async () => {
+    w = await world();
+    const s = shop(w, undefined, first);
+    const { paymentRef } = await paid(w, s);
+    s.handler.throws = true;
+    expect((await post(s, paymentRef)).status).toBe(500);
+    s.handler.throws = false;
+    expect((await post(s, paymentRef)).status).toBe(200);
+    expect(w.mock.submitted).toHaveLength(1);
+  });
+
+  test("an indeterminate settlement (facilitator timed out after submitting): 502, the handler has not run; once the network shows it, the retry runs it once", async () => {
+    w = await world({}, 1_500);
+    const s = shop(w, undefined, first);
+    const { paymentRef } = await paid(w, s);
+    const txId = txIdOf(paymentRef);
+    w.mock.hangAfterSubmit = 1;
+    w.mock.mirrorHidden = true;
+    const unknown = await post(s, paymentRef);
+    expect(unknown.status).toBe(502);
+    expect(await unknown.json()).toEqual({ code: "SETTLEMENT_UNKNOWN" });
+    expect(s.runs).toHaveLength(0); // never started on an unconfirmed payment
+    expect(w.mock.submitted).toEqual([txId]);
+
+    w.mock.mirrorHidden = false;
+    const ok = await post(s, paymentRef);
+    expect(ok.status).toBe(200);
+    expect(s.runs).toHaveLength(1);
+    expect(w.mock.submitted).toEqual([txId]);
+    expect(w.mock.accounts[PAYEE]!.balance).toBe(50_000_000n);
+  });
+
+  test("a payload that was never accepted cannot be redirected to another route's store: PAYMENT_USED once spent, even with another price", async () => {
+    w = await world();
+    const s = shop(w, undefined, first);
+    const { paymentRef } = await paid(w, s);
+    expect((await post(s, paymentRef)).status).toBe(200);
+    const dearer = shop(w, () => requirement({ amount: "60000000" }), { ...first, claims: new MemoryX402Claims() });
+    const res = await post(dearer, paymentRef);
+    expect(res.status).toBe(402); // a different store never saw it, and the network already has it
+    expect(dearer.runs).toHaveLength(0);
   });
 });

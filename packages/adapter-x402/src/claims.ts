@@ -6,7 +6,10 @@
 //   running   (durable) the handler is about to run / running. Written BEFORE the handler, so a crash can never let
 //             the handler run twice: after a restart an unlocked running entry reads as failed ("interrupted")
 //   settling  (durable) the handler succeeded, its response is kept, settlement is not confirmed. A retry never runs the
-//             handler again: it only retries settlement. claim() locks it.
+//             handler again: it only retries settlement. claim() locks it. (settle-first sellers write it BEFORE settling,
+//             with status 0: the handler has not run yet, so a retry confirms the settlement and then runs the handler.)
+//   paid      (durable) settle-first only: settlement is confirmed, the handler has not succeeded yet. A retry of the same
+//             payload runs the handler again and never settles again. claim() locks it.
 //   done      (durable) settled: the stored response and receipt are replayed for the same payload
 //   failed    (durable) settlement definitely failed (or was interrupted): the payload is burned
 //
@@ -34,6 +37,7 @@ export type X402Claim =
   | { state: "fresh" }
   | { state: "busy" }
   | { state: "settling"; record: X402Record }
+  | { state: "paid"; record: X402Record }
   | { state: "done"; record: X402Record }
   | { state: "failed"; record: X402Record };
 
@@ -43,11 +47,12 @@ export interface X402Claims {
   start(txId: string, record: X402Record): Promise<void>;
   abandon(txId: string): Promise<void>;
   settling(txId: string, record: X402Record): Promise<void>;
+  paid(txId: string, record: X402Record): Promise<void>;
   complete(txId: string, record: X402Record): Promise<void>;
   fail(txId: string, record: X402Record): Promise<void>;
 }
 
-type State = "running" | "settling" | "done" | "failed";
+type State = "running" | "settling" | "paid" | "done" | "failed";
 type Saved = { state: State; record: X402Record };
 type Snapshot = Map<string, Saved>;
 
@@ -85,7 +90,9 @@ export class MemoryX402Claims implements X402Claims {
     if (e && this.expired(e, this.now())) return this.lock(txId); // past retention: as good as never seen
     if (e?.state === "done" || e?.state === "failed") return { state: e.state, record: e.record };
     if (e?.state === "running") return { state: "failed", record: { ...e.record, reason: "interrupted" } }; // nobody holds it
-    return e ? (this.locks.add(txId), { state: "settling", record: e.record }) : this.lock(txId);
+    if (!e) return this.lock(txId);
+    this.locks.add(txId);
+    return e.state === "paid" ? { state: "paid", record: e.record } : { state: "settling", record: e.record };
   }
 
   private lock(txId: string): X402Claim {
@@ -107,6 +114,10 @@ export class MemoryX402Claims implements X402Claims {
 
   settling(txId: string, record: X402Record): Promise<void> {
     return this.commit((m) => void m.set(txId, { state: "settling", record }));
+  }
+
+  paid(txId: string, record: X402Record): Promise<void> {
+    return this.commit((m) => void m.set(txId, { state: "paid", record }));
   }
 
   async complete(txId: string, record: X402Record): Promise<void> {
@@ -221,7 +232,7 @@ export async function openX402FileClaims(path: string, o: ClaimsOptions = {}): P
       if (parsed.v !== 2 || !parsed.entries || typeof parsed.entries !== "object") throw new Error("not a v2 claim store");
       for (const [k, v] of Object.entries(parsed.entries as Record<string, unknown>)) {
         const e = v as { state?: unknown; record?: unknown };
-        if (!["running", "settling", "done", "failed"].includes(e.state as string) || !validRecord(e.record)) throw new Error(`entry ${k} is malformed`);
+        if (!["running", "settling", "paid", "done", "failed"].includes(e.state as string) || !validRecord(e.record)) throw new Error(`entry ${k} is malformed`);
       }
       saved = parsed.entries as Record<string, Saved>;
     } catch (e) {

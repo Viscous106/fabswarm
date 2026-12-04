@@ -24,6 +24,7 @@ import { encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Network, PaymentRequired, PaymentRequirements as X402Requirements } from "@x402/core/types";
 import { AccountId, createClientHederaSigner, HBAR_ASSET_ID, HEDERA_TESTNET_CAIP2, PrivateKey } from "@x402/hedera";
 import { ExactHederaScheme } from "@x402/hedera/exact/client";
+import { x402PaymentRefOf } from "./seller.ts";
 
 const UINT = /^(0|[1-9][0-9]*)$/;
 
@@ -141,13 +142,27 @@ export class X402Payments implements PaymentsPort {
     this.evmAddress = `0x${o.privateKey.publicKey.toEvmAddress()}`.toLowerCase();
   }
 
-  async pay(req: PaymentRequirements, payer: Address): Promise<{ paymentRef: string }> {
+  // The paymentRef is the PAYMENT-SIGNATURE header value, so sending it is sending the ref as it is.
+  signatureHeader(paymentRef: string): string {
+    return paymentRef;
+  }
+
+  // The transaction id the payload will settle under: safe to log, unlike the payload (a bearer instrument until it settles or expires).
+  display(paymentRef: string): string {
+    try {
+      return x402PaymentRefOf(paymentRef) ?? "x402 payment";
+    } catch {
+      return "x402 payment";
+    }
+  }
+
+  async pay(req: PaymentRequirements, payer: Address, expect?: { payTo?: string }): Promise<{ paymentRef: string }> {
     if (typeof payer !== "string" || payer.toLowerCase() !== this.evmAddress) {
       throw new X402PaymentRefused("PAYER_MISMATCH", `payer ${String(payer)} is not the signer's account (${this.accountId}, key address ${this.evmAddress})`);
     }
     let expectedPayTo: string | null;
     try {
-      expectedPayTo = await this.o.expectedPayTo(req);
+      expectedPayTo = expect?.payTo ?? (await this.o.expectedPayTo(req)); // the caller's verified payee wins over the constructor's lookup
     } catch (e) {
       // Only the error's class name: a lookup's message can carry URLs or keys, and refusals reach agent output.
       throw new X402PaymentRefused("PAY_TO", `the expected payee could not be looked up (${e instanceof Error ? e.name : "error"})`, 400);

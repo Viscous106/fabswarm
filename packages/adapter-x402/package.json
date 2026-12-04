@@ -9,6 +9,7 @@
   },
   "scripts": {
     "test": "vitest run",
+    "live-smoke": "node --env-file=../../.env.local scripts/live-smoke.ts",
     "typecheck": "tsc -p . --noEmit"
   },
   "dependencies": {
