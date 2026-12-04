@@ -30,7 +30,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   }
 
   return (
-    <button type="button" className="btn" data-copied={copied} onClick={copy} aria-label={label}>
+    <button type="button" className="copy-btn" data-copied={copied} onClick={copy} aria-label={label}>
       <span aria-hidden="true">{copied ? "Copied" : "Copy"}</span>
       <span className="sr-only" role="status">
         {copied ? "Copied to clipboard" : ""}

@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
+import { EmptyArt } from "./Art.tsx";
 
 export function Empty({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="empty">
+      <EmptyArt />
       <h2 className="subheading">{title}</h2>
       {children}
     </div>

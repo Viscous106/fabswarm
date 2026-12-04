@@ -3,11 +3,15 @@ import { Empty } from "../components/Empty.tsx";
 
 export default function NotFound() {
   return (
-    <Empty title="Nothing here">
-      <p>There is no job or name at this address.</p>
-      <p>
-        <Link href="/">Back to the job board</Link>
-      </p>
-    </Empty>
+    <div className="page wrap">
+      <Empty title="Nothing here">
+        <p>There is no job or name at this address.</p>
+        <p>
+          <Link className="btn btn-primary" href="/">
+            Back to the job board
+          </Link>
+        </p>
+      </Empty>
+    </div>
   );
 }
