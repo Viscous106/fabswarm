@@ -19,4 +19,10 @@ services:
         sync: false
       - key: PCBX_EXPLORER_TX_URL
         value: https://hashscan.io/testnet/transaction/{tx}
+      # Chain mode: /flow reads every party's balance straight from Hedera (web/lib/chainBalances.ts). Hashio's public
+      # testnet endpoint needs no key; the units must be hedera on chain 296 (weibars over JSON-RPC, tinybars in the contract).
+      - key: PCBX_CHAIN_RPC_URL
+        value: https://testnet.hashio.io/api
+      - key: PCBX_CHAIN_UNITS
+        value: hedera
       # PCBX_WEB_CONTROLS is deliberately NOT set: the control panel can spend, and must stay off on a public site.
