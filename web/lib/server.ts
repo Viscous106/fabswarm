@@ -1,0 +1,33 @@
+// The server-side wiring: environment, one API client, and the page loaders with React's per-request cache.
+// Import this only from server components and route handlers.
+import { cache } from "react";
+import { ApiUnavailable, createApi } from "./api.ts";
+import { DEFAULT_ROOT_NAME } from "./keys.ts";
+import { createLoaders } from "./loaders.ts";
+
+const apiUrl = (process.env.PCBX_API_URL ?? "http://localhost:8787").replace(/\/+$/, "");
+
+export const config = {
+  // Where this server reads from.
+  apiUrl,
+  // What a visitor's browser or shell can reach: file links and copyable commands. Defaults to apiUrl; set it when
+  // the website reaches the API on a private address.
+  publicApiUrl: (process.env.PCBX_PUBLIC_API_URL ?? apiUrl).replace(/\/+$/, ""),
+  rootName: process.env.PCBX_ROOT_NAME ?? DEFAULT_ROOT_NAME,
+};
+
+export const api = createApi({ apiUrl: config.apiUrl });
+export const loaders = createLoaders(api, config, cache);
+
+export const fileHref = (hash: string): string => `${config.publicApiUrl}/files/${encodeURIComponent(hash)}`;
+
+// Runs a page's loader. A connection failure becomes { down: true } so the page can say "start the API";
+// anything else is a real bug and is thrown.
+export async function guard<T>(fn: () => Promise<T>): Promise<{ down: false; value: T } | { down: true }> {
+  try {
+    return { down: false, value: await fn() };
+  } catch (e) {
+    if (e instanceof ApiUnavailable) return { down: true };
+    throw e;
+  }
+}

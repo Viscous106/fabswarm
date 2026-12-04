@@ -1,0 +1,208 @@
+// What each page needs, fetched in as few round trips as possible and arranged by the pure modules. Fetches
+// that do not depend on each other run together (Promise.all); the second wave (reports, rate-card history)
+// starts as soon as the first says which ones. `memo` is React's cache() on the server, so the layout and the
+// page share one events fetch per request; tests pass the default, which does not cache.
+import type { JobView, RateCard, Rules } from "@pcbx/core";
+import { ApiUnavailable, type Api } from "./api.ts";
+import { boardRows, type BoardRow } from "./board.ts";
+import { asPayment, lastSeq, quotesOf, type PaymentData, type QuoteEvent } from "./events.ts";
+import { buildFlow, type FlowGroup } from "./flow.ts";
+import { RECORD, verifierName } from "./keys.ts";
+import { buildReceipts, latestRefusal, type CardVersion, type LatestRefusal, type Receipt } from "./quotes.ts";
+import { parseCardHistory, parseRateCard, parseRules, rateCardHash, type CardHistoryEntry } from "./registry.ts";
+import { parseReportFile, type LoadedReport } from "./reports.ts";
+import { buildTimeline, type TimelineStep } from "./timeline.ts";
+import {
+  describeAddress, describeName, isSimulated, loadNameBook, normalizeAccount, type NameBook, type Party,
+} from "./names.ts";
+
+export interface LoaderConfig {
+  publicApiUrl: string; // what a person's browser or shell can reach (links, copyable commands)
+  rootName: string; // pcbx.eth
+}
+
+export type Memo = <T>(fn: () => Promise<T>) => () => Promise<T>;
+const noMemo: Memo = (fn) => fn;
+
+export interface Shell {
+  lastSeq: number;
+  down: boolean;
+  manufacturers: { name: string; simulated: boolean }[]; // for the navigation
+}
+export interface BoardPage {
+  rows: BoardRow[];
+  manufacturers: Party[];
+  latestRefusal: LatestRefusal | null;
+  lastSeq: number;
+}
+export interface JobPage {
+  job: JobView;
+  steps: TimelineStep[];
+  receipts: Receipt[];
+  winnerReport: LoadedReport | null;
+  winnerReportHash: string | null;
+  names: NameBook;
+  lastSeq: number;
+}
+export interface FlowPage {
+  groups: FlowGroup[];
+  balances: { party: Party; balance: number }[];
+  lastSeq: number;
+}
+export interface NamePage {
+  name: string;
+  party: Party;
+  address: string | null;
+  context: string | null;
+  class: string | null;
+  endpoint: string | null;
+  hederaAccount: string | null;
+  description: string | null;
+  rules: Rules | null;
+  rulesRaw: string | null;
+  card: RateCard | null;
+  cardRaw: string | null;
+  cardHash: string | null;
+  history: CardHistoryEntry[];
+  quotes: QuoteEvent[];
+  verifier: { price: string | null; image: string | null } | null;
+  lastSeq: number;
+}
+
+export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) {
+  const events = memo(() => api.events());
+  const jobs = memo(() => api.listJobs());
+  const names = memo(() => loadNameBook({ getText: api.text, getAddress: api.address }, cfg.rootName));
+  const unique = <T>(xs: T[]): T[] => [...new Set(xs)];
+
+  async function loadReport(hash: string): Promise<LoadedReport | null> {
+    const bytes = await api.file(hash);
+    return bytes === null ? null : parseReportFile(bytes, hash);
+  }
+
+  return {
+    // The layout's one question: where does the live stream start. An unreachable API must not break the chrome.
+    async loadShell(): Promise<Shell> {
+      try {
+        const [evs, book] = await Promise.all([events(), names()]);
+        const manufacturers = book.records
+          .filter((r) => r.role === "manufacturer")
+          .map((r) => ({ name: r.name, simulated: describeName(book, r.name).simulated }));
+        return { lastSeq: lastSeq(evs), down: false, manufacturers };
+      } catch (e) {
+        if (e instanceof ApiUnavailable) return { lastSeq: 0, down: true, manufacturers: [] };
+        throw e;
+      }
+    },
+
+    async loadBoard(): Promise<BoardPage> {
+      const [list, evs, book] = await Promise.all([jobs(), events(), names()]);
+      return {
+        rows: boardRows(list, evs, book),
+        manufacturers: book.records.filter((r) => r.role === "manufacturer").map((r) => describeName(book, r.name)),
+        latestRefusal: latestRefusal(evs, book),
+        lastSeq: lastSeq(evs),
+      };
+    },
+
+    async loadJob(jobId: number): Promise<JobPage | null> {
+      const [job, evs, book, image] = await Promise.all([
+        api.getJob(jobId),
+        events(),
+        names(),
+        api.text(verifierName(cfg.rootName), RECORD.verifierImage),
+      ]);
+      if (job === null) return null;
+
+      const quotes = quotesOf(evs, jobId);
+      const [reportList, historyList] = await Promise.all([
+        Promise.all(unique(job.scores.map((s) => s.reportHash)).map(async (h) => [h, await loadReport(h)] as const)),
+        Promise.all(
+          unique(quotes.map((q) => q.entry.manufacturer)).map(
+            async (m) => [m, parseCardHistory(await api.history(m, RECORD.rateCard))] as const,
+          ),
+        ),
+      ]);
+      const reports = new Map(reportList);
+      const winnerScore = job.winner === null ? undefined : job.scores.find((s) => normalizeAccount(s.designer) === normalizeAccount(job.winner!));
+      const winnerReport = winnerScore ? (reports.get(winnerScore.reportHash) ?? null) : null;
+
+      const reportImages: Record<string, string> = {};
+      for (const [hash, r] of reports) if (r) reportImages[hash] = r.report.image;
+
+      const history: Record<string, CardVersion[]> = {};
+      for (const [m, entries] of historyList) {
+        history[m] = entries.flatMap((e) => (e.card ? [{ block: e.block, card: e.card }] : []));
+      }
+      const payments: PaymentData[] = evs.filter((e) => e.jobId === jobId).flatMap((e) => {
+        const p = asPayment(e);
+        return p ? [p] : [];
+      });
+
+      return {
+        job,
+        steps: buildTimeline(job, evs, { names: book, apiUrl: cfg.publicApiUrl, image: image ?? undefined, reportImages }),
+        receipts: buildReceipts({ quotes, payments, history, features: winnerReport?.report.features ?? null, book }),
+        winnerReport,
+        winnerReportHash: winnerScore?.reportHash ?? null,
+        names: book,
+        lastSeq: lastSeq(evs),
+      };
+    },
+
+    async loadFlow(): Promise<FlowPage> {
+      const [evs, book, balances] = await Promise.all([events(), names(), api.balances()]);
+      return {
+        groups: buildFlow(evs, book),
+        balances: balances
+          .filter((b) => b.balance > 0)
+          .sort((a, b) => b.balance - a.balance)
+          .map((b) => ({ party: describeAddress(book, b.address), balance: b.balance })),
+        lastSeq: lastSeq(evs),
+      };
+    },
+
+    async loadName(name: string): Promise<NamePage | null> {
+      const text = (key: string) => api.text(name, key);
+      const [book, evs, address, context, cls, endpoint, hedera, description, rulesRaw, cardRaw, history, vPrice, vImage] = await Promise.all([
+        names(),
+        events(),
+        api.address(name),
+        text(RECORD.agentContext),
+        text(RECORD.class),
+        text(RECORD.endpoint),
+        text(RECORD.hederaAccount),
+        text(RECORD.description),
+        text(RECORD.rules),
+        text(RECORD.rateCard),
+        api.history(name, RECORD.rateCard),
+        text(RECORD.verifierPrice),
+        text(RECORD.verifierImage),
+      ]);
+      const known = [address, context, cls, endpoint, hedera, description, rulesRaw, cardRaw, vPrice, vImage].some((x) => x !== null);
+      if (!known && history.length === 0) return null;
+      const card = parseRateCard(cardRaw);
+      return {
+        name,
+        party: { ...describeName(book, name), simulated: isSimulated(context) },
+        address,
+        context,
+        class: cls,
+        endpoint,
+        hederaAccount: hedera,
+        description,
+        rules: parseRules(rulesRaw),
+        rulesRaw,
+        card,
+        cardRaw,
+        cardHash: card ? rateCardHash(card) : null,
+        history: parseCardHistory(history),
+        quotes: quotesOf(evs).filter((q) => q.entry.manufacturer === name),
+        verifier: vPrice !== null || vImage !== null ? { price: vPrice, image: vImage } : null,
+        lastSeq: lastSeq(evs),
+      };
+    },
+  };
+}
+
+export type Loaders = ReturnType<typeof createLoaders>;

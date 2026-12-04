@@ -1,0 +1,134 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ApiDown, Empty } from "../../components/Empty.tsx";
+import { Hbar } from "../../components/Hbar.tsx";
+import { PartyName } from "../../components/PartyName.tsx";
+import { formatUtc } from "../../lib/format.ts";
+import type { FlowRow } from "../../lib/flow.ts";
+import { config, guard, loaders } from "../../lib/server.ts";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Money flow" };
+
+// HLD section 7: who pays whom, and what triggers it.
+const LEGEND = [
+  { mark: "①", text: "Client agent to escrow: the bounty, when the job is posted." },
+  { mark: "③", text: "Designer to verifier: a fee for each official check." },
+  { mark: "④", text: "Escrow to the winning designer: the bounty, once scoring closes." },
+  { mark: "②", text: "Client agent to manufacturer: the print, only after its quote was recomputed and matched." },
+  { mark: "✗", text: "A refused quote: the client agent signs a log and nothing moves." },
+  { mark: "↺", text: "Escrow to client: the bounty comes back when no layout passed." },
+];
+
+function Row({ row }: { row: FlowRow }) {
+  if (row.kind === "refusal" && row.refusal && row.to) {
+    const quoted = /^(0|[1-9][0-9]*)$/.test(row.refusal.quoted) ? row.refusal.quoted : null;
+    return (
+      <li id={`refusal-${row.seq}`} className="ledger__row ledger__row--refusal">
+        <span className="mark mark--refusal" title="refused">
+          {row.mark}
+        </span>
+        <div className="ledger__refusal-body">
+          <p className="ledger__refusal-title">{row.title}</p>
+          <p>
+            <PartyName party={row.to} /> quoted {quoted !== null ? <Hbar tinybars={quoted} strike /> : <span className="mono">{row.refusal.quoted}</span>}. Its own rate
+            card times the board is <Hbar tinybars={row.refusal.expected} />
+            {row.refusal.reasons.length > 0 ? <span className="muted"> ({row.refusal.reasons.join(", ")})</span> : null}.
+          </p>
+          <p className="small">
+            <Link href={`/jobs/${row.jobId}#quotes`}>See the arithmetic</Link> <span className="muted num">signed {formatUtc(row.at)} UTC</span>
+          </p>
+        </div>
+        <div className="ledger__amount small muted">nothing moved</div>
+      </li>
+    );
+  }
+  return (
+    <li id={row.txId ?? undefined} className={row.mark === "+" ? "ledger__row ledger__row--funding" : "ledger__row"}>
+      <span className="mark" title={row.title}>
+        {row.mark}
+      </span>
+      <div className="ledger__route">
+        <PartyName party={row.from} />
+        <span className="ledger__arrow" aria-label="to">
+          →
+        </span>
+        {row.to ? <PartyName party={row.to} /> : null}
+      </div>
+      <div className="ledger__title">
+        <span>{row.title}</span> <span className="small muted">{row.reason}</span>
+      </div>
+      <div className="ledger__amount">{row.amount !== null ? <Hbar tinybars={row.amount} /> : null}</div>
+      <div className="ledger__tx mono">{row.txId}</div>
+    </li>
+  );
+}
+
+export default async function FlowPage() {
+  const r = await guard(() => loaders.loadFlow());
+  if (r.down) return <ApiDown apiUrl={config.apiUrl} />;
+  const { groups, balances } = r.value;
+
+  return (
+    <>
+      <header className="page__head">
+        <h1 className="title">Money flow</h1>
+        <p className="lede">
+          Every payment on the ledger, as who paid whom, and every quote the client agent refused. Amounts are HBAR; hover one for the exact tinybars. Names
+          come from the registry; an address it does not list is shown as it is, marked unlisted.
+        </p>
+        <ul className="legend" aria-label="What each mark means">
+          {LEGEND.map((l) => (
+            <li className="legend__item" key={l.mark}>
+              <span className={l.mark === "✗" ? "mark mark--refusal" : "mark"}>{l.mark}</span>
+              <p>{l.text}</p>
+            </li>
+          ))}
+        </ul>
+      </header>
+
+      {groups.length === 0 ? (
+        <Empty title="No payments yet">
+          <p>Nothing has moved on the ledger. Fund a client with the dev faucet and post a job, or run the demo data script:</p>
+          <pre className="mono">node web/scripts/demo-data.ts</pre>
+        </Empty>
+      ) : (
+        groups.map((g) => (
+          <section className="section" key={g.jobId} aria-labelledby={`group-${g.jobId}`}>
+            <div className="section__head">
+              <h2 className="heading" id={`group-${g.jobId}`}>
+                {g.jobId === 0 ? "Funding" : <Link href={`/jobs/${g.jobId}`}>Job {g.jobId}</Link>}
+              </h2>
+              {g.paidOut > 0 ? (
+                <p className="muted">
+                  Paid for services: <Hbar tinybars={g.paidOut} />
+                </p>
+              ) : null}
+            </div>
+            <ol className="ledger">
+              {g.rows.map((row) => (
+                <Row key={row.seq} row={row} />
+              ))}
+            </ol>
+          </section>
+        ))
+      )}
+
+      {balances.length > 0 ? (
+        <section className="section" aria-labelledby="balances-heading">
+          <h2 className="heading" id="balances-heading">
+            Where the money is now
+          </h2>
+          <ul className="balances">
+            {balances.map((b) => (
+              <li className="balances__row" key={b.party.address ?? b.party.label}>
+                <PartyName party={b.party} />
+                <Hbar tinybars={b.balance} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+}
