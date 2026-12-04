@@ -176,7 +176,7 @@ export default async function StackPage() {
                 </span>
               ) : (
                 <span>
-                  none: phase 1 ledger ids belong to no public explorer. Set <code>PCBX_EXPLORER_TX_URL</code> (for example <code>https://hashscan.io/testnet/transaction/{"{tx}"}</code>) and every chain
+                  {chain ? `none: no explorer is set for chain ${chain.chainId}${chain.chainId === 31337 ? " (a local anvil has none)" : ""}.` : "none: phase 1 ledger ids belong to no public explorer."} Set <code>PCBX_EXPLORER_TX_URL</code> (for example <code>https://hashscan.io/testnet/transaction/{"{tx}"}</code>) and every chain
                   transaction reference on the job and money-flow pages becomes a link.
                 </span>
               )}

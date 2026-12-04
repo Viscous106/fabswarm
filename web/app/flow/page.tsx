@@ -148,7 +148,7 @@ export default async function FlowPage() {
                 <>
                   <p className="prose muted">
                     Read from the chain just now (chain {chain.chainId}, block {r.value.chainBalances.block}), not from a ledger this site keeps. The escrow is the JobBoard contract{" "}
-                    <span className="mono">{chain.contract}</span>.
+                    <span className="mono" style={{ overflowWrap: "anywhere" }}>{chain.contract}</span>.
                   </p>
                   <ul className="balances">
                     {r.value.chainBalances.rows.map((b) => (
@@ -166,7 +166,7 @@ export default async function FlowPage() {
                 <div className="demo-note">
                   <Icon name="info" />
                   <p>
-                    Balances are on the chain (chain {chain.chainId}, escrow contract <span className="mono">{chain.contract}</span>), not on a ledger this site keeps.{" "}
+                    Balances are on the chain (chain {chain.chainId}, escrow contract <span className="mono" style={{ overflowWrap: "anywhere" }}>{chain.contract}</span>), not on a ledger this site keeps.{" "}
                     {r.value.chainBalancesNote ? `They could not be read just now: ${r.value.chainBalancesNote}. ` : ""}Follow the transaction references above to see what each one moved.
                   </p>
                 </div>
