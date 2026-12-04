@@ -166,3 +166,4 @@ export class FakeGrbl implements Transport {
 }
 
 export const flush = () => new Promise<void>((r) => setImmediate(r));
+export * from "./testing-marlin.ts";
