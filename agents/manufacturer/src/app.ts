@@ -10,6 +10,14 @@
 //
 // A paid print is idempotent: the same payment reference retried (after a failed export, or after a restart)
 // continues the same print and never marks it started twice; a different payment for the same job is refused.
+//
+//   GET /print/:jobId/status   no payment: { jobId, state: queued|printing|milled|done|failed, progress? } from the journal and the
+//                              machine's progress reports
+//
+// A REAL machine also has a journal (journal.ts) of how far each board got: `started` before the machine is called, `milled` the
+// moment the cut is reported finished (before the photo), `done` with the photo's hash before the board is told. A restart reads
+// it: a job never started is printed, a milled one only gets its photo, a done one is only marked done, and one that is merely
+// `started` is left for the operator (the board may be on the bed, half cut). Prints on a real machine run one at a time.
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -23,6 +31,7 @@ import type { RunOptions, RunResult } from "@pcbx/pipeline-client";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import { PrintJournal } from "./journal.ts";
 import { buildQuote } from "./quote.ts";
 
 export interface ManufacturerConfig {
@@ -33,9 +42,31 @@ export interface ManufacturerConfig {
   printSeconds: number;
 }
 
+// What a machine reports while it works. `phase: "photo"` (the cut is finished, the photo is next) is the moment the manufacturer
+// journals the board as milled. The other fields are for the status endpoint only; a machine may leave any of them out.
+export interface MachineProgress {
+  phase: string;
+  op?: string | undefined;
+  opIndex?: number | undefined;
+  opCount?: number | undefined;
+  acked?: number | undefined;
+  total?: number | undefined;
+}
+
+// What the manufacturer tells the machine about this print.
+export interface PrintContext {
+  jobId: number;
+  signal?: AbortSignal; // aborted by stop(): a machine that can stop safely should
+  onProgress?: (p: MachineProgress) => void;
+}
+
 // A real machine (phase 4). Given the fab files, it prints and returns the hash of a photo of the finished board.
+// A machine written against the old interface, `print(fab)`, still works: it just ignores the context.
 export interface Machine {
-  print(fab: { name: string; bytes: Uint8Array }[]): Promise<Hex>;
+  print(fab: { name: string; bytes: Uint8Array }[], ctx: PrintContext): Promise<Hex>;
+  // Optional: take only the photo of a board that was already milled (after a restart between the cut and the photo). Without it
+  // such a job is left for the operator; it is never milled a second time.
+  takePhoto?(ctx: PrintContext): Promise<Hex>;
 }
 
 export interface ManufacturerDeps {
@@ -48,6 +79,7 @@ export interface ManufacturerDeps {
   image: string;
   sleep: (ms: number) => Promise<void>;
   machine?: Machine;
+  journal?: PrintJournal; // default: in memory only. A real machine must be given a journal file (PrintJournal.open(path)).
   timeoutMs?: number; // per pipeline run, default 120000
   workDir?: string;
   network?: string; // default "local"
@@ -84,11 +116,15 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
   if (!Number.isFinite(cfg.cheat) || cfg.cheat <= 0) throw new RangeError(`cheat must be a positive finite number, got ${cfg.cheat}`);
   const app = new Hono<PaidEnv>();
   const completing = new Map<number, Promise<void>>();
+  const journal = d.journal ?? PrintJournal.open(null);
+  const live = new Map<number, { progress?: Progress; failed?: string }>(); // what this process knows: last progress, why it failed
+  const aborts = new Set<AbortController>();
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ code: err.code }, err.status);
     if (err instanceof RemoteError) return c.json({ code: "UPSTREAM_ERROR" }, 502);
-    console.error(err);
+    // Name and stack with every URL removed: an RPC URL carries its API key (see errorLabel); never the error object itself.
+    console.error(`unexpected error: ${scrubUrls(err instanceof Error ? (err.stack ?? `${err.name}: ${err.message}`) : String(err))}`);
     return c.json({ code: "INTERNAL" }, 500);
   });
   app.notFound((c) => c.json({ code: "NOT_FOUND" }, 404));
@@ -269,21 +305,196 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
     return hash;
   }
 
-  // The print itself runs in the background; its completion is the PrintDone event on the board.
-  function finishLater(jobId: number, fab: { name: string; bytes: Uint8Array }[], manifestHash: Hex): void {
+  const liveOf = (jobId: number) => {
+    let l = live.get(jobId);
+    if (!l) live.set(jobId, (l = {}));
+    return l;
+  };
+
+  // One board at a time on a real machine; a job waiting its turn is "queued" and not yet in the journal.
+  let machineChain: Promise<unknown> = Promise.resolve();
+  function enqueue<T>(fn: () => Promise<T>): Promise<T> {
+    const run = machineChain.catch(() => {}).then(fn);
+    machineChain = run;
+    return run;
+  }
+
+  // Write a journal step; the journal moves forward only, so reaching a state it is already at or past is a no-op.
+  function reach(jobId: number, to: "started" | "milled" | "done", photoHash?: Hex): void {
+    const cur = journal.get(jobId)?.state;
+    if (cur !== undefined && STEPS.indexOf(cur) >= STEPS.indexOf(to)) return;
+    if (to === "started") journal.started(jobId);
+    else if (to === "milled") journal.milled(jobId);
+    else journal.done(jobId, photoHash!);
+  }
+  // A journal write that must not stop the print (the board is already cut or photographed): logged loudly instead.
+  function attempt(jobId: number, to: "milled" | "done", photoHash?: Hex): boolean {
+    try {
+      reach(jobId, to, photoHash);
+      return true;
+    } catch (e) {
+      console.error(`job ${jobId}: could not write '${to}' to the print journal: ${e instanceof Error ? e.message : String(e)}. A restart may not know how far this board got: check the machine bed before restarting.`);
+      return false;
+    }
+  }
+
+  type Decision =
+    | { kind: "print" }
+    | { kind: "photo" }
+    | { kind: "mark"; photoHash: Hex }
+    | { kind: "refuse"; reason: string };
+
+  // What to do with a job whose print this manufacturer started: from the journal, never from a guess about the bed.
+  // `fresh`: this very request just marked the job started on the board, so the machine cannot have seen it yet.
+  function decide(jobId: number, fresh: boolean): Decision {
+    const e = journal.get(jobId);
+    if (e?.state === "done") return { kind: "mark", photoHash: e.photoHash! };
+    if (cfg.simulate) return { kind: "print" }; // nothing real to protect: re-run the simulated wait
+    if (!e) {
+      if (fresh || journal.legacyScanned) return { kind: "print" }; // the machine was never told about this board
+      return { kind: "refuse", reason: "the print journal is new, so it cannot tell whether the machine had already started this job (it may have been printing before the journal existed)" };
+    }
+    if (e.state === "started") return { kind: "refuse", reason: "the print journal says the machine had started it" };
+    if (d.machine?.takePhoto) return { kind: "photo" };
+    return { kind: "refuse", reason: "the print journal says it was milled (the cut finished) but not photographed, and this machine cannot take the photo on its own" };
+  }
+
+  // Not restarted: say so loudly, once per decision, and remember it for the status endpoint.
+  function refuse(jobId: number, reason: string): void {
+    console.error(`resume: job ${jobId}: ${reason}; NOT restarting a real machine automatically (a board may be on the bed or half cut). Check the bed, then re-run it or attach the photo and mark it done by hand.`);
+    const l = liveOf(jobId);
+    l.failed ??= "NEEDS_OPERATOR";
+  }
+
+  class Failure extends Error {
+    readonly code: string;
+    constructor(code: string, cause: unknown) {
+      super(code, { cause });
+      this.code = code;
+    }
+  }
+
+  // Runs one piece of work to the end: the print (or the photo, or just the board update) and then PrintDone on the board.
+  async function execute(jobId: number, work: Work, signal: AbortSignal): Promise<void> {
+    const l = liveOf(jobId);
+    let ref: Hex;
+    if (work.kind === "mark") {
+      ref = work.photoHash;
+    } else {
+      if (work.kind === "photo") {
+        ref = await enqueue(async () => {
+          try {
+            return await d.machine!.takePhoto!({ jobId, signal });
+          } catch (e) {
+            throw new Failure("PHOTO_FAILED", e);
+          }
+        });
+      } else if (cfg.simulate) {
+        try {
+          reach(jobId, "started");
+        } catch (e) {
+          throw new Failure("JOURNAL_FAILED", e);
+        }
+        l.progress = { phase: "printing" };
+        try {
+          await d.sleep(cfg.printSeconds * 1000);
+        } catch (e) {
+          throw new Failure("PRINT_FAILED", e);
+        }
+        ref = work.manifestHash;
+      } else {
+        ref = await enqueue(async () => {
+          if (signal.aborted) throw new Failure("ABORTED", undefined);
+          // On disk BEFORE the machine hears about the board: no record means the machine never saw it. If this cannot be
+          // written, nothing is cut. A FRESH write of `started` is the only way the machine is ever called: if the job is already
+          // in the journal (another request or a resume got to the machine first, maybe cut it and stopped), the decision to
+          // print that was made earlier is stale and an operator has to look.
+          if (journal.get(jobId) !== undefined) {
+            console.error(`job ${jobId}: it is already in the print journal (${journal.get(jobId)!.state}), so the machine is NOT being started again for it: another request got to the machine first and the board may be on the bed or half cut. Check the bed, then re-run it or attach the photo and mark it done by hand.`);
+            throw new Failure("ALREADY_JOURNALED", undefined);
+          }
+          try {
+            journal.started(jobId);
+          } catch (e) {
+            console.error(`job ${jobId}: could not write 'started' to the print journal, so the machine is NOT being started: ${e instanceof Error ? e.message : String(e)}`);
+            throw new Failure("JOURNAL_FAILED", e);
+          }
+          l.progress = { phase: "starting" };
+          const onProgress = (p: MachineProgress) => {
+            try {
+              const clean = cleanProgress(p);
+              if (clean) l.progress = clean;
+              // Synchronous and durable: the machine only moves on to the photo once this returns.
+              if (p?.phase === "photo" || p?.phase === "done") attempt(jobId, "milled");
+            } catch (e) {
+              console.error(`job ${jobId}: progress handling failed:`, errorLabel(e));
+            }
+          };
+          try {
+            return await d.machine!.print(work.fab, { jobId, signal, onProgress });
+          } catch (e) {
+            throw new Failure(errorCode(e, "PRINT_FAILED"), e);
+          }
+        });
+      }
+      // The machine returned, so the cut is finished even if it never said so; the photo hash is kept before the board is told.
+      attempt(jobId, "milled");
+      attempt(jobId, "done", ref);
+    }
+    try {
+      await d.board.markDone({ jobId, manufacturer: cfg.address, photoHash: ref });
+    } catch (e) {
+      throw new Failure("MARK_DONE_FAILED", e);
+    }
+  }
+
+  // The work runs in the background; its completion is the PrintDone event on the board.
+  function startWork(jobId: number, work: Work): void {
     if (completing.has(jobId)) return;
+    const ctl = new AbortController();
+    aborts.add(ctl);
+    const l = liveOf(jobId);
+    delete l.failed;
     const p = (async () => {
       try {
-        const ref = cfg.simulate ? (await d.sleep(cfg.printSeconds * 1000), manifestHash) : await d.machine!.print(fab);
-        await d.board.markDone({ jobId, manufacturer: cfg.address, photoHash: ref });
+        await execute(jobId, work, ctl.signal);
       } catch (e) {
-        console.error(`print of job ${jobId} did not complete:`, e);
+        l.failed = e instanceof Failure ? (e.code === "ALREADY_JOURNALED" ? "NEEDS_OPERATOR" : e.code) : "PRINT_FAILED";
+        console.error(`print of job ${jobId} did not complete:`, errorLabel(e));
       } finally {
         completing.delete(jobId);
+        aborts.delete(ctl);
       }
     })();
     completing.set(jobId, p);
   }
+
+  // Decide from the journal what a job whose print this manufacturer started needs, and start it.
+  function proceed(jobId: number, fresh: boolean, fab: Fab[], manifestHash: Hex): void {
+    if (completing.has(jobId)) return;
+    const dec = decide(jobId, fresh);
+    if (dec.kind === "refuse") return refuse(jobId, dec.reason);
+    startWork(jobId, dec.kind === "print" ? { kind: "print", fab, manifestHash } : dec);
+  }
+
+  app.get("/print/:jobId/status", (c) => {
+    const raw = c.req.param("jobId");
+    const jobId = Number(raw);
+    if (!/^[1-9]\d{0,15}$/.test(raw) || !Number.isSafeInteger(jobId)) throw new HttpError(400, "BAD_REQUEST");
+    const l = live.get(jobId);
+    const e = journal.get(jobId);
+    const active = completing.has(jobId);
+    const state: PrintStatus["state"] | null = l?.failed ? "failed" : e?.state === "done" ? "done" : e?.state === "milled" ? "milled" : e?.state === "started" ? "printing" : active ? "queued" : null;
+    if (state === null) throw new HttpError(404, "NO_PRINT");
+    const out: PrintStatus = { jobId, state };
+    if (state === "failed") {
+      out.milled = e?.state === "milled" || e?.state === "done";
+      out.error = l!.failed!;
+    }
+    if (l?.progress && state !== "queued") out.progress = l.progress;
+    if (e && e.state !== "done" && state !== "failed" && !active) out.interrupted = true;
+    return c.json(out);
+  });
 
   app.post(
     "/print",
@@ -312,7 +523,7 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
         if (!started) await d.board.markPrinting({ jobId, manufacturer: cfg.address, paymentRef });
 
         const { manifest, manifestHash, fab } = await exportFab(win.layoutHash);
-        if (!done) finishLater(jobId, fab, manifestHash);
+        if (!done) proceed(jobId, !started, fab, manifestHash);
         return c.json({ jobId, status: done ? "done" : "printing", manifestHash, fab: { files: fab.map(({ name, sha256, hash }) => ({ name, sha256, hash })) }, manifest });
       });
     },
@@ -320,23 +531,46 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
 
   // After a restart: finish every print this manufacturer started and never completed. Returns how many it picked up.
   // A job whose export fails is logged and skipped: one bad layout must not strand every other paid print.
+  // With a real machine each job is decided from the journal (see decide()); a job that is not safe to continue is logged and left.
   async function resume(): Promise<number> {
     let n = 0;
+    const scanning = !cfg.simulate && !journal.legacyScanned;
+    let scanned = scanning;
     for (const job of await d.board.listJobs()) {
       const { mine, done } = await printState(job);
       if (job.state !== "Printing" || !mine || done || completing.has(job.jobId)) continue;
-      if (!cfg.simulate) {
-        // A real machine cannot tell whether it already cut this board before the restart (re-exported Gerbers differ byte
-        // for byte), so it is never restarted automatically: a second cut would ruin the stock. The operator settles it.
-        console.error(`resume: job ${job.jobId} was printing when this agent stopped; NOT restarting a real machine automatically. Check the bed, then re-run it or mark it done by hand.`);
+      const dec = decide(job.jobId, false);
+      if (dec.kind === "refuse") {
+        // A job that was already printing before this journal existed is recorded as started, durably: it stays refused on
+        // every later restart, not just this one.
+        if (scanning && !journal.get(job.jobId)) {
+          try {
+            journal.started(job.jobId);
+          } catch (e) {
+            scanned = false; // cannot record it, so the scan is not complete: try again next time
+            console.error(`resume: job ${job.jobId}: could not record it in the print journal:`, errorLabel(e));
+          }
+        }
+        refuse(job.jobId, dec.reason);
         continue;
       }
       try {
-        const { manifestHash, fab } = await exportFab(winnerOf(job).layoutHash);
-        finishLater(job.jobId, fab, manifestHash);
+        if (dec.kind === "print") {
+          const { manifestHash, fab } = await exportFab(winnerOf(job).layoutHash);
+          startWork(job.jobId, { kind: "print", fab, manifestHash });
+        } else {
+          startWork(job.jobId, dec);
+        }
         n++;
       } catch (e) {
-        console.error(`resume: job ${job.jobId} could not be resumed:`, e instanceof HttpError ? e.code : e);
+        console.error(`resume: job ${job.jobId} could not be resumed:`, errorLabel(e));
+      }
+    }
+    if (scanned) {
+      try {
+        journal.markLegacyScanned();
+      } catch (e) {
+        console.error("resume: could not mark the print journal as scanned:", errorLabel(e));
       }
     }
     return n;
@@ -347,7 +581,12 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
     while (completing.size > 0) await Promise.allSettled([...completing.values()]);
   }
 
-  return { app, deps: d, resume, settled };
+  // Tells every print in flight to stop (graceful shutdown). A print that is stopped stays journaled as it was.
+  function stop(): void {
+    for (const c of aborts) c.abort();
+  }
+
+  return { app, deps: d, journal, resume, settled, stop };
 }
 
 function parseJson(text: string): unknown {
@@ -356,4 +595,55 @@ function parseJson(text: string): unknown {
   } catch {
     return null;
   }
+}
+
+type Fab = { name: string; bytes: Uint8Array };
+type Work = { kind: "print"; fab: Fab[]; manifestHash: Hex } | { kind: "photo" } | { kind: "mark"; photoHash: Hex };
+const STEPS = ["started", "milled", "done"] as const;
+
+// What GET /print/:jobId/status answers. Nothing here comes from the payment or the machine's own text.
+interface Progress { phase: string; op?: string; opIndex?: number; opCount?: number; acked?: number; total?: number }
+interface PrintStatus {
+  jobId: number;
+  state: "queued" | "printing" | "milled" | "done" | "failed";
+  progress?: Progress;
+  milled?: boolean; // failed: had the cut already finished?
+  error?: string; // failed: a code, never the error text
+  interrupted?: true; // the journal has the job but no print of it is running in this process: an operator must look
+}
+
+// Only known fields, clipped, finite: whatever else a machine reports stays out of the API.
+function cleanProgress(p: unknown): Progress | undefined {
+  if (typeof p !== "object" || p === null) return undefined;
+  const r = p as Record<string, unknown>;
+  if (typeof r.phase !== "string") return undefined;
+  const out: Progress = { phase: r.phase.slice(0, 32) };
+  if (typeof r.op === "string") out.op = r.op.slice(0, 32);
+  for (const k of ["opIndex", "opCount", "acked", "total"] as const) {
+    const v = r[k];
+    if (typeof v === "number" && Number.isFinite(v) && v >= 0) out[k] = v;
+  }
+  return out;
+}
+
+// A machine error's own code (UNSAFE_TOOLPATH, ...) is safe to show; its message is not.
+// What a log may say about an error: its code (or its name when it has none), then the same for its cause, e.g.
+// "MARK_DONE_FAILED <- RPC_ERROR <- HttpRequestError". NEVER the message, the stack or the error object: a hosted RPC URL carries
+// its API key in the path, viem writes `URL: <url>` into its messages, and Node's util.inspect (console.error) prints a
+// non-enumerable `cause` too. Callers log this string, not the error.
+export function errorLabel(e: unknown, depth = 0): string {
+  let own: string;
+  if (e instanceof Error || (typeof e === "object" && e !== null)) {
+    const o = e as { code?: unknown; name?: unknown };
+    own = typeof o.code === "string" && /^[A-Z][A-Z0-9_]{1,40}$/.test(o.code) ? o.code : typeof o.name === "string" && /^\w{1,60}$/.test(o.name) ? o.name : "Error";
+  } else own = typeof e;
+  const cause = (e as { cause?: unknown } | null | undefined)?.cause;
+  return cause !== undefined && cause !== null && depth < 4 ? `${own} <- ${errorLabel(cause, depth + 1)}` : own;
+}
+
+const scrubUrls = (text: string): string => text.replace(/[a-z][a-z0-9+.-]*:\/\/[^\s"'<>`)\]]+/gi, "<url redacted>");
+
+function errorCode(e: unknown, fallback: string): string {
+  const c = (e as { code?: unknown } | null)?.code;
+  return typeof c === "string" && /^[A-Z][A-Z0-9_]{1,40}$/.test(c) ? c : fallback;
 }

@@ -17,7 +17,7 @@ describe("every module loads under plain Node (type stripping)", () => {
 
 describe("main.ts", () => {
   test("starts under plain Node and refuses a missing key with a message, not a stack trace", () => {
-    const r = spawnSync(process.execPath, [src + "main.ts", "--name", "mill.pcbx.eth", "--simulate"], { env: { PATH: process.env.PATH }, encoding: "utf8" });
+    const r = spawnSync(process.execPath, [src + "main.ts", "--name", "mill.pcbx.eth", "--simulate"], { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }, encoding: "utf8" });
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/PCBX_AGENT_KEY/);
     expect(r.stderr).not.toMatch(/at .*\.ts:\d+/);

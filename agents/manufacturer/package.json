@@ -15,6 +15,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "@pcbx/adapter-ens": "workspace:*",
+    "@pcbx/adapter-evm": "workspace:*",
     "@pcbx/core": "workspace:*",
     "@pcbx/machine": "workspace:*",
     "@pcbx/pipeline-client": "workspace:*",

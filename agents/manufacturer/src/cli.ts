@@ -11,6 +11,11 @@
 // PCBX_PRINT_SECONDS (8, how long a simulated print takes).
 // With --machine grbl: PCBX_MACHINE_CONFIG (required: path to the machine's JSON config), PCBX_ARMED_FILE (the operator's arm file;
 // overrides arm.file in that config).
+// Print journal (the record of which boards the machine already cut; see journal.ts): PCBX_JOURNAL_FILE is the file itself,
+// PCBX_DATA_DIR the directory for <name>.journal.json (default: the user's state directory). A real machine always has one; the
+// simulated manufacturer keeps none unless PCBX_JOURNAL_FILE is set.
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 export const DEFAULT_CHEAT = 1.4;
@@ -24,6 +29,7 @@ export interface Cli {
   apiUrl: string;
   image: string;
   printSeconds: number;
+  journalFile?: string; // always set with `machine`
   key: `0x${string}`;
 }
 
@@ -68,7 +74,15 @@ export function parseCli(rawArgv: string[], env: Record<string, string | undefin
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new CliError("port must be 1-65535");
   const printSeconds = Number(env.PCBX_PRINT_SECONDS ?? 8);
   if (!Number.isFinite(printSeconds) || printSeconds < 0) throw new CliError("PCBX_PRINT_SECONDS must be a number >= 0");
+  const journalFile = env.PCBX_JOURNAL_FILE || (machine ? join(env.PCBX_DATA_DIR || stateDir(env), `${name}.journal.json`) : undefined);
   return {
+    ...(journalFile ? { journalFile } : {}),
     name, cheat, simulate: machine === undefined, ...(machine ? { machine } : {}), port, apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", image: env.PCBX_PIPELINE_IMAGE ?? "pcbx-pipeline:dev", printSeconds, key: key as `0x${string}`,
   };
+}
+
+// Where per-user state lives: XDG_STATE_HOME or ~/.local/state, %LOCALAPPDATA% on Windows; under a pcbx/manufacturer folder.
+function stateDir(env: Record<string, string | undefined>): string {
+  const base = process.platform === "win32" ? env.LOCALAPPDATA || join(homedir(), "AppData", "Local") : env.XDG_STATE_HOME || join(homedir(), ".local", "state");
+  return join(base, "pcbx", "manufacturer");
 }
