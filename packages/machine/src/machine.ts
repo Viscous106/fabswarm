@@ -1,4 +1,6 @@
-// GrblMachine: the manufacturer's `Machine` (agents/manufacturer/src/app.ts) backed by a GRBL mill.
+// GrblMachine: the manufacturer's `Machine` (agents/manufacturer/src/app.ts) backed by a mill: GRBL (grbl.ts) or, with
+// `firmware: "marlin"`, the Ender 3 with its spindle relay (marlin.ts). Everything before the controller (toolpath, clamp,
+// preview, arm switch, photo) is the same for both.
 //
 //   print(fab) = pick the fab files -> pcb2gcode -> clamp + preview EVERY operation (any violation refuses the whole job BEFORE the
 //                serial port is even opened) -> connect -> wait for the operator's ARM -> stream (arm re-checked every N lines)
@@ -11,6 +13,7 @@ import type { FilesPort, Hex } from "@pcbx/core";
 import { ArmSwitch, type ArmPort } from "./arm.ts";
 import type { MachineConfig } from "./config.ts";
 import { GrblController, GrblError, type GrblOptions } from "./grbl.ts";
+import { MarlinController, MarlinError, Relay, type MarlinOptions, type RelayOptions } from "./marlin.ts";
 import { commandCapture, takePhoto, type Capture } from "./photo.ts";
 import { clampGcode, GcodeError, type ClampEvent, type Preview } from "./safety.ts";
 import { execFileRunner, limitsForOperation, runPcb2gcode, type CommandRunner, type FabFile, type Operation } from "./toolpath.ts";
@@ -51,6 +54,9 @@ export interface Plan {
 export interface GrblMachineDeps {
   files: FilesPort;
   openTransport: () => Promise<Transport>;
+  openRelayTransport?: () => Promise<Transport>; // the spindle relay's port: required with firmware "marlin"
+  marlin?: MarlinOptions; // test seam: overrides the timing options derived from the config
+  relay?: Partial<RelayOptions>; // test seam
   runner?: CommandRunner; // default: the real execFile runner
   capture?: Capture; // default: the configured photo command through `runner`
   arm?: ArmPort; // default: an ArmSwitch on cfg.arm.file
@@ -71,6 +77,7 @@ export class GrblMachine {
   private progress: PrintProgress = { phase: "idle", op: undefined, opIndex: 0, opCount: 0, acked: 0, total: 0 };
 
   constructor(cfg: MachineConfig, deps: GrblMachineDeps) {
+    if (cfg.firmware === "marlin" && !deps.openRelayTransport) throw new Error("firmware marlin needs openRelayTransport (the spindle relay's serial port)");
     this.cfg = cfg;
     this.d = deps;
     this.runner = deps.runner ?? execFileRunner;
@@ -122,11 +129,7 @@ export class GrblMachine {
     try {
       const plan = await this.plan(fab);
       this.set({ phase: "connecting" });
-      const transport = await this.d.openTransport();
-      const ctl = new GrblController(transport, {
-        flow: c.grbl.flow, ackTimeoutMs: c.grbl.ackTimeoutMs, silenceTimeoutMs: c.grbl.silenceTimeoutMs, statusIntervalMs: c.grbl.statusIntervalMs,
-        connectTimeoutMs: c.grbl.connectTimeoutMs, home: c.grbl.home, maxPauseMs: c.arm.maxPauseMs, ...this.d.grbl,
-      });
+      const ctl = await this.controller();
       try {
         await ctl.connect();
         for (let i = 0; i < plan.operations.length; i++) {
@@ -149,7 +152,7 @@ export class GrblMachine {
       } catch (e) {
         // A GrblError from stream() has already run the abort sequence. Anything else (an arm timeout, a bug) may leave the machine
         // between operations with the spindle off, but cancel is harmless there and certain everywhere else.
-        if (!(e instanceof GrblError)) await ctl.cancel().catch(() => {});
+        if (!(e instanceof GrblError || e instanceof MarlinError)) await ctl.cancel().catch(() => {});
         throw e;
       } finally {
         await ctl.close().catch(() => {});
@@ -163,6 +166,35 @@ export class GrblMachine {
       this.log(`print failed: ${e instanceof Error ? e.message : String(e)}`);
       throw e;
     }
+  }
+
+  // The controller for this machine's firmware, on freshly opened ports. Nothing is opened before a print starts.
+  private async controller(): Promise<GrblController | MarlinController> {
+    const c = this.cfg;
+    if (c.firmware === "marlin") {
+      const m = c.marlin;
+      const relayPort = await this.d.openRelayTransport!();
+      let transport: Transport;
+      try {
+        transport = await this.d.openTransport();
+      } catch (e) {
+        await relayPort.close().catch(() => {});
+        throw e;
+      }
+      const relay = new Relay(relayPort, {
+        bootMs: m.relay.bootMs, onCommand: m.relay.onCommand, offCommand: m.relay.offCommand, replyTimeoutMs: m.relay.replyTimeoutMs,
+        ...(m.relay.reply === undefined ? {} : { reply: new RegExp(m.relay.reply) }), ...this.d.relay,
+      });
+      return new MarlinController(transport, relay, {
+        startTimeoutMs: m.startTimeoutMs, connectTimeoutMs: m.connectTimeoutMs, ackTimeoutMs: m.ackTimeoutMs, maxPauseMs: c.arm.maxPauseMs,
+        zeroAtStart: m.zeroAtStart, dialect: { rapidFeed: m.rapidFeed, arcSegmentMm: m.arcSegmentMm }, ...this.d.marlin,
+      });
+    }
+    const transport = await this.d.openTransport();
+    return new GrblController(transport, {
+      flow: c.grbl.flow, ackTimeoutMs: c.grbl.ackTimeoutMs, silenceTimeoutMs: c.grbl.silenceTimeoutMs, statusIntervalMs: c.grbl.statusIntervalMs,
+      connectTimeoutMs: c.grbl.connectTimeoutMs, home: c.grbl.home, maxPauseMs: c.arm.maxPauseMs, ...this.d.grbl,
+    });
   }
 
   private async photo(): Promise<Hex> {

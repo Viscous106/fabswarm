@@ -42,10 +42,37 @@ const Operations = z
   .refine((o) => o.includes("back"), { message: 'must include "back" (isolation routing)' })
   .refine((o) => o.every((x, i) => i === 0 || ["back", "drill", "outline"].indexOf(o[i - 1]!) < ["back", "drill", "outline"].indexOf(x)), { message: "must be in the order back, drill, outline" });
 
+const DEVICE = z.string().regex(/^(\/dev\/[A-Za-z0-9._\/-]+|COM\d{1,3})$/, "must be a /dev/... path or a COMn port");
+
+// The Marlin path (issue #25): an Ender 3 with the spindle on an Arduino relay that has its own serial port.
+const Marlin = z
+  .strictObject({
+    startTimeoutMs: pos(120_000).default(8000), // wait for Marlin's "start" after the port opens (the CH340 resets the board)
+    connectTimeoutMs: pos(120_000).default(5000),
+    ackTimeoutMs: pos(3_600_000).default(600_000), // M400 holds its ok until every queued move has finished
+    rapidFeed: pos(3000).default(600), // mm/min for G0 travel (Marlin would otherwise reuse the last cutting feed)
+    arcSegmentMm: z.number().min(0.01).max(5).default(0.2), // arcs are cut into straight segments no longer than this
+    zeroAtStart: z.enum(["xyz", "z"]).default("xyz"), // what the first operation's G92 zeroes at the touched-off point
+    relay: z
+      .strictObject({
+        device: DEVICE.optional(), // the Arduino's port (required with firmware "marlin")
+        baud: z.number().refine((b) => (BAUDS as readonly number[]).includes(b), { message: `must be one of ${BAUDS.join(", ")}` }).default(9600),
+        bootMs: z.number().min(0).max(30_000).default(2500), // the Arduino resets when its port opens
+        onCommand: z.string().regex(/^[A-Za-z0-9_ ]{1,32}$/).default("ON"),
+        offCommand: z.string().regex(/^[A-Za-z0-9_ ]{1,32}$/).default("OFF"),
+        reply: z.string().max(200).optional(), // a regular expression every answer must match; unset = no answer expected
+        replyTimeoutMs: pos(60_000).default(1500),
+      })
+      .prefault({}),
+  })
+  .prefault({});
+
 export const MachineConfigSchema = z
   .strictObject({
+    firmware: z.enum(["grbl", "marlin"]).default("grbl"),
+    marlin: Marlin,
     serial: z.strictObject({
-      device: z.string().regex(/^(\/dev\/[A-Za-z0-9._\/-]+|COM\d{1,3})$/, "must be a /dev/... path or a COMn port"),
+      device: DEVICE,
       baud: z.number().refine((b) => (BAUDS as readonly number[]).includes(b), { message: `must be one of ${BAUDS.join(", ")}` }).default(115200),
     }).prefault({} as never), // a missing `serial` reports "serial.device" as the thing that is missing
     grbl: z
@@ -88,6 +115,20 @@ export const MachineConfigSchema = z
   })
   .superRefine((c, ctx) => {
     for (const m of checkToolpathAgainstLimits(c.toolpath, c.limits, c.operations)) ctx.addIssue({ code: "custom", path: [], message: m });
+    if (c.marlin.relay.reply !== undefined) {
+      try {
+        new RegExp(c.marlin.relay.reply);
+      } catch {
+        ctx.addIssue({ code: "custom", path: ["marlin", "relay", "reply"], message: "must be a valid regular expression" });
+      }
+    }
+    if (c.firmware === "marlin") {
+      if (!c.marlin.relay.device) ctx.addIssue({ code: "custom", path: ["marlin", "relay", "device"], message: "is required with firmware marlin (the spindle relay's serial port)" });
+      else if (c.marlin.relay.device === c.serial.device) ctx.addIssue({ code: "custom", path: ["marlin", "relay", "device"], message: "must not be the printer's own port" });
+      // Shreyansh's rule for this machine: approach and retract at least 5 mm above the work surface.
+      if (c.toolpath.zsafe < 5) ctx.addIssue({ code: "custom", path: ["toolpath", "zsafe"], message: 'must be at least 5 mm with firmware "marlin" (approach and retract 5 mm above the work)' });
+      if (c.grbl.home) ctx.addIssue({ code: "custom", path: ["grbl", "home"], message: "homing is never done on the Ender (the head carries a cutting bit)" });
+    }
   });
 
 export type MachineConfig = z.output<typeof MachineConfigSchema>;

@@ -10,6 +10,11 @@ const parse = (over: Record<string, unknown> = {}, env: { armedFile?: string } =
 describe("defaults", () => {
   test("only the serial device is required; everything else has a documented, conservative default", () => {
     expect(parse()).toEqual({
+      firmware: "grbl",
+      marlin: {
+        startTimeoutMs: 8000, connectTimeoutMs: 5000, ackTimeoutMs: 600000, rapidFeed: 600, arcSegmentMm: 0.2, zeroAtStart: "xyz",
+        relay: { baud: 9600, bootMs: 2500, onCommand: "ON", offCommand: "OFF", replyTimeoutMs: 1500 },
+      },
       serial: { device: "/dev/ttyUSB0", baud: 115200 },
       grbl: { flow: "simple", ackTimeoutMs: 600000, silenceTimeoutMs: 5000, statusIntervalMs: 250, connectTimeoutMs: 5000, home: false },
       limits: { x: [0, 100], y: [0, 75], zFloor: -0.2, zFloorThrough: -1.9, zMax: 10, maxFeed: 300, maxSpindle: 10000 },
