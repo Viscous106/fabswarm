@@ -59,6 +59,10 @@ Each message is a comment with a human line on top and a JSON payload; the sende
   plus `node web/scripts/demo-data.ts` fills the website with a real cycle.
 - Port 8787 is taken by another program on Shreyansh's machine: run the API with `PORT=18787` and point the website at
   it with `PCBX_API_URL=http://localhost:18787`.
+- Foundry on Shreyansh's machine: `~/.foundry/bin` (forge, anvil) is installed but not on PATH, and solc 0.8.33 is at
+  `~/.foundry/solc/solc.exe` (sha256-checked). Chain tests and `demo-chain` need
+  `PATH="$HOME/.foundry/bin:$HOME/.foundry/solc:$PATH"` and `FOUNDRY_SOLC=$HOME/.foundry/solc/solc.exe`. With that, every
+  chain test passes there. Docker is broken on that machine, so `make demo-chain` waits forever at its image check.
 - `pnpm -r test` and `pnpm -r typecheck` must pass on Linux **and Windows**. Tests that import modules in a child Node
   process must pass `pathToFileURL(path).href`, never a bare path; path assertions must not assume `/`; POSIX file-mode
   checks are skipped on `win32`. The chain e2e (`tests/e2e/chain-cycle`) needs Foundry (forge, anvil, solc 0.8.33).
