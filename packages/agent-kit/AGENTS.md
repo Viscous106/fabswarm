@@ -50,11 +50,15 @@ claude mcp add --env PCBX_AGENT_KEY=0x<32-byte private key> --env PCBX_API_URL=h
 Client:
 1. `doctor`, then `budget_status`.
 2. `post_job`. The draft may use only footprints from the pinned library, and its `library` field is the registry's
-   `eth.pcbx.library` hash (`doctor` shows it). `bountyHbar` is in HBAR.
+   `eth.pcbx.library` hash (`doctor` shows it). `bountyHbar` is in HBAR. The optional `order` is the order form:
+   `qty`, `thickness` (hundredths of a mm), `copper` (oz), `finish` (`none`, `osp`, `hasl`, `hasl-lf`, `enig`) and
+   `mask` (`none` or a colour). Without it: 5 bare boards, 1.6 mm, 1 oz. A manufacturer that does not offer an option
+   will not quote.
 3. `job_status` until the state is `Finalized` and there is a winner.
 4. `get_quotes`: each manufacturer's quote is recomputed from its own published rate card and the winner's measured
    board. Show the human every verdict, including the failed ones. The cheapest quote is not the right one if its
-   verdict failed (for example `AMOUNT`: it charges more than its own rate card).
+   verdict failed (for example `AMOUNT`: it charges more than its own rate card). `verdict.issues` is the order check:
+   a `reject` means that manufacturer cannot make this order (`RULES`), an `extra` is a surcharge already in the price.
 5. `pay_and_print` for a manufacturer whose verdict is ok. It fetches a fresh quote, verifies it again, checks the
    budget, pays, and records the payment. It refuses an unverified quote.
 6. `print_status`.

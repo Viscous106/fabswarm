@@ -4,7 +4,7 @@
 // the manufacturer again, then re-reads everything verifyQuote needs from the API and the registry NOW, and pays only a
 // quote that verifies, within budget. The API and the manufacturer are untrusted; the registry is the root of trust.
 import {
-  canonicalBytes, hashBytes, hashJson, mergeRules, quoteLogDigest, RateCard, Draft, Rules, verifyQuote,
+  canonicalBytes, hashBytes, hashJson, mergeRules, orderOf, quoteLogDigest, RateCard, Draft, Rules, verifyQuote,
   type Hex, type JobView, type PaymentRequirements, type QuoteLogEntry, type QuoteRequirements, type QuoteVerdict,
 } from "@pcbx/core";
 import { fetchOf, lowerAddress, nowOf, type KitCtx } from "./ctx.ts";
@@ -154,9 +154,10 @@ async function freshQuote(ctx: KitCtx, jobId: number, manufacturer: string): Pro
 
   // Everything verifyQuote needs is read now, from the board, the file store and the registry; nothing comes from the quote.
   const block = (raw as { extra?: { rateCardBlock?: unknown } } | null)?.extra?.rateCardBlock;
-  const [reportBytes, rulesBytes, history, currentBlock, payee, mfrRulesText] = await Promise.all([
+  const [reportBytes, rulesBytes, draftBytes, history, currentBlock, payee, mfrRulesText] = await Promise.all([
     ctx.ports.files.get(winner.reportHash),
     fetchChecked(ctx, job.rulesHash, "rules"),
+    fetchChecked(ctx, job.draftHash, "draft"),
     ctx.ports.registry.textHistory(manufacturer, K.ratecard),
     ctx.ports.registry.currentBlock(manufacturer, K.ratecard),
     ctx.ports.registry.getText(manufacturer, K.payee),
@@ -164,6 +165,9 @@ async function freshQuote(ctx: KitCtx, jobId: number, manufacturer: string): Pro
   ]);
   const jobRules = Rules.safeParse(parseJson(text.decode(rulesBytes)));
   if (!jobRules.success) throw new Error(`job ${jobId}'s rules file is not valid rules`);
+  // The order being bought is the draft's (hash-checked above), never anything the quote says.
+  const draft = Draft.safeParse(parseJson(text.decode(draftBytes)));
+  if (!draft.success) throw new Error(`job ${jobId}'s draft file is not a valid draft`);
   const mfrRules = Rules.safeParse(parseJson(mfrRulesText));
   if (!mfrRules.success) throw new Error(`${manufacturer} has no valid ${K.rules} record, so a quote from it cannot be checked`);
   if (!payee) throw new Error(`${manufacturer} has no ${K.payee} record, so its payee cannot be checked`);
@@ -173,6 +177,7 @@ async function freshQuote(ctx: KitCtx, jobId: number, manufacturer: string): Pro
   const verdict = verifyQuote({
     req, jobId, expectedNetwork: NETWORK, expectedAsset: ASSET, winner, reportBytes,
     cardAtBlock: card?.success ? card.data : null, currentBlock, expectedPayTo: payee, jobRules: jobRules.data, mfrRules: mfrRules.data,
+    order: orderOf(draft.data),
   });
   return { req, verdict };
 }

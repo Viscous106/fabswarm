@@ -35,10 +35,12 @@ Designer tools (you want to win a bounty):
 
 1. `doctor`, then `budget_status`. Fix what `doctor` reports before spending anything.
 2. `post_job`. Draft rules: `v: 1`, only footprints from the pinned library, `library` equal to the registry's
-   `eth.pcbx.library` (shown by `doctor`), `limits {maxWidth, maxHeight}` in hundredths of a mm. `bountyHbar` is in HBAR.
+   `eth.pcbx.library` (shown by `doctor`), `limits {maxWidth, maxHeight}` in hundredths of a mm. `bountyHbar` is in HBAR. Optional `order`: `qty`, `thickness`
+   (hundredths of a mm), `copper` (oz), `finish`, `mask`; default 5 bare boards, 1.6 mm, 1 oz.
 3. Wait: `job_status` until `Finalized` with a winner.
 4. `get_quotes`. Read every verdict. Failed verdicts are signed and logged; show them to the human. A quote that is
    the cheapest but failed (reason `AMOUNT`) is a manufacturer charging more than its own published rate card.
+   `verdict.issues`: a `reject` means it cannot make this order (`RULES`); an `extra` is a surcharge in the price.
 5. `pay_and_print` only for a manufacturer whose verdict is ok. It re-verifies a fresh quote, checks the budget, pays once.
 6. `print_status` to follow the print.
 

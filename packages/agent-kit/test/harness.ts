@@ -28,9 +28,11 @@ export const SIM: Address = "0x00000000000000000000000000000000000000a2";
 export const FEE_RECIPIENT: Address = "0x00000000000000000000000000000000000000fa";
 export const D1: Address = "0x00000000000000000000000000000000000000d1"; // a scripted designer used to make a winner
 export const ATTACKER: Address = "0x00000000000000000000000000000000000000bb";
-export const MILL_PRICE = 67_640_000;
-export const SIM_QUOTED = 54_348_000;
-export const SIM_HONEST = 38_820_000;
+// The seeded v2 cards on the demo board for the default order (5 bare boards): the mill's setup + milling + drilling,
+// and the JLC-style fab's $4 special offer, which the SIMULATED sim quotes x1.4 (still the cheapest quote).
+export const MILL_PRICE = 97_856_000;
+export const SIM_QUOTED = 56_000_000;
+export const SIM_HONEST = 40_000_000;
 export const FEE = 10_000_000;
 export const RATECARD = "eth.pcbx.pcb.ratecard";
 export const RULES = "eth.pcbx.pcb.rules";
@@ -173,9 +175,9 @@ export async function setup(over: { policy?: Partial<Policy> } = {}) {
   };
 
   // A finalized job: the client posts it (through the kit), a scripted designer D1 wins it with a stored report.
-  async function finalizedJob(c: KitCtx = client) {
+  async function finalizedJob(c: KitCtx = client, draft: Draft = DRAFT) {
     const t0 = api.clock.t;
-    const posted = await postJob(c, DRAFT, 300_000_000, DURATIONS);
+    const posted = await postJob(c, draft, 300_000_000, DURATIONS);
     const { jobId, draftHash, rulesHash } = posted;
     const layoutHash = await files.put(new TextEncoder().encode("(kicad_pcb the winning layout)"));
     const salt = hashJson({ s: 1 });

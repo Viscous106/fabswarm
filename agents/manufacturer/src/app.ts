@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  canMake, canonicalBytes, decodeHeader, hashBytes, HEADERS, RateCard, RemoteError, Report, Rules,
+  canMake, canonicalBytes, checkOrder, Draft, orderOf, rejects, decodeHeader, hashBytes, HEADERS, RateCard, RemoteError, Report, Rules,
   type Address, type FilesPort, type Hex, type JobBoardPort, type JobView, type PaymentRequirements, type PaymentVerifierPort, type RegistryPort,
 } from "@pcbx/core";
 import { requirePayment, type PaidEnv, type PaymentClaims } from "@pcbx/core/server";
@@ -63,10 +63,12 @@ type FabManifest = z.infer<typeof FabManifest>;
 class HttpError extends Error {
   readonly status: 400 | 404 | 409 | 502;
   readonly code: string;
-  constructor(status: HttpError["status"], code: string) {
-    super(code);
+  readonly detail: string | undefined; // for a human reading the response; clients act on the code only
+  constructor(status: HttpError["status"], code: string, detail?: string) {
+    super(detail ? `${code}: ${detail}` : code);
     this.status = status;
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -206,14 +208,22 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
     const jobRules = Rules.safeParse(parseJson(new TextDecoder().decode(await fetchChecked(job.rulesHash))));
     if (!jobRules.success) throw new HttpError(502, "BAD_JOB_RULES");
     if (!canMake(jobRules.data, mfrRules.data)) throw new HttpError(409, "RULES_NOT_SUPPORTED");
+    // The order is the draft's, fixed by the job's draftHash: the same order the client agent prices.
+    const draft = Draft.safeParse(parseJson(new TextDecoder().decode(await fetchChecked(job.draftHash))));
+    if (!draft.success) throw new HttpError(502, "BAD_DRAFT");
+    const order = orderOf(draft.data);
 
     const reportBytes = await fetchChecked(win.reportHash);
     const report = Report.safeParse(parseJson(new TextDecoder().decode(reportBytes)));
     if (!report.success || report.data.jobId !== jobId || !sameAddr(report.data.layoutHash, win.layoutHash)) throw new HttpError(502, "BAD_REPORT");
 
+    // Validated like a fab validates an order: anything beyond this machine's capability or not on its card is refused.
+    const cannot = rejects(checkOrder({ card: card.data, features: report.data.features, order, jobRules: jobRules.data, mfrRules: mfrRules.data }));
+    if (cannot.length > 0) throw new HttpError(409, "CANNOT_MAKE", cannot.map((i) => i.message).join("; "));
+
     return buildQuote({
       jobId, layoutHash: win.layoutHash, reportHash: win.reportHash, report: report.data, card: card.data, cardBlock: latest.block, payTo, cheat: cfg.cheat,
-      network: d.network ?? "local", asset: d.asset ?? "HBAR",
+      network: d.network ?? "local", asset: d.asset ?? "HBAR", order, jobRules: jobRules.data,
     });
   }
 
@@ -285,7 +295,7 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
         try {
           return await quoteFor(await parseBody(c), presentedRef(c));
         } catch (e) {
-          if (e instanceof HttpError && e.status !== 502) return { status: e.status, code: e.code };
+          if (e instanceof HttpError && e.status !== 502) return { status: e.status, code: e.code, ...(e.detail ? { message: e.detail } : {}) };
           throw e;
         }
       },

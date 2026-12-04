@@ -19,9 +19,9 @@ Never pay an unverified quote.
 
 CLIENT workflow (you want a board made):
 1. doctor: check the setup first. budget_status: see what you may spend.
-2. post_job { draft, bountyHbar, durations }: the draft uses only footprints from the pinned library, and its "library" field is the registry's eth.pcbx.library hash (doctor shows it).
+2. post_job { draft, bountyHbar, durations }: the draft uses only footprints from the pinned library, and its "library" field is the registry's eth.pcbx.library hash (doctor shows it). Its optional "order" is the order form: qty, thickness (hundredths of a mm), copper (oz), finish and mask. Without it: 5 bare boards, 1.6 mm, 1 oz. A manufacturer that does not offer an option will not quote, so ask only for what the human needs.
 3. job_status { jobId } until the state is Finalized (after the score deadline) and there is a winner.
-4. get_quotes { jobId }: every listed manufacturer's quote is recomputed from ITS OWN published rate card and the winner's measured board. Read each verdict: ok, or the reasons it failed. Quotes that fail are signed and logged; show them to the human. The cheapest quote is not the right one if it is unverified.
+4. get_quotes { jobId }: every listed manufacturer's quote is recomputed from ITS OWN published rate card and the winner's measured board. Read each verdict: ok, or the reasons it failed; verdict.issues says what the order check found (a "reject" means the manufacturer cannot make this order, an "extra" is a surcharge already in the price). Quotes that fail are signed and logged; show them to the human. The cheapest quote is not the right one if it is unverified.
 5. pay_and_print { jobId, manufacturer }: only for a manufacturer whose verdict is ok. It fetches a fresh quote, verifies it again, checks the budget, then pays. It refuses an unverified quote and does not pay.
 6. print_status { jobId } to follow PrintStarted and PrintDone.
 

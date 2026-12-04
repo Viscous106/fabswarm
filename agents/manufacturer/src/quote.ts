@@ -5,7 +5,7 @@
 //
 // `cheat` exists for the demo only: the SIMULATED manufacturer publishes an honest breakdown but charges
 // cheat x the total. Honest manufacturers pass 1.
-import { hashJson, price, type Hex, type QuoteRequirements, type RateCard, type Report } from "@pcbx/core";
+import { hashJson, price, type Hex, type Order, type QuoteRequirements, type RateCard, type Report, type Rules } from "@pcbx/core";
 
 export interface QuoteInput {
   jobId: number;
@@ -18,11 +18,13 @@ export interface QuoteInput {
   cheat: number;
   network: string;
   asset: string;
+  order: Order; // the draft's order (orderOf(draft)); a v2 card prices it
+  jobRules: Rules; // the job's rules: the declared spec (a v2 card's small-hole surcharge reads minDrill)
 }
 
 export function buildQuote(i: QuoteInput): QuoteRequirements {
   if (!Number.isFinite(i.cheat) || i.cheat <= 0) throw new RangeError(`cheat must be a positive finite number, got ${i.cheat}`);
-  const { total, breakdown } = price(i.card, i.report.features);
+  const { total, breakdown } = price(i.card, i.report.features, { order: i.order, rules: i.jobRules });
   const amount = Math.round(total * i.cheat);
   if (!Number.isSafeInteger(amount)) throw new RangeError("quote amount is not a safe integer");
   return {

@@ -5,7 +5,7 @@ import { makeApi, VERIFIER } from "@pcbx/api/testing";
 import seed from "@pcbx/api/seed" with { type: "json" };
 import {
   canonicalBytes, commitment, decodeHeader, encodeHeader, hashJson, HEADERS, HttpFiles, HttpJobBoard, HttpRegistry, LedgerPayments, LedgerVerifier,
-  type Address, type Hex, type PaymentRequired, type Report,
+  type Address, type Hex, type Order, type PaymentRequired, type Report,
 } from "@pcbx/core";
 import { MemoryClaims } from "@pcbx/core/server";
 import type { RunOptions, RunResult } from "@pcbx/pipeline-client";
@@ -15,13 +15,15 @@ export const CLIENT: Address = "0x00000000000000000000000000000000000000c1";
 export const D1: Address = "0x00000000000000000000000000000000000000d1";
 export const MILL: Address = "0x00000000000000000000000000000000000000a1";
 export const SIM: Address = "0x00000000000000000000000000000000000000a2";
-export const MILL_PRICE = 67_640_000;
-export const SIM_QUOTED = 54_348_000;
-export const SIM_HONEST = 38_820_000;
+// The seeded v2 cards on the demo board (812 mm², 14 holes) for the default order (5 bare boards):
+// mill = 0.6 setup + 812 mm² × 5 × 76 HBAR/m² + 14 × 5 × 0.001 drilling; sim = the JLC-style $4 offer, quoted x1.4.
+export const MILL_PRICE = 97_856_000;
+export const SIM_QUOTED = 56_000_000;
+export const SIM_HONEST = 40_000_000;
 
 export interface ExportCall { args: string[]; opts: RunOptions; layout: Uint8Array | undefined }
 
-export async function setup(over: { name?: "mill.pcbx.eth" | "sim.pcbx.eth"; cheat?: number; finalize?: boolean; exportExit?: number; corruptFab?: boolean } = {}) {
+export async function setup(over: { name?: "mill.pcbx.eth" | "sim.pcbx.eth"; cheat?: number; finalize?: boolean; exportExit?: number; corruptFab?: boolean; order?: Order } = {}) {
   const name = over.name ?? "mill.pcbx.eth";
   const api = makeApi({ t0: 1000, verifier: VERIFIER });
   api.registry.seed(seed.records);
@@ -37,7 +39,14 @@ export async function setup(over: { name?: "mill.pcbx.eth" | "sim.pcbx.eth"; che
 
   const rulesText = (await registry.getText("mill.pcbx.eth", "eth.pcbx.pcb.rules"))!;
   const rulesBytes = new TextEncoder().encode(rulesText);
-  const draftBytes = canonicalBytes({ v: 1, title: "stand-in draft" });
+  // A valid draft (HLD §9.1): the manufacturer reads its order. No order field: the default, 5 bare boards.
+  const draftBytes = canonicalBytes({
+    v: 1, title: "Sensor breakout", library: `0x${"ab".repeat(32)}`,
+    parts: [{ ref: "J1", fp: "PinHeader_1x04_P2.54" }, { ref: "R1", fp: "R_1206" }, { ref: "D1", fp: "LED_1206" }],
+    nets: [{ name: "VCC", pins: ["J1.1", "R1.1"] }, { name: "LED_A", pins: ["R1.2", "D1.1"] }, { name: "GND", pins: ["J1.4", "D1.2"] }],
+    limits: { maxWidth: 6000, maxHeight: 4000 },
+    ...(over.order ? { order: over.order } : {}),
+  });
   const layoutBytes = new TextEncoder().encode("(kicad_pcb the winning layout)");
   const rulesHash = await files.put(rulesBytes);
   const draftHash = await files.put(draftBytes);

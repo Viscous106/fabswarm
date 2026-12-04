@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { decodeHeader, encodeHeader, hashJson, HEADERS, Rules, verifyQuote, type PaymentRequired, type QuoteRequirements } from "@pcbx/core";
+import { canonicalize, DEFAULT_ORDER, decodeHeader, encodeHeader, hashJson, HEADERS, MILL_CARD, Rules, verifyQuote, type PaymentRequired, type QuoteRequirements } from "@pcbx/core";
 import { MemoryClaims } from "@pcbx/core/server";
 import { createManufacturer } from "../src/app.ts";
 import { CLIENT, MILL, MILL_PRICE, setup, SIM, SIM_HONEST, SIM_QUOTED } from "./harness.ts";
@@ -36,6 +36,7 @@ describe("POST /print: quoting", () => {
         cardAtBlock: JSON.parse(cardText), currentBlock: await s.registry.currentBlock(name, "eth.pcbx.pcb.ratecard"),
         expectedPayTo: (await s.registry.getText(name, "eth.pcbx.hedera-account"))!,
         jobRules: Rules.parse(JSON.parse(text.decode(s.rulesBytes))), mfrRules: Rules.parse(JSON.parse((await s.registry.getText(name, "eth.pcbx.pcb.rules"))!)),
+        order: DEFAULT_ORDER,
       });
       expect(verdict.ok, name).toBe(want);
       expect(verdict.expected, name).toBe(expected);
@@ -68,6 +69,30 @@ describe("POST /print: quoting", () => {
     const res = await s.post();
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ code: "NOT_CONFIGURED" });
+  });
+});
+
+describe("POST /print: the order is checked like a fab checks it", () => {
+  test("the mill refuses an order it cannot make (ENIG, green mask) with 409 CANNOT_MAKE and says why, before any 402", async () => {
+    const s = await setup({ name: "mill.pcbx.eth", order: { ...DEFAULT_ORDER, finish: "enig", mask: "green" } });
+    const res = await s.post();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ code: "CANNOT_MAKE", message: "ENIG finish is not offered; green solder mask is not offered" });
+    expect(res.headers.get(HEADERS.required)).toBeNull();
+  });
+
+  test("the mill refuses more boards than it takes per order", async () => {
+    const s = await setup({ name: "mill.pcbx.eth", order: { ...DEFAULT_ORDER, qty: 11 } });
+    const res = await s.post();
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { message: string }).message).toMatch(/at most 10 per order/);
+  });
+
+  test("the JLC-style fab quotes the same order, priced for it: the $5 offer for 10 boards plus ENIG, x1.4", async () => {
+    const s = await setup({ name: "sim.pcbx.eth", order: { ...DEFAULT_ORDER, qty: 10, finish: "enig", mask: "green" } });
+    const { res, required } = await s.quote();
+    expect(res.status).toBe(402);
+    expect(required!.accepts[0]!.amount).toBe(String(Math.round((50_000_000 + 177_000_000) * 1.4)));
   });
 });
 
@@ -139,7 +164,9 @@ describe("POST /print: after payment", () => {
     const s = await setup();
     const { required } = await s.quote();
     const paymentRef = await s.payFor(required!);
-    s.api.registry.setText("mill.pcbx.eth", "eth.pcbx.pcb.ratecard", JSON.stringify({ v: 1, base: 60_000_000, perCm2: 2_000_000, perExtraLayer: 30_000_000, perHole: 100_000 }));
+    // the mill raises its setup fee by 0.1 HBAR
+    const raised = { ...MILL_CARD, tiers: [{ ...MILL_CARD.tiers[0]!, engineering: MILL_CARD.tiers[0]!.engineering + 10_000_000 }] };
+    s.api.registry.setText("mill.pcbx.eth", "eth.pcbx.pcb.ratecard", canonicalize(raised));
     const retry = await s.post({ [HEADERS.signature]: encodeHeader({ paymentRef }) });
     expect(retry.status).toBe(402);
     const fresh = decodeHeader<PaymentRequired>(retry.headers.get(HEADERS.required)!);

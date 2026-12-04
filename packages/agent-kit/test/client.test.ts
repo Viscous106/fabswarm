@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import { verifyMessage } from "viem";
 import {
-  canonicalBytes, canonicalize, decodeHeader, encodeHeader, hashJson, HEADERS, mergeRules, price, QuoteLogEntry, quoteLogDigest, Rules,
+  canonicalBytes, canonicalize, decodeHeader, encodeHeader, DEFAULT_ORDER, hashJson, HEADERS, mergeRules, MILL_CARD, MILL_RULES, price, QuoteLogEntry, quoteLogDigest, Rules,
   type Hex, type PaymentRequired, type RateCard,
 } from "@pcbx/core";
 import { jobFingerprint } from "../src/budget.ts";
@@ -69,11 +69,23 @@ describe("getQuotes", () => {
     const q = await getQuotes(s.client, jobId);
     expect(q.map((e) => e.manufacturer)).toEqual([MILL_NAME, SIM_NAME]);
     const [mill, sim] = q;
-    expect(mill!.verdict).toEqual({ ok: true, expected: MILL_PRICE, reasons: [] });
-    expect(sim!.verdict).toEqual({ ok: false, expected: SIM_HONEST, reasons: ["AMOUNT"] });
+    expect(mill!.verdict).toEqual({ ok: true, expected: MILL_PRICE, reasons: [], issues: [] });
+    expect(sim!.verdict).toEqual({ ok: false, expected: SIM_HONEST, reasons: ["AMOUNT"], issues: [] });
     expect(mill!.req!.amount).toBe(String(MILL_PRICE));
     expect(sim!.req!.amount).toBe(String(SIM_QUOTED));
     expect(Number(sim!.req!.amount)).toBeLessThan(Number(mill!.req!.amount));
+  });
+
+  test("the draft's order reaches both manufacturers: the mill refuses ENIG, the JLC-style fab prices it (and still cheats)", async () => {
+    const s = await setup();
+    const order = { ...DEFAULT_ORDER, qty: 10, finish: "enig" as const, mask: "black" as const };
+    const { jobId } = await s.finalizedJob(s.client, { ...DRAFT, order });
+    const [mill, sim] = await getQuotes(s.client, jobId);
+    expect(mill!.verdict).toBeNull();
+    expect(mill!.error).toMatch(/refused to quote: CANNOT_MAKE \(HTTP 409\)/);
+    // $5 offer for 10 boards + $17.70 ENIG; black mask is free. The sim asks x1.4 of that and is caught.
+    expect(sim!.verdict).toEqual({ ok: false, expected: 227_000_000, reasons: ["AMOUNT"], issues: [{ code: "OPTION_FEE", severity: "extra", message: "ENIG finish costs extra" }] });
+    expect(sim!.req!.amount).toBe(String(Math.round(227_000_000 * 1.4)));
   });
 
   test("posts one signed QuoteLog per manufacturer: the sim's refusal with ok:false and reasons [AMOUNT]", async () => {
@@ -141,14 +153,14 @@ describe("payAndPrint", () => {
     expect(s.paid(s.client, `print:${jobId}`)).toBeUndefined();
   });
 
-  test("payAndPrint(mill) pays exactly 67640000 and the job reaches Printing", async () => {
+  test("payAndPrint(mill) pays exactly MILL_PRICE and the job reaches Printing", async () => {
     const s = await setup();
     const { jobId } = await s.finalizedJob();
     const r = await payAndPrint(s.client, jobId, MILL_NAME);
     expect(r).toMatchObject({ jobId, manufacturer: MILL_NAME, amount: MILL_PRICE, status: "printing" });
     expect(s.transfers()).toBe(1);
     const tx = s.api.ledger.getTx(r.paymentRef)!;
-    expect(tx).toMatchObject({ from: s.client.account.address.toLowerCase(), to: MILL, amount: 67_640_000 });
+    expect(tx).toMatchObject({ from: s.client.account.address.toLowerCase(), to: MILL, amount: MILL_PRICE });
     expect(r.transactionId).toBe(r.paymentRef);
     expect(r.printStatusLink).toBe(`http://api.test/jobs/${jobId}`);
     const job = await s.board.getJob(jobId);
@@ -192,10 +204,10 @@ describe("payAndPrint", () => {
     const { jobId } = await s.finalizedJob();
     const [old] = await getQuotes(s.client, jobId);
     expect(old!.req!.amount).toBe(String(MILL_PRICE));
-    const newCard: RateCard = { v: 1, base: 60_000_000, perCm2: 2_000_000, perHole: 100_000, perExtraLayer: 30_000_000 };
+    const newCard: RateCard = { ...MILL_CARD, tiers: [{ ...MILL_CARD.tiers[0]!, engineering: MILL_CARD.tiers[0]!.engineering + 10_000_000 }] }; // the setup fee rises by 0.1 HBAR
     s.api.registry.setText(MILL_NAME, RATECARD, JSON.stringify(newCard));
     const r = await payAndPrint(s.client, jobId, MILL_NAME);
-    const newPrice = price(newCard, { areaMm2: 812, width: 3400, height: 2390, holes: 14, layers: 1 }).total;
+    const newPrice = price(newCard, { areaMm2: 812, width: 3400, height: 2390, holes: 14, layers: 1 }, { order: DEFAULT_ORDER, rules: MILL_RULES }).total;
     expect(newPrice).toBe(MILL_PRICE + 10_000_000);
     expect(r.amount).toBe(newPrice);
     expect(s.api.ledger.getTx(r.paymentRef)!.amount).toBe(newPrice);
