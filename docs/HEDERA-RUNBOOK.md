@@ -239,7 +239,7 @@ Contract `0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038` on Hedera testnet (chain 2
 - `finalize` said `TOO_EARLY` twice (the host clock was ahead of consensus time) and the autopilot's retry handled it (3rd try);
 - the website showed the whole timeline with five HashScan transaction links (links not opened; see `rough/playwright/live-hedera/`, local only).
 
-**Did not happen:** the mill's payment and the print. The honest mill answered `CANNOT_MAKE` (its card requires a board of at least
+**Did not happen on the first run (see "Second run" below):** the mill's payment and the print. The honest mill answered `CANNOT_MAKE` (its card requires a board of at least
 10 x 10 mm; the winner was 8.26 x 24.38 mm), the simulated manufacturer's quote (0.56 HBAR against 0.4 recomputed) was refused, so the
 autopilot ended with "nothing was paid". That is a rate-card decision, not a Hedera problem.
 
@@ -251,3 +251,20 @@ single-line writes (`printf`), a pasted heredoc once carried terminal escape cod
 
 **Still unverified live:** the print payment to a manufacturer, `eth_getLogs` range limits for the agents' event reader (1,000 blocks per
 request; the run was short), Hashio's rate limits over a long run, the mirror node, Sourcify verification, x402.
+
+## Second run (2 Dec 2026, 22:20 IST): the whole cycle, including the mill's payment
+
+After the mill's card was changed to accept boards down to 5 x 5 mm (it had refused the 8.26 x 24.38 mm boards that win), the same
+stack was restarted on the kept database (the registry already held the new card) and `make autopilot-chain` posted job 2:
+
+- 3 designers committed, revealed and were scored (201, 201 and 522 mm2); `finalize` said `TOO_EARLY` twice, then succeeded;
+- `mill.pcbx.eth` quoted 0.69638 HBAR and the client's recomputation from the mill's published card matched exactly (`OK`);
+- `sim.pcbx.eth` quoted 0.56 HBAR against 0.4 recomputed and was refused (`AMOUNT`) before any payment;
+- the client paid 0.69638 HBAR to the mill in transaction `0xe243951908f29f40d2484405014ff0dcbafce5bb183a64a1d205b82ebd39851d`
+  (HashScan: `https://hashscan.io/testnet/transaction/0xe243951908f29f40d2484405014ff0dcbafce5bb183a64a1d205b82ebd39851d`);
+- the autopilot ended with `print done`. **The print is simulated**: no real machine is connected (the Marlin driver for the Ender is
+  tested only on fakes), so this proves the market and the money, not the milling.
+
+Same evening, the `pcbx` to `fabswarm` rename landed (package names `@fabswarm/*`, default root `fabswarm.eth`) while the stack
+was running: the website's dev server failed to resolve `@fabswarm/adapter-ens` until `pnpm install` relinked the workspace. After a
+rename or any `package.json` change: stop the stack, `pnpm install`, start again. Do not run `pnpm install` under a running stack.
