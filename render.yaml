@@ -1,0 +1,22 @@
+# Render Blueprint: the public WEBSITE only (free plan). The API, the agents and the verifier stay on the demo laptop, reached
+# through a tunnel (see docs/HOSTING.md). UNVERIFIED: never deployed; the first deploy will show what needs adjusting.
+services:
+  - type: web
+    name: pcbx-web
+    runtime: node
+    plan: free
+    # Monorepo: install only what the website needs, then build and start it.
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter web... && pnpm --filter web build
+    startCommand: pnpm --filter web start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      # Set these two in the Render dashboard after the tunnel exists (sync: false = asked for, never stored in git).
+      - key: PCBX_API_URL
+        sync: false
+      - key: PCBX_PUBLIC_API_URL
+        sync: false
+      - key: PCBX_EXPLORER_TX_URL
+        value: https://hashscan.io/testnet/transaction/{tx}
+      # PCBX_WEB_CONTROLS is deliberately NOT set: the control panel can spend, and must stay off on a public site.
