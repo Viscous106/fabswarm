@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node src/main.ts",
     "test": "vitest run",
-    "typecheck": "tsc -p . --noEmit"
+    "typecheck": "tsc -p . --noEmit",
+    "journal": "node src/journal-cli.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

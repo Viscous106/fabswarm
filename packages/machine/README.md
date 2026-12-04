@@ -317,14 +317,23 @@ must disarm, swap the bit, re-zero Z, and arm again** (a fresh arm is enforced).
 
 ## Known gaps (software)
 
-* **A print that fails after milling is re-run from scratch by `resume()` after a restart.** The manufacturer's `resume()`
-  re-exports and calls `Machine.print` for any job left in `Printing`. `print(fab)` does not receive a job id, and re-exported Gerbers
-  differ byte for byte, so the machine cannot recognize a board it already made. The photo is retried (`photo.retries`) to make
-  this rare; the clean fix is for `Machine.print` to take the `jobId` so a finished print can be remembered.
-* **Progress is not yet visible through the manufacturer's API.** `GrblMachine` has `status` and an `onProgress` callback; the
-  manufacturer app has no `print_status` endpoint and its `Machine` interface carries no progress hook, so they are not wired.
-* **Failure leaves the job in `Printing`**; nothing refunds or retries it (the manufacturer's existing behaviour for any failed print).
-* The streamer does not read GRBL settings (`$$`) and does not require soft limits.
+What used to be listed here is now handled:
+
+- **Jobs and progress.** `print(fab, ctx)` takes the job id, a stop signal and a progress hook. The manufacturer's print
+  journal records how far each board got (`started`, `milled`, `done`) and never cuts one twice. `GET /print/:jobId/status`
+  shows the progress.
+- **Photo only.** `takePhoto(ctx)` photographs a board that was milled before a restart, without moving the machine.
+- **Stop.** `stop()` (or aborting the signal) runs the controller's cancel sequence.
+
+Still open:
+
+* **A failed print stays `Printing` until an operator acts.** A failure is tagged with whether the machine could have moved
+  (`motionOf`). When nothing was sent (`motion: "none"`: an unsafe toolpath, a port that did not open, no arm), the journal
+  records `failed-before-motion`. The operator releases it after a look at the bed, with the agent stopped:
+  `pnpm -F @pcbx/manufacturer journal release <jobId> --bed-checked`. The next start prints it. After any motion, the job
+  stays `started`: the board may be half cut, so the operator decides. Nothing is refunded automatically.
+* The GRBL streamer does not read GRBL settings (`$$`) and does not require soft limits. The Marlin one does not change
+  `M211` (software endstops).
 
 ## Development
 

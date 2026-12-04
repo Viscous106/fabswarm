@@ -78,11 +78,16 @@ export function parseCli(rawArgv: string[], env: Record<string, string | undefin
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new CliError("port must be 1-65535");
   const printSeconds = Number(env.PCBX_PRINT_SECONDS ?? 8);
   if (!Number.isFinite(printSeconds) || printSeconds < 0) throw new CliError("PCBX_PRINT_SECONDS must be a number >= 0");
-  const journalFile = env.PCBX_JOURNAL_FILE || (machine ? join(env.PCBX_DATA_DIR || stateDir(env), `${name}.journal.json`) : undefined);
+  const journalFile = env.PCBX_JOURNAL_FILE || (machine ? journalPath(name, env) : undefined);
   return {
     ...(journalFile ? { journalFile } : {}),
     name, cheat, simulate: machine === undefined, ...(machine ? { machine } : {}), port, apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", image: env.PCBX_PIPELINE_IMAGE ?? "pcbx-pipeline:dev", printSeconds, key: key as `0x${string}`,
   };
+}
+
+// The journal file of a real machine named `name` (the same rule for the agent and the operator's journal command).
+export function journalPath(name: string, env: Record<string, string | undefined>): string {
+  return env.PCBX_JOURNAL_FILE || join(env.PCBX_DATA_DIR || stateDir(env), `${name}.journal.json`);
 }
 
 // Where per-user state lives: XDG_STATE_HOME or ~/.local/state, %LOCALAPPDATA% on Windows; under a pcbx/manufacturer folder.
