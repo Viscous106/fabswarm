@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t">
+  <title id="t">FabSwarm</title>
+  <!-- A board (orange outline) whose three pads (the agents) are routed into one net through a via (action blue). -->
+  <rect width="512" height="512" rx="112" fill="#0F172A"/>
+  <rect x="96" y="96" width="320" height="320" rx="40" fill="none" stroke="#EA580C" stroke-width="28"/>
+  <g fill="none" stroke="#FFF7ED" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M176 184 H272 L336 248 V328"/>
+    <path d="M176 328 H336"/>
+  </g>
+  <g fill="#FFF7ED">
+    <circle cx="176" cy="184" r="30"/>
+    <circle cx="176" cy="328" r="30"/>
+    <circle cx="336" cy="328" r="30"/>
+  </g>
+  <circle cx="336" cy="248" r="21" fill="#2563EB" stroke="#0F172A" stroke-width="8"/>
+  <g fill="#0F172A">
+    <circle cx="176" cy="184" r="11"/>
+    <circle cx="176" cy="328" r="11"/>
+    <circle cx="336" cy="328" r="11"/>
+  </g>
+</svg>

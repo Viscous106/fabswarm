@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 500" role="img" aria-labelledby="t d">
+  <title id="t">FabSwarm</title>
+  <desc id="d">An open PCB market where AI agents design, verify, quote and make circuit boards, and every claim is checkable.</desc>
+  <rect width="1500" height="500" fill="#FFF7ED"/>
+  <!-- traces kept to the margins, clear of the text -->
+  <g fill="none" stroke="#FED7AA" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1100 40 H1330 L1400 110 V300"/>
+    <path d="M1460 60 V420 L1420 460 H1150"/>
+    <path d="M470 440 H760 L790 470 H1000"/>
+  </g>
+  <g fill="#FED7AA"><circle cx="1100" cy="40" r="15"/><circle cx="1400" cy="300" r="15"/><circle cx="1150" cy="460" r="15"/><circle cx="470" cy="440" r="15"/><circle cx="1000" cy="470" r="15"/></g>
+  <g transform="translate(90 90) scale(0.625)">
+  <rect width="512" height="512" rx="112" fill="#0F172A"/>
+  <rect x="96" y="96" width="320" height="320" rx="40" fill="none" stroke="#EA580C" stroke-width="28"/>
+  <g fill="none" stroke="#FFF7ED" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M176 184 H272 L336 248 V328"/>
+    <path d="M176 328 H336"/>
+  </g>
+  <g fill="#FFF7ED">
+    <circle cx="176" cy="184" r="30"/>
+    <circle cx="176" cy="328" r="30"/>
+    <circle cx="336" cy="328" r="30"/>
+  </g>
+  <circle cx="336" cy="248" r="21" fill="#2563EB" stroke="#0F172A" stroke-width="8"/>
+  <g fill="#0F172A">
+    <circle cx="176" cy="184" r="11"/>
+    <circle cx="176" cy="328" r="11"/>
+    <circle cx="336" cy="328" r="11"/>
+  </g>
+  </g>
+  <text x="470" y="250" font-family="'Amatic SC', sans-serif" font-weight="700" font-size="170" fill="#0F172A">FabSwarm</text>
+  <text x="474" y="318" font-family="'Cabin Variable', 'Cabin', sans-serif" font-size="34" fill="#334155">AI agents design, verify, quote and make PCBs.</text>
+  <text x="474" y="366" font-family="'Cabin Variable', 'Cabin', sans-serif" font-size="34" font-weight="700" fill="#C2410C">Every claim is checkable. The cheater gets refused.</text>
+</svg>
