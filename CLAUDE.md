@@ -101,9 +101,13 @@ Each message is a comment with a human line on top and a JSON payload; the sende
 
 1. **Track eligibility:** much of the code predates kickoff; the team must settle Classic vs Continuity with the
    organisers (context.md section 0) and disclose it in the README.
-2. **Chain integration:** the JobBoard contract and EVM adapter pass on a local anvil only. Hedera testnet deploy
-   and x402 payments are not done yet; ENS on Sepolia is built and simulated against live state, but not sent (needs
-   `PCBX_ENS_OPERATOR_KEY`). Without them the submission has no live chain component.
+2. **Chain integration:**
+   - **Verified locally:** the JobBoard contract and the EVM adapter run the whole market cycle on a local anvil (chain
+     e2e), and `demo-chain` runs on Windows, with the website reading balances from the chain.
+   - **ENS:** the full `ens:setup --send` ran on a Sepolia fork against the real ENSv2 contracts. The real send needs a
+     fresh, funded, plain wallet (`PCBX_ENS_OPERATOR_KEY`): ENS names are ERC-1155, so an account with code cannot hold one.
+   - **Not done:** the Hedera testnet deploy and x402 payments (#10, #11, Yash). Until they and the ENS send are live, the
+     submission has no live public chain component.
 3. **Project name:** FabSwarm is chosen (Shreyansh, 2 Dec). Rename `pcbx` -> `fabswarm` (`@pcbx/*`, `eth.pcbx.*`, the image)
    in ONE commit at a moment agreed with Yash, to avoid conflicts with his in-flight work. ENS is built against the
    configurable root name meanwhile.
