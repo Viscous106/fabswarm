@@ -60,6 +60,12 @@ name at our subregistry and root resolver (`ETHRegistry.setSubregistry` / `setRe
 A root registered to someone else is refused with the owner's address. Without a key, the simulation runs as the name's
 real owner.
 
+**Publish the addresses of the agents that run the live demo.** Each agent's address is published (addr and
+`eth.fabswarm.hedera-account`), and it owns that agent's name and resolver. It is taken from `PCBX_ADDR_<AGENT>`, a public
+address, or else from the agent's local key `PCBX_KEY_<AGENT>`. If the live agents run on another machine, put their
+addresses in `PCBX_ADDR_MILL`, `PCBX_ADDR_SIM`, `PCBX_ADDR_VERIFIER`, `PCBX_ADDR_D1`..`D3`; only public addresses cross
+machines. A mismatch makes the client refuse to pay (its payTo check).
+
 Both paths were sent for real on Sepolia forks:
 - registering a free name;
 - adopting fabswarm.eth after moving it on the fork to a test operator, in 18 transactions. A rerun sends nothing.

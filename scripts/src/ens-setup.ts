@@ -9,7 +9,8 @@
 //   ... --send --fund-agents   also tops the mill and the sim up to 0.003 Sepolia ETH, for `pnpm ens:publish`.
 //
 // Env (from .env.local, never printed): PCBX_ENS_OPERATOR_KEY (only for --send), PCBX_ENS_RPC_URL (default publicnode),
-// PCBX_ENS_ROOT (default fabswarm.eth), PCBX_KEY_<ACTOR> (each agent's key; an agent without one is left out).
+// PCBX_ENS_ROOT (default fabswarm.eth), PCBX_ADDR_<AGENT> or PCBX_KEY_<AGENT> (each agent's address, or its key; an agent
+// with neither is left out). Publish the addresses of the agents that run the live demo.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -235,9 +236,18 @@ async function send(client: PublicClient, key: Hex, rpc: string, s: Setup, log: 
   log(`done. Add to .env.local: PCBX_REGISTRY=ens PCBX_ENS_ROOT=${s.root}${firstBlock !== null ? ` PCBX_ENS_FROM_BLOCK=${firstBlock}` : ""}`);
 }
 
+// Each agent's address: PCBX_ADDR_<AGENT> (a public address) wins over the address of PCBX_KEY_<AGENT>. The live demo's
+// agents may run on another machine (Yash's laptop for judging): ENS must publish THEIR addresses, which own the names,
+// or the client's payTo check fails. Only public addresses cross machines, never keys.
 export function agentsFromEnv(env: Record<string, string | undefined>): Agent[] {
   const out: Agent[] = [];
   for (const id of AGENTS) {
+    const addr = env[`PCBX_ADDR_${id.toUpperCase()}`]?.trim();
+    if (addr) {
+      if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) throw new Error(`PCBX_ADDR_${id.toUpperCase()} must be a 0x-prefixed 20-byte address`);
+      out.push({ id, address: addr.toLowerCase() as Hex, payee: PAYEES.has(id) });
+      continue;
+    }
     const k = env[`PCBX_KEY_${id.toUpperCase()}`];
     if (!k || !/^0x[0-9a-fA-F]{64}$/.test(k)) continue;
     out.push({ id, address: privateKeyToAccount(k as Hex).address.toLowerCase() as Hex, payee: PAYEES.has(id) });

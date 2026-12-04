@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { MILL_CARD, MILL_RULES } from "@pcbx/core";
 import { prepareValue, PublishError } from "../src/ens-publish.ts";
-import { accountsWithCode } from "../src/ens-setup.ts";
+import { accountsWithCode, agentsFromEnv } from "../src/ens-setup.ts";
 
 describe("prepareValue", () => {
   test("a rate card or rules are schema-checked and written as canonical JSON, in either key spelling", () => {
@@ -28,5 +28,19 @@ describe("accountsWithCode (ENS names are ERC-1155: an account with code cannot 
     const client = { getCode: async ({ address }: { address: string }) => (codes[address] === "0x" ? undefined : codes[address]) as `0x${string}` | undefined };
     const out = await accountsWithCode(client, Object.keys(codes).map((a, i) => ({ who: `acct${i}`, address: a as `0x${string}` })));
     expect(out).toEqual(["acct1 0x00000000000000000000000000000000000000a2 has code", "acct2 0x00000000000000000000000000000000000000a3 has code (an EIP-7702 delegation)"]);
+  });
+});
+
+describe("agentsFromEnv: the addresses ENS publishes", () => {
+  const KEY = `0x${"11".repeat(32)}`;
+  test("a public address (another machine's agent) wins over a local key; neither means the agent is left out", () => {
+    const yashMill = "0x00000000000000000000000000000000000000B7";
+    const agents = agentsFromEnv({ PCBX_KEY_MILL: KEY, PCBX_ADDR_MILL: yashMill, PCBX_KEY_SIM: KEY });
+    expect(agents.find((a) => a.id === "mill")).toEqual({ id: "mill", address: yashMill.toLowerCase(), payee: true });
+    expect(agents.find((a) => a.id === "sim")?.address).toMatch(/^0x[0-9a-f]{40}$/);
+    expect(agents.map((a) => a.id)).toEqual(["mill", "sim"]);
+  });
+  test("a malformed address is refused, never silently skipped", () => {
+    expect(() => agentsFromEnv({ PCBX_ADDR_VERIFIER: "0x1234" })).toThrow(/PCBX_ADDR_VERIFIER/);
   });
 });
