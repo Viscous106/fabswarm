@@ -32,10 +32,10 @@ Owners (from `CLAUDE.md`): **Yash = market software** (this page), **Shreyansh =
      1,000 per request (`maxBlockRange` in `packages/adapter-evm/src/events.ts`); if Hashio answers with a range error, lower it.
      Also: `wait-health --pid` may not see a Git Bash process on Windows (bash's pid is not the Windows pid Node checks), and
      `scripts/demo.sh` does not pass `PCBX_ROOT_NAME` / `PCBX_VERIFIER_NAME` to the API (the defaults match the seed).
-2. **ENS names and records (issue #12). DONE on 2 Dec 2026:** `fabswarm.eth` on Sepolia, records from block 12257822. Run every
-   agent and the website with `PCBX_REGISTRY=ens PCBX_ENS_ROOT=fabswarm.eth PCBX_ENS_FROM_BLOCK=12257822`.
-   - Left: the live names list the agent keys on Shreyansh's machine. The hosted demo runs Yash's keys, so once those six
-     addresses are final, a fresh setup hands each name to them (and prints a new `PCBX_ENS_FROM_BLOCK`).
+2. **ENS names and records (issue #12). DONE on 2 Dec 2026:** `fabswarm.eth` on Sepolia, records from block 12258100 (setup version 2). Run every
+   agent and the website with `PCBX_REGISTRY=ens PCBX_ENS_ROOT=fabswarm.eth PCBX_ENS_FROM_BLOCK=12258100`.
+   - The names belong to the hosted demo's agent keys (Yash's). If those keys change, run a new setup version
+     (`PCBX_ENS_SETUP_VERSION=3` with `PCBX_ADDR_<AGENT>`): it prints the new `PCBX_ENS_FROM_BLOCK`.
    - ENSv2 beta contracts get redeployed: re-check docs.ens.domains/learn/deployments before the demo.
    - An earlier offline adapter written overnight (MOCK-resolver tests, incremental log cache with reorg handling) is archived at
      `rough/adapter-ens-offline` (local, not committed); take pieces from it only if the live adapter needs them.

@@ -90,7 +90,7 @@ Each message is a comment with a human line on top and a JSON payload; the sende
   program reads the chain itself, never through our API). `fabswarm.eth` is the root; each agent owns its own subname
   (our UserRegistry) and its own PermissionedResolver, so only the mill's key can change the mill's rate card, and a
   quote's `rateCardBlock` is the Sepolia block of that record's latest `TextUpdated` log. **Live on Sepolia since 2 Dec**
-  (`PCBX_REGISTRY=ens PCBX_ENS_ROOT=fabswarm.eth PCBX_ENS_FROM_BLOCK=12257822`). If the ENS root ever differs from the
+  (`PCBX_REGISTRY=ens PCBX_ENS_ROOT=fabswarm.eth PCBX_ENS_FROM_BLOCK=12258100`, setup version 2). If the ENS root ever differs from the
   app's root (`PCBX_ROOT_NAME`, default fabswarm.eth), an alias maps names and `eth.<label>.*` keys at the adapter
   boundary. ENSv2 role scope is per
   (resolver, key), not per name: never share one resolver between agents. Verified ABIs and the simulated flow are in
@@ -109,9 +109,10 @@ Each message is a comment with a human line on top and a JSON payload; the sende
 2. **Chain integration:**
    - **Verified locally:** the JobBoard contract and the EVM adapter run the whole market cycle on a local anvil (chain
      e2e), and `demo-chain` runs on Windows, with the website reading balances from the chain.
-   - **ENS: live on Sepolia** (2 Dec, from block 12257822): fabswarm.eth points at our subregistry, and six agent
-     subnames each own their resolver. The agent keys are on Shreyansh's machine, where the live demo runs. ENS names are
-     ERC-1155, so an account with code (EIP-7702) cannot hold one; `ens:setup --send` checks this.
+   - **ENS: live on Sepolia** (setup version 2, from block 12258100): fabswarm.eth points at our subregistry, and the six
+     agent subnames belong to Yash's agent keys (the hosted demo's), each the only role holder on its own resolver. Moving
+     the names to other agents is a new setup version (`PCBX_ENS_SETUP_VERSION`); rerunning a version with other agents
+     is refused. ENS names are ERC-1155, so an account with code (EIP-7702) cannot hold one; `ens:setup --send` checks this.
    - **Hedera testnet:** the JobBoard is deployed (0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038, chain 296); a live paid
      cycle and x402 payments (#10, #11, Yash) are still to be shown.
 3. **Project name:** FabSwarm, renamed from pcbx on 2 Dec (`@fabswarm/*`, `fabswarm.eth`, `eth.fabswarm.*`, the

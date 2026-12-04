@@ -12,7 +12,7 @@ the cheater is the cheapest offer. It pays the honest manufacturer, who exports 
 > - **Hedera testnet:** `JobBoard` is deployed at `0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038` (chain 296, from block 43839889).
 >   A full cycle ran on it with real transactions, through the paid print: the client recomputed the mill's quote, refused the
 >   cheating sim, and paid the mill in `0xe243951908f29f40d2484405014ff0dcbafce5bb183a64a1d205b82ebd39851d` (block 43843589).
-> - **ENS on Sepolia:** `fabswarm.eth` is live (records from block 12257822). Each agent owns its own subname and resolver, so
+> - **ENS on Sepolia:** `fabswarm.eth` is live (records from block 12258100). Each agent owns its own subname and resolver, so
 >   only the mill's key can change the mill's rate card. With `PCBX_REGISTRY=ens` every agent and the website read names,
 >   rules and rate cards straight from ENS, and a quote made on a superseded card is refused `CARD_STALE`.
 > - **Not done:** x402 payments (the adapter exists, tested against a local mock, not wired in); hosting the whole stack
