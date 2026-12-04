@@ -1,0 +1,40 @@
+{
+  "name": "@pcbx/agent-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP server and library that lets an AI agent post PCB jobs, design boards and buy prints on the pcbx market, with a budget it cannot overspend.",
+  "bin": {
+    "pcbx-kit": "dist/main.js"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist",
+    "AGENTS.md",
+    "skills"
+  ],
+  "scripts": {
+    "start": "node src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "@pcbx/core": "workspace:*",
+    "viem": "^2.58.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@pcbx/api": "workspace:*",
+    "@pcbx/manufacturer": "workspace:*",
+    "@pcbx/pipeline-client": "workspace:*",
+    "@pcbx/verifier": "workspace:*",
+    "@types/node": "^24.19.4",
+    "hono": "^4.13.23",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

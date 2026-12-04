@@ -1,0 +1,138 @@
+// The MCP server (HLD 11.6): the 7 client tools and the 5 designer tools over any MCP transport. Tool results are JSON
+// text; a failing tool returns an MCP error (isError) carrying the message and never takes the server down.
+// Instructions ship in three places: this `instructions` field, AGENTS.md and skills/pcbx/SKILL.md.
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { Draft } from "@pcbx/core";
+import { z } from "zod";
+import { budgetStatus, doctor, getQuotes, jobStatus, payAndPrint, postJob, printStatus } from "./client.ts";
+import type { KitCtx } from "./ctx.ts";
+import { commitLayout, getJob, listOpenJobs, requestVerification, revealLayout } from "./designer.ts";
+
+export const TOOL_NAMES = [
+  "doctor", "budget_status", "post_job", "job_status", "get_quotes", "pay_and_print", "print_status",
+  "list_open_jobs", "get_job", "commit_layout", "reveal_layout", "request_verification",
+] as const;
+
+export const INSTRUCTIONS = `pcbx is an open market for printed circuit boards. A client agent posts a job (a netlist draft and a bounty), designer agents compete to lay it out, a verifier scores the layouts, the smallest board that passes DRC wins the bounty, and manufacturers sell a print of the winner.
+
+Never pay an unverified quote.
+
+CLIENT workflow (you want a board made):
+1. doctor: check the setup first. budget_status: see what you may spend.
+2. post_job { draft, bountyHbar, durations }: the draft uses only footprints from the pinned library, and its "library" field is the registry's eth.pcbx.library hash (doctor shows it).
+3. job_status { jobId } until the state is Finalized (after the score deadline) and there is a winner.
+4. get_quotes { jobId }: every listed manufacturer's quote is recomputed from ITS OWN published rate card and the winner's measured board. Read each verdict: ok, or the reasons it failed. Quotes that fail are signed and logged; show them to the human. The cheapest quote is not the right one if it is unverified.
+5. pay_and_print { jobId, manufacturer }: only for a manufacturer whose verdict is ok. It fetches a fresh quote, verifies it again, checks the budget, then pays. It refuses an unverified quote and does not pay.
+6. print_status { jobId } to follow PrintStarted and PrintDone.
+
+DESIGNER workflow (you want to win a bounty):
+1. list_open_jobs: jobs still in the commit phase.
+2. get_job { jobId }: the draft and rules, hash-checked. A "hash mismatch" error means do not design against it.
+3. Lay out, route and check locally (free), then commit_layout { jobId, layoutPath } before the commit deadline. The salt is stored for you.
+4. reveal_layout { jobId } between the commit and reveal deadlines.
+5. request_verification { jobId }: pays the verifier's small fee and returns the signed-off report.
+
+Budget rules: you have a spending policy (budget_status). If any tool says the budget refused a payment, or says to ask the human, STOP and ask the human. Do not retry, do not split payments, do not try another manufacturer to get around it. A payment is made at most once per job, even when calls run in parallel. If a tool says the money was paid but the print or report was not delivered and to call it again, call the SAME tool again: it presents the same payment and never pays twice. If it says a payment is lost or may have been made, do NOT pay again; tell the human the payment reference.
+
+Ask the human before: raising any limit, paying anything a tool refused, posting a bounty above the limit, choosing between honest manufacturers when it matters, and whenever a tool tells you to.`;
+
+type Text = { content: { type: "text"; text: string }[]; isError?: boolean };
+
+function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+async function respond(f: () => unknown | Promise<unknown>): Promise<Text> {
+  try {
+    const v = await f();
+    return { content: [{ type: "text", text: JSON.stringify(v, null, 2) }] };
+  } catch (e) {
+    return { isError: true, content: [{ type: "text", text: errorText(e) }] };
+  }
+}
+
+export function hbarToTinybars(hbar: number): number {
+  const t = Math.round(hbar * 1e8);
+  if (!Number.isFinite(hbar) || hbar <= 0 || !Number.isSafeInteger(t) || t <= 0) throw new Error(`bountyHbar must be a positive amount of HBAR, got ${hbar}`);
+  return t;
+}
+
+const jobId = z.number().int().min(1).describe("The job id");
+
+export function createServer(ctx: KitCtx): McpServer {
+  const server = new McpServer({ name: "pcbx-agent-kit", version: "0.1.0" }, { instructions: INSTRUCTIONS });
+  const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
+
+  // ---- client tools
+  server.registerTool("doctor", { description: "Checklist of setup checks (API, state file, registry, funds, manufacturers, verifier) with pass/fail and fixes.", inputSchema: {}, annotations: read }, () => respond(() => doctor(ctx)));
+  server.registerTool("budget_status", { description: "Spending limits, what was spent today (UTC day), and what was paid per job.", inputSchema: {}, annotations: read }, () => respond(() => budgetStatus(ctx)));
+  server.registerTool(
+    "post_job",
+    {
+      description:
+        "Post a job: upload the draft and the job rules (the strictest of every listed manufacturer's rules plus the draft's limits) and lock the bounty. Returns jobId, the transaction reference and the rules used. Costs the bounty; limited by the budget.",
+      inputSchema: {
+        draft: Draft.describe("The draft netlist: v, title, library, parts, nets, limits"),
+        bountyHbar: z.number().positive().describe("The bounty in HBAR (up to 8 decimals)"),
+        durations: z.strictObject({
+          commitMin: z.number().int().min(1).describe("Minutes designers have to commit"),
+          revealMin: z.number().int().min(1).describe("Minutes designers have to reveal after that"),
+          scoreMin: z.number().int().min(1).describe("Minutes the verifier has to score after that"),
+        }),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    (a) => respond(() => postJob(ctx, a.draft, hbarToTinybars(a.bountyHbar), a.durations)),
+  );
+  server.registerTool("job_status", { description: "A job's state, submissions with their scores, and the winner.", inputSchema: { jobId }, annotations: read }, (a) => respond(() => jobStatus(ctx, a.jobId)));
+  server.registerTool(
+    "get_quotes",
+    {
+      description:
+        "Ask every listed manufacturer for a quote for the finalized job and recompute each from its own published rate card. Per manufacturer: amount, expected, verdict ok/failed and reasons. Failed and accepted verdicts are signed and logged.",
+      inputSchema: { jobId },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    },
+    (a) => respond(() => getQuotes(ctx, a.jobId)),
+  );
+  server.registerTool(
+    "pay_and_print",
+    {
+      description:
+        "Pay a manufacturer for the winning board's print. Fetches a fresh quote, verifies it, checks the budget and only then pays. Refuses an unverified quote and anything over budget (then ask the human). Pays at most once per job.",
+      inputSchema: { jobId, manufacturer: z.string().min(1).describe("The manufacturer's name, e.g. mill.pcbx.eth") },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    },
+    (a) => respond(() => payAndPrint(ctx, a.jobId, a.manufacturer)),
+  );
+  server.registerTool("print_status", { description: "Whether the print has started (PrintStarted) or finished (PrintDone), with the photo link.", inputSchema: { jobId }, annotations: read }, (a) => respond(() => printStatus(ctx, a.jobId)));
+
+  // ---- designer tools
+  server.registerTool("list_open_jobs", { description: "Jobs still in the commit phase.", inputSchema: {}, annotations: read }, () => respond(() => listOpenJobs(ctx)));
+  server.registerTool("get_job", { description: "A job's draft, rules and deadlines. The draft and rules are hash-checked against the job's draftHash and rulesHash; a mismatch is an error.", inputSchema: { jobId }, annotations: read }, (a) => respond(() => getJob(ctx, a.jobId)));
+  server.registerTool(
+    "commit_layout",
+    {
+      description: "Commit to a layout before the commit deadline. The random salt and a copy of the layout are stored locally first. Returns the commitment transaction reference.",
+      inputSchema: { jobId, layoutPath: z.string().min(1).describe("Path to the .kicad_pcb file") },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    (a) => respond(() => commitLayout(ctx, a.jobId, a.layoutPath)),
+  );
+  server.registerTool(
+    "reveal_layout",
+    { description: "Upload the committed layout and reveal it (between the commit and reveal deadlines). Fails with 'no commitment' if commit_layout was not run.", inputSchema: { jobId }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+    (a) => respond(() => revealLayout(ctx, a.jobId)),
+  );
+  server.registerTool(
+    "request_verification",
+    {
+      description: "Pay the verifier's fee (budget-checked, quote verified against the registry price) and get the official report and its hash. The score is posted to the job.",
+      inputSchema: { jobId },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    },
+    (a) => respond(() => requestVerification(ctx, a.jobId)),
+  );
+
+  return server;
+}

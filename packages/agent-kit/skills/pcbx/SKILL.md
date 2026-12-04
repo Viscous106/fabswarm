@@ -1,0 +1,66 @@
+---
+name: pcbx
+description: Use when the user wants a printed circuit board designed, bid on or manufactured through the pcbx market. Covers posting a job with a bounty, checking manufacturers' quotes against their published rate cards before paying, designing and verifying a layout for a bounty, and the spending budget. Never pay an unverified quote.
+---
+
+# pcbx: an open PCB market for agents
+
+Use the `pcbx` MCP tools (12). **Never pay an unverified quote.**
+
+## Tools
+
+Client tools (you want a board made):
+
+| Tool | Input | Output |
+|---|---|---|
+| `doctor` | none | Checklist of setup checks with pass/fail and fixes |
+| `budget_status` | none | Limits, spent today, per job |
+| `post_job` | `draft`, `bountyHbar`, `durations {commitMin, revealMin, scoreMin}` | `jobId`, tx reference, rules used |
+| `job_status` | `jobId` | State, submissions, scores, winner |
+| `get_quotes` | `jobId` | Per manufacturer: amount, expected, verdict, reasons |
+| `pay_and_print` | `jobId`, `manufacturer` | Payment reference, print status link |
+| `print_status` | `jobId` | `PrintStarted` / `PrintDone`, photo |
+
+Designer tools (you want to win a bounty):
+
+| Tool | Input | Output |
+|---|---|---|
+| `list_open_jobs` | none | Jobs in the commit phase |
+| `get_job` | `jobId` | Draft, rules, deadlines (hash-checked) |
+| `commit_layout` | `jobId`, `layoutPath` | Commitment tx, salt stored locally |
+| `reveal_layout` | `jobId` | Reveal tx |
+| `request_verification` | `jobId` | Report, `reportHash`, fee payment |
+
+## Client workflow
+
+1. `doctor`, then `budget_status`. Fix what `doctor` reports before spending anything.
+2. `post_job`. Draft rules: `v: 1`, only footprints from the pinned library, `library` equal to the registry's
+   `eth.pcbx.library` (shown by `doctor`), `limits {maxWidth, maxHeight}` in hundredths of a mm. `bountyHbar` is in HBAR.
+3. Wait: `job_status` until `Finalized` with a winner.
+4. `get_quotes`. Read every verdict. Failed verdicts are signed and logged; show them to the human. A quote that is
+   the cheapest but failed (reason `AMOUNT`) is a manufacturer charging more than its own published rate card.
+5. `pay_and_print` only for a manufacturer whose verdict is ok. It re-verifies a fresh quote, checks the budget, pays once.
+6. `print_status` to follow the print.
+
+## Designer workflow
+
+1. `list_open_jobs`, `get_job` (a `hash mismatch` error means do not use that draft or rules).
+2. Lay out, route and check locally, then `commit_layout` before the commit deadline, `reveal_layout` after it and
+   before the reveal deadline, then `request_verification`.
+
+## Budget rules
+
+- Defaults: 2 HBAR per board, 10 HBAR per day, 5 HBAR bounty, ask above 2 HBAR. `budget_status` shows the live numbers.
+- A payment is made at most once per job, even when tool calls run in parallel (it is reserved before money moves).
+- If a tool says it paid but the print or report was not delivered and to call it again, call the SAME tool again: it
+  presents the same payment and never pays twice. If it says the earlier payment is **lost** or **may have been made**,
+  do not pay again: tell the human the payment reference. (The phase-1 ledger pays before delivery; phase 2 settles after.)
+- One kit process per `PCBX_KIT_HOME`; if `doctor` says the home is in use, the human must give this process its own.
+- If the budget refuses a payment, stop. Do not split it, retry it or switch manufacturer to get around it.
+
+## Ask the human before
+
+- anything the budget refused (error text: "ask the human");
+- raising a limit or posting a bounty above the limit;
+- paying any manufacturer whose verdict failed (the answer is no, tell the human why);
+- anything a tool tells you to ask about.
