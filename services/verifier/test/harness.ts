@@ -20,7 +20,7 @@ export const FEE = 10_000_000;
 
 export interface PipelineCall { args: string[]; opts: RunOptions; files: Record<string, Uint8Array>; }
 
-export async function setup(over: { runPipeline?: VerifierDeps["runPipeline"]; maxConcurrent?: number; maxQueue?: number; scoreMarginSeconds?: number; files?: VerifierDeps["files"] } = {}) {
+export async function setup(over: { runPipeline?: VerifierDeps["runPipeline"]; maxConcurrent?: number; maxQueue?: number; scoreMarginSeconds?: number; files?: VerifierDeps["files"]; claims?: VerifierDeps["claims"]; runCounts?: VerifierDeps["runCounts"] } = {}) {
   const api = makeApi({ t0: 1000, verifier: VERIFIER_ADDR });
   api.registry.setText(VERIFIER_NAME, "eth.pcbx.verifier.price", String(FEE));
   api.registry.setText(VERIFIER_NAME, "eth.pcbx.hedera-account", FEE_RECIPIENT);
@@ -53,11 +53,17 @@ export async function setup(over: { runPipeline?: VerifierDeps["runPipeline"]; m
   };
 
   const deps: VerifierDeps = {
-    board, registry, files: over.files ?? files, paymentVerifier: new LedgerVerifier("http://api.test", api.fetch), claims: new MemoryClaims(),
+    board, registry, files: over.files ?? files, paymentVerifier: new LedgerVerifier("http://api.test", api.fetch), claims: over.claims ?? new MemoryClaims(),
     address: VERIFIER_ADDR, name: VERIFIER_NAME, image: "pcbx-pipeline:test", runPipeline: over.runPipeline ?? fakePipeline,
     now: () => api.clock.t, maxConcurrent: over.maxConcurrent ?? 2, ...(over.maxQueue !== undefined ? { maxQueue: over.maxQueue } : {}), ...(over.scoreMarginSeconds !== undefined ? { scoreMarginSeconds: over.scoreMarginSeconds } : {}), timeoutMs: 5000,
+    ...(over.runCounts ? { runCounts: over.runCounts } : {}),
   };
   const app = createVerifierApp(deps);
+  /** A second process over the same API, files, board and pipeline: only what is passed in (claims, runCounts) survives. */
+  const restart = (state: { claims?: VerifierDeps["claims"]; runCounts?: VerifierDeps["runCounts"] } = {}) => {
+    const { runCounts: _dropped, ...rest } = deps;
+    return createVerifierApp({ ...rest, claims: state.claims ?? new MemoryClaims(), ...(state.runCounts ? { runCounts: state.runCounts } : {}) });
+  };
 
   api.ledger.faucet(D1, 1_000_000_000);
   api.ledger.faucet(D2, 1_000_000_000);
@@ -93,5 +99,5 @@ export async function setup(over: { runPipeline?: VerifierDeps["runPipeline"]; m
     return { first, second, paymentRef, post };
   }
 
-  return { api, app, calls, state, files, board, registry, payments, jobId, reveal, verifyPaid, draftHash, rulesHash, draftBytes, rulesBytes, hashBytes };
+  return { api, app, restart, calls, state, files, board, registry, payments, jobId, reveal, verifyPaid, draftHash, rulesHash, draftBytes, rulesBytes, hashBytes };
 }

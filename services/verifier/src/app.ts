@@ -21,6 +21,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { Semaphore } from "./semaphore.ts";
+import { MemoryRunCounts, type RunCounts } from "./state.ts";
 
 export interface VerifierDeps {
   board: JobBoardPort;
@@ -28,6 +29,7 @@ export interface VerifierDeps {
   files: FilesPort;
   paymentVerifier: PaymentVerifierPort;
   claims: PaymentClaims;
+  runCounts?: RunCounts; // pipeline runs begun per (job, designer), default in memory; main.ts passes the file-backed one so a restart does not reset the cap
   address: Address; // this verifier's own address: the only one the job board accepts scores from
   name: string; // registry name, e.g. "verifier.pcbx.eth"
   image: string; // pipeline image reference, recorded in every report
@@ -63,7 +65,8 @@ export function createVerifierApp(d: VerifierDeps): Hono<PaidEnv> {
   const app = new Hono<PaidEnv>();
   const pool = new Semaphore(d.maxConcurrent ?? 2);
   const running = new Set<string>();
-  const runsStarted = new Map<string, number>(); // pipeline runs begun per (job, designer): one fee buys at most MAX_RUNS
+  const runsStarted = d.runCounts ?? new MemoryRunCounts(); // pipeline runs begun per (job, designer): one fee buys at most MAX_RUNS
+  const scoreDls = new WeakMap<Request, number>(); // the quote step has the job; the paid step records its score deadline with the count
   const key = (jobId: number, designer: string) => `${jobId}:${designer}`;
 
   app.onError((err, c) => {
@@ -110,8 +113,9 @@ export function createVerifierApp(d: VerifierDeps): Hono<PaidEnv> {
           if (job.scores.some((s) => s.designer.toLowerCase() === designer)) throw new HttpError(409, "ALREADY_SCORED");
           if (d.now() + (d.scoreMarginSeconds ?? 20) >= job.scoreDl) throw new HttpError(409, "SCORE_CLOSED");
           if (running.has(key(jobId, designer))) throw new HttpError(409, "VERIFY_IN_PROGRESS");
-          if ((runsStarted.get(key(jobId, designer)) ?? 0) >= MAX_RUNS) throw new HttpError(409, "TOO_MANY_RUNS");
+          if (runsStarted.get(jobId, designer) >= MAX_RUNS) throw new HttpError(409, "TOO_MANY_RUNS");
           if (pool.queued >= (d.maxQueue ?? 16)) throw new HttpError(409, "BUSY");
+          scoreDls.set(c.req.raw, job.scoreDl);
           const price = await d.registry.getText(d.name, "eth.pcbx.verifier.price");
           const payTo = await d.registry.getText(d.name, "eth.pcbx.hedera-account");
           if (!price || !payTo || !/^(0|[1-9][0-9]*)$/.test(price)) throw new HttpError(409, "NOT_CONFIGURED");
@@ -130,8 +134,8 @@ export function createVerifierApp(d: VerifierDeps): Hono<PaidEnv> {
       const k = key(jobId, designer);
       if (running.has(k)) return c.json({ code: "VERIFY_IN_PROGRESS" }, 409);
       running.add(k);
-      runsStarted.set(k, (runsStarted.get(k) ?? 0) + 1);
       try {
+        await runsStarted.bump(jobId, designer, scoreDls.get(c.req.raw) ?? d.now()); // durable before the run starts; if it cannot be written the error is a 500 and the fee stays usable
         return await check(c, jobId, designer);
       } catch (e) {
         if (e instanceof HttpError) return c.json({ code: e.code }, e.status);
