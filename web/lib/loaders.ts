@@ -2,8 +2,8 @@
 // that do not depend on each other run together (Promise.all); the second wave (reports, rate-card history)
 // starts as soon as the first says which ones. `memo` is React's cache() on the server, so the layout and the
 // page share one events fetch per request; tests pass the default, which does not cache.
-import { Draft, hashBytes, orderOf, Rules, type JobView, type Order, type RateCard } from "@pcbx/core";
-import { ApiUnavailable, type Api } from "./api.ts";
+import { Draft, hashBytes, orderOf, RemoteError, Rules, type JobView, type Order, type RateCard } from "@pcbx/core";
+import { ApiUnavailable, type Api, type ChainInfo } from "./api.ts";
 import { boardRows, type BoardRow } from "./board.ts";
 import { asPayment, lastSeq, quotesOf, type PaymentData, type QuoteEvent } from "./events.ts";
 import { buildFlow, type FlowGroup } from "./flow.ts";
@@ -48,6 +48,7 @@ export interface JobPage {
 export interface FlowPage {
   groups: FlowGroup[];
   balances: { party: Party; balance: number }[];
+  chain: ChainInfo | null; // chain mode: balances are on the chain, not on the (empty) local ledger, so none are listed
   lastSeq: number;
 }
 export interface NamePage {
@@ -73,7 +74,11 @@ export interface NamePage {
 export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) {
   const events = memo(() => api.events());
   const jobs = memo(() => api.listJobs());
-  const names = memo(() => loadNameBook({ getText: api.text, getAddress: api.address }, cfg.rootName));
+  const chain = memo(() => api.chain());
+  const names = memo(async () => {
+    const c = await chain();
+    return loadNameBook({ getText: api.text, getAddress: api.address }, cfg.rootName, { escrowAddresses: c ? [c.contract] : [] });
+  });
   const unique = <T>(xs: T[]): T[] => [...new Set(xs)];
 
   async function loadReport(hash: string): Promise<LoadedReport | null> {
@@ -103,7 +108,7 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
           .map((r) => ({ name: r.name, simulated: describeName(book, r.name).simulated }));
         return { lastSeq: lastSeq(evs), down: false, manufacturers };
       } catch (e) {
-        if (e instanceof ApiUnavailable) return { lastSeq: 0, down: true, manufacturers: [] };
+        if (e instanceof ApiUnavailable || e instanceof RemoteError) return { lastSeq: 0, down: true, manufacturers: [] };
         throw e;
       }
     },
@@ -169,10 +174,14 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
       };
     },
 
+    chain,
+
     async loadFlow(): Promise<FlowPage> {
-      const [evs, book, balances] = await Promise.all([events(), names(), api.balances()]);
+      const [evs, book, c] = await Promise.all([events(), names(), chain()]);
+      const balances = c ? [] : await api.balances();
       return {
         groups: buildFlow(evs, book),
+        chain: c,
         balances: balances
           .filter((b) => b.balance > 0)
           .sort((a, b) => b.balance - a.balance)

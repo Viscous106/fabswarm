@@ -990,6 +990,8 @@ pre.mono {
 .demo-note p {
   margin: 0;
   max-width: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Panels: the theme's numbered step cards */
@@ -1157,6 +1159,47 @@ pre.mono {
 .page > .empty,
 main > .empty {
   margin-top: var(--space-5);
+}
+/* Why the API could not be read (components/Empty.tsx ApiDown): URLs and commands break anywhere so a phone keeps them
+   inside the panel; the commands are code, read left to right */
+.api-down > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.api-down pre {
+  width: 100%;
+  max-width: 760px;
+}
+.api-down p {
+  max-width: 70ch;
+}
+/* The layout's API self-check line (app/layout.tsx), in the theme's red note; hidden on an inner page that already
+   explains the problem in full */
+.api-banner {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-error-bg);
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-md);
+  color: var(--color-destructive-strong);
+  font-size: 0.97rem;
+}
+.api-banner .icon {
+  margin-top: 3px;
+  flex: none;
+}
+.api-banner p {
+  margin: 0;
+  max-width: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+main:has(.page .api-down) > .api-banner-wrap {
+  display: none;
 }
 
 /* ---------- Amounts, hashes, names ---------- */
@@ -1407,6 +1450,14 @@ main > .empty {
   font-size: 0.85rem;
   color: var(--color-text-soft);
 }
+/* chain mode: the paid stamp carries a 66-character transaction hash; it wraps instead of pushing the stamp off a phone */
+.stamp {
+  min-width: 0;
+  max-width: 100%;
+}
+.stamp__sub {
+  overflow-wrap: anywhere;
+}
 .receipt__lines {
   display: grid;
   gap: var(--space-2);
@@ -1587,6 +1638,15 @@ main > .empty {
 .proof__tx {
   font-family: var(--font-mono);
   font-size: 0.86rem;
+}
+/* chain mode: full transaction hashes in the timeline wrap on a phone */
+.proof {
+  max-width: 100%;
+  min-width: 0;
+}
+.proof__tx {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .proof__explorer {
   font-weight: 600;
@@ -1950,6 +2010,11 @@ main > .empty {
     grid-template-columns: 1fr 1.2fr 1.2fr;
   }
 }
+/* chain mode names the contract address in a cell; it wraps instead of widening the row */
+.stack__row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .stack__port {
   display: grid;
   gap: 4px;
@@ -2048,6 +2113,18 @@ main > .empty {
 .ctl-service--down .ctl-service__state {
   background: #e2e8f0;
   color: #334155;
+}
+/* chain mode: the API answers but its indexer is behind the chain (not down) */
+.ctl-service--wait {
+  border: 2px dashed var(--color-tint-deep);
+}
+.ctl-service--wait .ctl-service__dot {
+  background: transparent;
+  border: 2px dashed var(--color-primary-strong);
+}
+.ctl-service--wait .ctl-service__state {
+  background: var(--color-tint);
+  color: var(--color-primary-strong);
 }
 .ctl-service__detail {
   grid-column: 2 / -1;

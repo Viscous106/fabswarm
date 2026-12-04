@@ -45,4 +45,39 @@ export function kitFromCtx(ctx: KitCtx, rootName = ROOT): Kit {
   };
 }
 
+// A chain configuration that is missing the start block: say where it must be set. The control panel builds its own chain
+// ports from the website's environment, so the API having the variable is not enough. Names the variable, never a value.
+const START_BLOCK = "PCBX_CHAIN_START_BLOCK";
+export function explainBuildError(e: unknown): unknown {
+  if (!(e instanceof Error)) return e;
+  const named = (e as { variable?: unknown }).variable === START_BLOCK || e.message.includes(START_BLOCK);
+  if (!named || /website/i.test(e.message)) return e;
+  const hint = `The control panel signs on the same chain as the API, so the website's own environment needs ${START_BLOCK} too (make demo-external passes it; docs/HEDERA-RUNBOOK.md says where the number comes from).`;
+  return Object.assign(new Error(`${e.message}. ${hint}`), { cause: e });
+}
+
+// A Kit whose real context is built on first use: in chain mode the ports need the node, which may not be up when the
+// website starts. The client address is known at once (it comes from the key). A failed build is not remembered, so the
+// next click tries again.
+export function deferredKit(clientAddress: string, build: () => Promise<Kit>): Kit {
+  let built: Promise<Kit> | null = null;
+  const real = (): Promise<Kit> => {
+    built ??= build().catch((e: unknown) => {
+      built = null;
+      throw explainBuildError(e);
+    });
+    return built;
+  };
+  return {
+    clientAddress,
+    snapshot: async () => (await real()).snapshot(),
+    postJob: async (draft, bounty, minutes) => (await real()).postJob(draft, bounty, minutes),
+    getJob: async (jobId) => (await real()).getJob(jobId),
+    finalize: async (jobId) => (await real()).finalize(jobId),
+    refund: async (jobId) => (await real()).refund(jobId),
+    getQuotes: async (jobId) => (await real()).getQuotes(jobId),
+    payAndPrint: async (jobId, manufacturer) => (await real()).payAndPrint(jobId, manufacturer),
+  };
+}
+
 export { createCtx };

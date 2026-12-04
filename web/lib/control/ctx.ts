@@ -1,0 +1,15 @@
+// The control panel's kit context: the API's ports in phase 1, the chain's board and payments in chain mode (the same
+// chainPortsFromEnv the services use, signed with the client key). Files and the registry stay on the API either way.
+// Server-side only: the key is an argument here and goes nowhere else.
+import { chainModeFromEnv, chainPortsFromEnv } from "@pcbx/adapter-evm";
+import { createCtx, type KitCtx } from "@pcbx/agent-kit";
+import { HttpFiles, HttpRegistry } from "@pcbx/core";
+
+export async function clientCtx(o: { apiUrl: string; env: Readonly<Record<string, string | undefined>>; key: `0x${string}`; home: string }): Promise<KitCtx> {
+  if (!chainModeFromEnv(o.env)) return createCtx({ apiUrl: o.apiUrl, key: o.key, home: o.home });
+  const chain = await chainPortsFromEnv(o.env, { key: o.key });
+  return createCtx({
+    apiUrl: o.apiUrl, key: o.key, home: o.home, network: chain.network, asset: chain.asset,
+    ports: { board: chain.board, payments: chain.payments, files: new HttpFiles(o.apiUrl), registry: new HttpRegistry(o.apiUrl) },
+  });
+}

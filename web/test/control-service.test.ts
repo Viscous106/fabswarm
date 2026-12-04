@@ -1,9 +1,12 @@
 import { BudgetError } from "@pcbx/agent-kit";
+import { RemoteError, type JobView } from "@pcbx/core";
+import { ChainConfigError } from "@pcbx/adapter-evm";
 import { generatePrivateKey } from "viem/accounts";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { newCsrfToken } from "../lib/control/guard.ts";
+import { deferredKit } from "../lib/control/kit.ts";
 import { findLeaks, secretsFromEnvText } from "../lib/control/secrets.ts";
 import { createControlService, type Kit, type Req } from "../lib/control/service.ts";
 import { FULL_JOB, T0 } from "./fixtures/jobs.ts";
@@ -11,7 +14,8 @@ import { fakeKit } from "./fixtures/fakeKit.ts";
 
 const KEY = generatePrivateKey();
 const TOKEN_ENV = "f0e1d2c3b4a5968778695a4b3c2d1e0ff0e1d2c3b4a59687";
-const ENV_TEXT = `PCBX_KEY_CLIENT=${KEY}\nPCBX_KEY_D1=${generatePrivateKey()}\nPCBX_OPERATOR_TOKEN=${TOKEN_ENV}\n`;
+const RPC_URL = "https://rpc.example/v2/SECRETKEY";
+const ENV_TEXT = `PCBX_KEY_CLIENT=${KEY}\nPCBX_KEY_D1=${generatePrivateKey()}\nPCBX_OPERATOR_TOKEN=${TOKEN_ENV}\nPCBX_CHAIN_RPC_URL=${RPC_URL}\n`;
 const secrets = secretsFromEnvText(ENV_TEXT);
 const CSRF = newCsrfToken();
 const sameOrigin = { host: "localhost:3000", origin: "http://localhost:3000", "sec-fetch-site": "same-origin" };
@@ -222,6 +226,40 @@ describe("secrets never leave the server", () => {
     expect(findLeaks(JSON.stringify(out), [KEY.slice(2, 22)])).toEqual([]); // not even a fragment
   });
 
+  it("a keyed RPC URL in the environment never appears in a result, the log, the autopilot state, the snapshot or the HTML, even when the node's error quotes it", async () => {
+    expect(secrets).toContain(RPC_URL);
+    const quoting = (what: string) => new Error(`${what}: fetch failed for ${RPC_URL} (GET /v2/SECRETKEY)`);
+    const job = { ...FULL_JOB, jobId: 7, state: "Scoring" as const, scoreDl: T0 + 180, winner: null, scores: [{ ...FULL_JOB.scores[0]!, pass: false }], prints: [] };
+    const kit = fakeKit({
+      async postJob() { throw quoting("post"); },
+      async getQuotes() { throw quoting("quotes"); },
+      async payAndPrint() { throw quoting("pay"); },
+      async refund() { throw quoting("refund"); },
+    }, job);
+    const { service } = setup(kit, undefined, T0 + 181);
+    const out: unknown[] = [];
+    out.push(await service.handle(req(), { type: "postJob", fields: post }));
+    out.push(await service.handle(req(), { type: "quotes", jobId: "7" }));
+    out.push(await service.handle(req(), { type: "pay", jobId: "7", manufacturer: "mill.pcbx.eth" }));
+    out.push(await service.handle(req(), { type: "refund", jobId: "7" }));
+    out.push(await service.handle(req(), { type: "autopilotStart", fields: post }));
+    await service.autopilotDone();
+    out.push(service.log(), service.autopilot(), await service.snapshot());
+    // a kit that cannot even be built, and says why with the URL in it
+    const broken = createControlService({
+      env: { PCBX_WEB_CONTROLS: "1" }, csrfToken: CSRF, secrets, now: () => T0, sleep: async () => {},
+      kit: () => deferredKit("0x00000000000000000000000000000000000000c1", async () => { throw quoting("build"); }),
+    });
+    out.push(await broken.snapshot(), await broken.handle(req(), { type: "quotes", jobId: "7" }));
+    const { ActionForm } = await import("../components/control/ActionForm.tsx");
+    const noop = async () => ({ ok: false as const, code: "ERROR", message: "x" });
+    out.push(renderToStaticMarkup(createElement(ActionForm, { csrf: service.csrfToken(), action: noop, fields: { jobId: "7" }, label: "Finalize" })));
+    const text = JSON.stringify(out);
+    expect(text).toMatch(/redacted/); // the errors did reach the redaction, so this is not a vacuous scan
+    expect(findLeaks(text, secrets)).toEqual([]);
+    for (const needle of [RPC_URL, "SECRETKEY", "rpc.example/v2"]) expect(text.toLowerCase()).not.toContain(needle.toLowerCase());
+  });
+
   it("the server-rendered controls carry the CSRF token and nothing secret", async () => {
     const { PostJobForm } = await import("../components/control/PostJobForm.tsx");
     const { ActionForm } = await import("../components/control/ActionForm.tsx");
@@ -257,5 +295,148 @@ describe("autopilot through the service", () => {
     expect(await service.handle(req(), { type: "autopilotStart", fields: { ...post, bountyHbar: "0" } })).toMatchObject({ ok: false, code: "INVALID" });
     expect(kit.calls).toEqual([]);
     expect(service.autopilot()).toBeNull();
+  });
+});
+
+
+describe("finalize on a chain: a host clock slightly ahead of consensus gives TOO_EARLY, so it waits and retries", () => {
+  const closed = { ...FULL_JOB, jobId: 7, state: "Scoring" as const, scoreDl: T0 + 180, winner: null, prints: [] };
+  const tooEarly = () => new RemoteError("TOO_EARLY", 409);
+  // a kit whose finalize throws `fail` the first `times` calls
+  function flaky(times: number, fail: () => Error = tooEarly, job: JobView = closed) {
+    let n = 0;
+    return fakeKit({
+      async finalize(jobId) {
+        n++;
+        kitCalls.push(`finalize:${jobId}`);
+        if (n <= times) throw fail();
+        return { winner: "0x00000000000000000000000000000000000000d3", txRef: "E-9" };
+      },
+    }, job);
+  }
+  const kitCalls: string[] = [];
+  const finalizes = () => kitCalls.filter((c) => c.startsWith("finalize")).length;
+  const reset = () => void (kitCalls.length = 0);
+
+  it("retries TOO_EARLY about a block second apart and then succeeds, saying it waited for the chain's clock", async () => {
+    reset();
+    const sleeps: number[] = [];
+    let now = T0 + 181;
+    const service = createControlService({
+      env: { PCBX_WEB_CONTROLS: "1" }, csrfToken: CSRF, kit: () => flaky(2), secrets, now: () => now, sleep: async (ms) => (sleeps.push(ms), void (now += Math.ceil(ms / 1000))),
+    });
+    const r = await service.handle(req(), { type: "finalize", jobId: "7" });
+    expect(r).toMatchObject({ ok: true, jobId: 7, message: expect.stringMatching(/after waiting 2 s for the chain's clock/i) });
+    expect(finalizes()).toBe(3);
+    expect(sleeps).toEqual([1000, 1000]);
+    const actions = service.log().map((e) => e.action);
+    expect(actions).toContain("Waiting for the chain's clock");
+    expect(actions[0]).toBe("Finalized job");
+  });
+
+  it("is bounded: a chain whose clock never catches up surfaces TOO_EARLY with a message that is about the clock", async () => {
+    reset();
+    const { service } = setup(flaky(1000), undefined, T0 + 181);
+    const r = await service.handle(req(), { type: "finalize", jobId: "7" });
+    expect(r).toMatchObject({ ok: false, code: "TOO_EARLY", message: expect.stringMatching(/chain's clock/i) });
+    expect(finalizes()).toBeGreaterThan(1);
+    expect(finalizes()).toBeLessThanOrEqual(6);
+    expect(service.log()[0]).toMatchObject({ ok: false });
+  });
+
+  it("only TOO_EARLY is retried: SETTLED, other codes and plain errors surface at once", async () => {
+    for (const fail of [() => new RemoteError("SETTLED", 409), () => new RemoteError("NO_PASS", 409), () => new Error("TOO_EARLY in the text only")]) {
+      reset();
+      const { service } = setup(flaky(1000, fail), undefined, T0 + 181);
+      const r = await service.handle(req(), { type: "finalize", jobId: "7" });
+      expect(r.ok).toBe(false);
+      expect(finalizes()).toBe(1);
+    }
+  });
+
+  it("a first-try success does not sleep or log a wait", async () => {
+    reset();
+    const sleeps: number[] = [];
+    let now = T0 + 181;
+    const service = createControlService({
+      env: { PCBX_WEB_CONTROLS: "1" }, csrfToken: CSRF, kit: () => flaky(0), secrets, now: () => now, sleep: async (ms) => void (sleeps.push(ms), (now += 1)),
+    });
+    const r = await service.handle(req(), { type: "finalize", jobId: "7" });
+    expect(r).toMatchObject({ ok: true, message: expect.not.stringMatching(/chain's clock/i) });
+    expect(sleeps).toEqual([]);
+    expect(service.log().map((e) => e.action)).not.toContain("Waiting for the chain's clock");
+  });
+
+  it("the autopilot's finalize goes through the same retry", async () => {
+    reset();
+    const { service } = setup(flaky(2, tooEarly, { ...closed, winner: "0x00000000000000000000000000000000000000d3" }), undefined, T0 + 181);
+    await service.handle(req(), { type: "autopilotStart", fields: post });
+    await service.autopilotDone();
+    const run = service.autopilot()!;
+    expect(finalizes()).toBe(3);
+    const text = run.steps.map((s) => s.text).join("\n");
+    expect(text).toMatch(/Finalized\. Winner/);
+    expect(text).not.toMatch(/refused to finalize/);
+  });
+
+  it("the autopilot with a clock that never catches up reports the clock, not a bare error", async () => {
+    reset();
+    const { service } = setup(flaky(1000), undefined, T0 + 181);
+    await service.handle(req(), { type: "autopilotStart", fields: post });
+    await service.autopilotDone();
+    const text = service.autopilot()!.steps.map((s) => s.text).join("\n");
+    expect(text).toMatch(/refused to finalize.*chain's clock/i);
+  });
+});
+
+describe("a chain transaction is not called a ledger tx", () => {
+  const CHAIN_ENV = { PCBX_WEB_CONTROLS: "1", PCBX_CHAIN_RPC_URL: "http://127.0.0.1:8545", PCBX_JOBBOARD_ADDRESS: "0x5fbdb2315678afecb367f032d93f642f64180aa3" };
+  it("phase 1 keeps 'ledger tx'", async () => {
+    const { service } = setup();
+    await service.handle(req(), { type: "postJob", fields: post });
+    expect(service.log()[0]!.refs).toEqual([{ label: "ledger tx", value: "L-1" }]);
+  });
+  it("chain mode (both chain variables in the website's env) says 'chain tx'", async () => {
+    const { service } = setup(fakeKit(), CHAIN_ENV);
+    await service.handle(req(), { type: "postJob", fields: post });
+    expect(service.log()[0]!.refs).toEqual([{ label: "chain tx", value: "L-1" }]);
+  });
+  it("half a chain configuration is not chain mode", async () => {
+    const { service } = setup(fakeKit(), { PCBX_WEB_CONTROLS: "1", PCBX_CHAIN_RPC_URL: "http://127.0.0.1:8545" });
+    await service.handle(req(), { type: "postJob", fields: post });
+    expect(service.log()[0]!.refs[0]!.label).toBe("ledger tx");
+  });
+});
+
+describe("the control panel's half-configured message names PCBX_CHAIN_START_BLOCK when that is what is missing", () => {
+  const ADDR = "0x00000000000000000000000000000000000000c1";
+  const serviceWith = (build: () => Promise<Kit>) =>
+    createControlService({ env: { PCBX_WEB_CONTROLS: "1" }, csrfToken: CSRF, secrets, now: () => T0, sleep: async () => {}, kit: () => deferredKit(ADDR, build) });
+
+  it("a ChainConfigError for the variable: the snapshot says which variable, where to set it, and carries no value", async () => {
+    const service = serviceWith(async () => { throw new ChainConfigError("PCBX_CHAIN_START_BLOCK", "is required on this chain (the block the JobBoard was deployed in)"); });
+    const snap = await service.snapshot();
+    expect(snap.error).toMatch(/PCBX_CHAIN_START_BLOCK/);
+    expect(snap.error).toMatch(/website/i);
+    expect(snap.error).not.toMatch(/https?:\/\//);
+  });
+  it("an action says the same", async () => {
+    const service = serviceWith(async () => { throw new ChainConfigError("PCBX_CHAIN_START_BLOCK", "is required on this chain"); });
+    const r = await service.handle(req(), { type: "quotes", jobId: "7" });
+    expect(r).toMatchObject({ ok: false, message: expect.stringMatching(/PCBX_CHAIN_START_BLOCK.*website|website.*PCBX_CHAIN_START_BLOCK/is) });
+  });
+  it("the hint is added once, and only for that variable", async () => {
+    const once = await serviceWith(async () => { throw new ChainConfigError("PCBX_CHAIN_START_BLOCK", "is required"); }).snapshot();
+    expect((once.error ?? "").match(/PCBX_CHAIN_START_BLOCK/g)).toHaveLength(2); // the config error's own mention plus the hint's
+    const other = await serviceWith(async () => { throw new ChainConfigError("PCBX_CHAIN_UNITS", "must be native, hedera or scaled"); }).snapshot();
+    expect(other.error).toMatch(/PCBX_CHAIN_UNITS/);
+    expect(other.error).not.toMatch(/PCBX_CHAIN_START_BLOCK/);
+  });
+  it("the error is still thrown on the next click (a failed build is not remembered)", async () => {
+    let n = 0;
+    const service = serviceWith(async () => { n++; throw new ChainConfigError("PCBX_CHAIN_START_BLOCK", "is required"); });
+    await service.snapshot();
+    await service.snapshot();
+    expect(n).toBe(2);
   });
 });

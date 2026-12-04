@@ -37,10 +37,28 @@ pnpm -F web build && pnpm -F web start
 | `PCBX_ROOT_NAME` | `pcbx.eth` | The registry's parent name (the lists live on it, the verifier is `verifier.<root>`) |
 | `PCBX_EXPLORER_TX_URL` | unset | A block-explorer template with `{tx}`, e.g. `https://hashscan.io/testnet/transaction/{tx}`. Set: every chain transaction reference (EVM or Hedera hash, Hedera transaction id) on `/jobs/[id]` and `/flow` is a link; local ledger and event ids (`L-7`, `E-3`) never are. Unset (phase 1): nothing is linked. |
 | `PCBX_WEB_CONTROLS` | unset | `1` turns the control panel on. Anything else, or unset: `/control` only says how to enable it |
+| `PCBX_CHAIN_RPC_URL`, `PCBX_JOBBOARD_ADDRESS` (+ optional `PCBX_CHAIN_ID`, `PCBX_CHAIN_UNITS`) | unset | Chain mode for the control panel only: with both set, its client signs on that chain (adapter-evm's `chainPortsFromEnv`) instead of using the API's board and ledger. One of the two alone is refused. The pages themselves read the API's `/health` to learn the mode and the escrow contract (`make demo-chain` sets all of it) |
 | `PCBX_ENV_FILE` | `.env.local` here, then `../.env.local` | The env file with `PCBX_KEY_CLIENT` (what `pnpm keys` writes). Read on the server only |
 | `PCBX_KIT_HOME` | a new directory under the OS temp dir per run | The control panel's own kit home (budget file, lock). It never uses `~/.pcbx-kit` |
 
 Other port: `pnpm -F web exec next dev -p 3100`.
+
+**The website must read the same address the API listens on.** `make demo` does this for you (one setting,
+`PCBX_API_PORT`, for both). Started on its own, the website reads `PCBX_API_URL` (default `http://localhost:8787`), so
+when the API runs anywhere else, say so:
+
+```
+PCBX_API_PORT=8790 make demo                                  # the whole stack, API on :8790 (refuses to start if the port answers already)
+DEMO_NO_WEB=1 PCBX_API_PORT=8790 make demo                    # or without its website, then in another terminal:
+PCBX_API_PORT=8790 make web                                   # same as PCBX_API_URL=http://localhost:8790 pnpm -F web dev
+PCBX_API_URL=http://localhost:8790 PCBX_WEB_CONTROLS=1 pnpm -F web dev:local   # with the control panel
+```
+
+If another program already uses port 8787, the site does not crash: every page says "Something else is answering at
+http://localhost:8787: it is not the pcbx API", with the request it made, the status it got and these commands. The
+layout checks `GET <PCBX_API_URL>/health` on every render and shows one line when it is not the market API (nothing
+listening, another program, or a chain-mode API whose indexer is behind: 503 `{ ok: false, lagging, mode: "chain" }`).
+`lib/apiProblem.ts` tells these apart.
 
 ## Control panel
 
@@ -49,6 +67,7 @@ Other port: `pnpm -F web exec next dev -p 3100`.
 ```
 DEMO_NO_WEB=1 make demo                      # terminal 1: API, verifier, mill, sim, three designers (no website)
 PCBX_WEB_CONTROLS=1 pnpm -F web dev:local    # terminal 2: the website with the panel on, bound to 127.0.0.1
+                                             # (API not on :8787? prefix PCBX_API_URL=http://localhost:<PCBX_API_PORT>)
 # open http://localhost:3000/control
 ```
 
@@ -64,6 +83,7 @@ How it is kept safe:
 - The client key is read from the env file on the server, handed to the kit, and never put in a response, the HTML or the bundle. All text leaving the server is redacted against every secret in the env file, and only messages (never stacks) are returned. `test/control-service.test.ts` scans results, the log, the autopilot state and the rendered forms for them.
 - The panel has its own kit home. Restarting the website starts a fresh budget file (like the autopilot script); if you keep the API database but restart the website, set `PCBX_KIT_HOME` to a fixed directory so earlier payments are remembered.
 - The autopilot is a background promise in the Node process: it needs a long-running server (`next dev` or `next start`), not a serverless host.
+- In chain mode (see `make demo-chain` in the root README) the same panel signs real transactions on the chain: the contract address reads as "escrow" on `/flow` and `/jobs/[id]`, "Where the money is now" says balances are on the chain (this site keeps no ledger to list them from), deferred payouts and withdrawals have their own marks (⏸, ⇩), and the services strip shows "catching up" (not "down") while the API's indexer is behind the chain.
 - In phase 1 the simulated mill records the hash of its fab manifest as the print's "photo", so the page shows that hash, not an image.
 
 ## Fill it with data
@@ -91,7 +111,7 @@ prices on the receipts are computed from them. Everything else goes through the 
 ## Test it
 
 ```
-pnpm -F web test           # vitest: 401 tests in test/
+pnpm -F web test           # vitest: 446 tests in test/
 pnpm -F web typecheck
 pnpm -F web build
 pnpm -F web coverage       # lib/ only: ~98% statements, ~91% branches
@@ -153,7 +173,11 @@ and carried over to a PCB market. Tokens live at the top of `app/globals.css`.
 - **Inner pages:** the theme's booking layout. Numbered step cards (`.panel`) on the left, a navy-framed summary card on
   the right (`.summary`, sticky on wide screens). Quote receipts reuse the summary's dashed total line; a paid quote is
   framed green, a refused one red. Option cards (radio) for the control panel's drafts; the blue demo note for what is
-  local or simulated; the striped dashed card for what is not available (a down service, ChatGPT).
+  local or simulated (and, in chain mode, the mode line on `/stack`, `/flow` and `/control` and the "balances are on the
+  chain" note); the striped dashed card for what is not available (a down service, ChatGPT), with a dashed orange
+  "catching up" card while a chain-mode indexer is behind. When the API cannot be read, the page's panel is the red
+  `.empty--down` card with the request, the answer and the commands, and the layout's self-check is a red line above
+  the page (hidden on inner pages that already show the full panel).
 - **Icons:** one set, 24 px grid, 2 px round stroke, drawn once as SVG symbols in the layout (`components/Icons.tsx`).
 - **Motion:** a staggered entrance on page heads, cards that lift on hover, sections that fade up as they scroll into
   view, and the hero's parallax. Reveals are CSS scroll-driven animations (no script touches React's markup, so no

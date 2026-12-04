@@ -6,6 +6,17 @@ export function shortHash(value: string, head = 10, tail = 6): string {
   return `${value.slice(0, head)}…${value.slice(-tail)}`;
 }
 
+// A chain transaction hash (0x + 64 hex) is too long for a table cell: shorten it, the full value goes in a title.
+// A phase-1 ledger id ("L-7") is left as it is.
+export function shortTx(tx: string): string {
+  return /^0x[0-9a-fA-F]{64}$/.test(tx) ? shortHash(tx, 12, 8) : tx;
+}
+
+// What to call a transaction reference: a 0x hash is a chain transaction, anything else ("L-7") a phase-1 ledger id.
+export function txKind(tx: string): "chain tx" | "ledger tx" {
+  return /^0x[0-9a-fA-F]{64}$/.test(tx) ? "chain tx" : "ledger tx";
+}
+
 export function formatUtc(unixSeconds: number, withDate = false): string {
   if (!Number.isFinite(unixSeconds) || unixSeconds <= 0) return "–";
   const iso = new Date(unixSeconds * 1000).toISOString(); // 2026-12-01T14:00:00.000Z

@@ -219,11 +219,11 @@ export default async function HomePage() {
         <div className="wrap">
           <div className="section-head reveal">
             <p className="eyebrow">Job board</p>
-            <h2 id="jobs-h">{rows.length === 0 ? "No jobs yet" : rows.length === 1 ? "One job on the board" : `${rows.length} jobs on the board`}</h2>
+            <h2 id="jobs-h">{r.down ? "The board cannot be read" : rows.length === 0 ? "No jobs yet" : rows.length === 1 ? "One job on the board" : `${rows.length} jobs on the board`}</h2>
             <p>Newest first. Open a job for its timeline, the proof under every step, and the receipt for every quote.</p>
           </div>
           {r.down ? (
-            <ApiDown apiUrl={config.apiUrl} />
+            <ApiDown apiUrl={config.apiUrl} problem={r.problem} />
           ) : rows.length === 0 ? (
             <Empty title="Nothing posted yet">
               <p>Post one from an agent with the kit installed, or fill this board with a whole demo cycle:</p>

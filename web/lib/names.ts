@@ -17,20 +17,27 @@ export interface NameBook {
   readonly records: readonly NameRecord[];
   readonly byName: ReadonlyMap<string, NameRecord>;
   readonly byAddress: ReadonlyMap<string, NameRecord>;
+  // Chain mode: the JobBoard contract's address, which holds every bounty. Shown as the escrow it is, not as an unlisted stranger.
+  readonly escrowAddresses?: ReadonlySet<string>;
+}
+
+export interface NameBookOptions {
+  escrowAddresses?: readonly string[];
 }
 
 const EVM = /^0x[0-9a-fA-F]{40}$/;
 // EVM addresses are one account whatever their checksum casing (the ledger does the same).
 export const normalizeAccount = (a: string): string => (EVM.test(a) ? a.toLowerCase() : a);
 
-export function buildNameBook(records: readonly NameRecord[]): NameBook {
+export function buildNameBook(records: readonly NameRecord[], opts: NameBookOptions = {}): NameBook {
   const byName = new Map<string, NameRecord>();
   const byAddress = new Map<string, NameRecord>();
   for (const r of records) {
     byName.set(r.name, r);
     if (r.address) byAddress.set(normalizeAccount(r.address), r);
   }
-  return { records, byName, byAddress };
+  const escrowAddresses = new Set((opts.escrowAddresses ?? []).map(normalizeAccount));
+  return { records, byName, byAddress, ...(escrowAddresses.size > 0 ? { escrowAddresses } : {}) };
 }
 
 export const lookupName = (book: NameBook, name: string): NameRecord | null => book.byName.get(name) ?? null;
@@ -55,6 +62,10 @@ export interface Party {
 export function describeAddress(book: NameBook, account: string): Party {
   const rec = lookupAddress(book, account);
   if (rec) return fromRecord(rec, account);
+  if (book.escrowAddresses?.has(normalizeAccount(account))) {
+    const a = normalizeAccount(account);
+    return { kind: "escrow", address: account, name: null, label: `escrow (contract ${a.slice(0, 8)}…${a.slice(-4)})`, role: null, listed: true, simulated: false };
+  }
   const escrow = /^escrow:job:(\d+)$/.exec(account);
   if (escrow) return { kind: "escrow", address: account, name: null, label: `escrow, job ${escrow[1]}`, role: null, listed: true, simulated: false };
   if (account === "faucet") return { kind: "faucet", address: account, name: null, label: "faucet", role: null, listed: true, simulated: false };
@@ -90,7 +101,7 @@ export interface RegistryReader {
   getAddress(name: string): Promise<string | null>;
 }
 
-export async function loadNameBook(reg: RegistryReader, rootName: string): Promise<NameBook> {
+export async function loadNameBook(reg: RegistryReader, rootName: string, opts: NameBookOptions = {}): Promise<NameBook> {
   const [manufacturers, designers] = await Promise.all([
     reg.getText(rootName, RECORD.manufacturers),
     reg.getText(rootName, RECORD.designers),
@@ -106,5 +117,5 @@ export async function loadNameBook(reg: RegistryReader, rootName: string): Promi
       return { name, role, address, agentContext };
     }),
   );
-  return buildNameBook(records);
+  return buildNameBook(records, opts);
 }

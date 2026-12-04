@@ -14,6 +14,7 @@ export interface ServiceTarget {
 
 export interface ServiceStatus extends ServiceTarget {
   up: boolean;
+  catchingUp?: boolean; // chain mode: the API answers 503 while its indexer catches up; that is "waiting", not "down"
   detail: string;
   ms: number | null;
 }
@@ -27,7 +28,12 @@ export async function checkService(t: ServiceTarget, fetchImpl: typeof fetch, ti
   try {
     const res = await fetchImpl(url, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
     const ms = Date.now() - started;
-    return res.ok ? { ...t, up: true, detail: "answers /health", ms } : { ...t, up: false, detail: `HTTP ${res.status}`, ms };
+    if (res.ok) return { ...t, up: true, detail: "answers /health", ms };
+    if (res.status === 503) {
+      const lagging = await laggingReason(res);
+      if (lagging !== null) return { ...t, up: false, catchingUp: true, detail: `indexer catching up (${lagging})`, ms };
+    }
+    return { ...t, up: false, detail: `HTTP ${res.status}`, ms };
   } catch (e) {
     const name = e instanceof Error ? e.name : "";
     const code = (e as { cause?: { code?: string } })?.cause?.code;
@@ -35,6 +41,17 @@ export async function checkService(t: ServiceTarget, fetchImpl: typeof fetch, ti
     if (code === "ECONNREFUSED") return { ...t, up: false, detail: "not running (connection refused)", ms: null };
     return { ...t, up: false, detail: "not reachable", ms: null };
   }
+}
+
+// The chain-mode API answers 503 {ok:false, mode:"chain", lagging:"<reason>"} while the indexer is behind or the node is silent.
+async function laggingReason(res: Response): Promise<string | null> {
+  try {
+    const b: unknown = await res.json();
+    if (typeof b === "object" && b !== null && (b as { mode?: unknown }).mode === "chain" && typeof (b as { lagging?: unknown }).lagging === "string") return (b as { lagging: string }).lagging;
+  } catch {
+    // not JSON: a plain 503
+  }
+  return null;
 }
 
 export const checkAll = (targets: readonly ServiceTarget[], fetchImpl: typeof fetch, timeoutMs = HEALTH_TIMEOUT_MS): Promise<ServiceStatus[]> =>

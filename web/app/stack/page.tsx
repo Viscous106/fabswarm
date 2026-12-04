@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Icon } from "../../components/Icons.tsx";
 import { controlsEnabled } from "../../lib/control/guard.ts";
-import { config } from "../../lib/server.ts";
+import { modeText } from "../../lib/mode.ts";
+import { config, guard, loaders } from "../../lib/server.ts";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Stack" };
@@ -54,7 +56,33 @@ const SAME = [
   "a versioned rate-card history",
 ];
 
-export default function StackPage() {
+// In chain mode these two ports are the chain's; the rest are unchanged.
+function adaptersFor(chain: { chainId: number; contract: string } | null) {
+  if (chain === null) return ADAPTERS;
+  return ADAPTERS.map((a) =>
+    a.port === "JobBoardPort"
+      ? {
+          ...a,
+          now: `The JobBoard contract ${chain.contract} on chain ${chain.chainId} (EvmJobBoard). Every agent signs its own transactions; the API only indexes the contract's events and refuses board writes (409 CHAIN_MODE).`,
+          later: "Hedera's EVM: the same contract, a different RPC URL and chain id.",
+        }
+      : a.port === "PaymentsPort"
+        ? {
+            ...a,
+            now: `Native transfers on chain ${chain.chainId} with the quote's memo as calldata (ChainPayments); the seller's ChainPaymentVerifier reads the transaction back. Deliberately not x402: the buyer still pays first.`,
+            later: "x402 over native HBAR, which settles only after delivery.",
+          }
+        : a,
+  );
+}
+
+export default async function StackPage() {
+  const probe = await guard(() => loaders.chain());
+  const chain = probe.down ? null : probe.value;
+  const unknown = probe.down; // /health could not be read: say so, do not claim phase 1
+  const mode = modeText(unknown ? "unknown" : chain, process.env.PCBX_CHAIN_UNITS);
+  const adapters = adaptersFor(chain);
+  const colHead = unknown ? "Phase 1 defaults (live mode unknown)" : chain === null ? "Active now (phase 1)" : "Active now (chain mode)";
   return (
     <div className="page wrap">
       <header className="page__head">
@@ -65,9 +93,26 @@ export default function StackPage() {
           Three ports, swapped one at a time
         </h1>
         <p className="lede enter" style={{ ["--i" as string]: 2 }}>
-          Phase 1 is the whole market with no chain: a <strong>local ledger, local job board and local registry</strong>. Application code only talks to ports, so the later phases swap one adapter each and
-          rewrite nothing.
+          {unknown ? (
+            <>
+              The API is not reachable, so this site <strong>cannot tell which mode the market runs in</strong>. The table below is what phase 1 uses; the live adapters are unknown until the API answers.
+            </>
+          ) : chain === null ? (
+            <>
+              Phase 1 is the whole market with no chain: a <strong>local ledger, local job board and local registry</strong>. Application code only talks to ports, so the later phases swap one adapter each
+              and rewrite nothing.
+            </>
+          ) : (
+            <>
+              This stack is in <strong>chain mode</strong>: the job board is a contract and payments are chain transfers; the registry and the file store stay on the API. Application code only talks to
+              ports, so that is one adapter swapped, nothing rewritten.
+            </>
+          )}
         </p>
+        <div className="demo-note enter" style={{ ["--i" as string]: 3 }}>
+          <Icon name="info" />
+          <p data-testid="mode">{mode.name}</p>
+        </div>
       </header>
 
       <section className="section" aria-labelledby="adapters-heading">
@@ -77,16 +122,16 @@ export default function StackPage() {
         <div className="stack" role="table" aria-label="Adapters, now and later">
           <div className="stack__row stack__row--head" role="row">
             <span role="columnheader">Port</span>
-            <span role="columnheader">Active now (phase 1)</span>
+            <span role="columnheader">{colHead}</span>
             <span role="columnheader">What later phases change</span>
           </div>
-          {ADAPTERS.map((a) => (
+          {adapters.map((a) => (
             <div className="stack__row reveal" role="row" key={a.port}>
               <span role="cell" className="stack__port">
                 <strong className="mono">{a.port}</strong>
                 <span className="small muted">{a.does}</span>
               </span>
-              <span role="cell" data-label="Active now (phase 1)">
+              <span role="cell" data-label={colHead}>
                 {a.now}
               </span>
               <span role="cell" data-label="What later phases change">

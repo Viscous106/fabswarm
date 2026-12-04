@@ -37,6 +37,29 @@ describe("secretsFromEnvText: everything in the file that must never leave the s
   });
 });
 
+describe("PCBX_CHAIN_RPC_URL: a keyed RPC URL holds an API key", () => {
+  const RPC = "https://rpc.example/v2/SECRETKEY?apikey=QUERYSECRET";
+  const text = `PCBX_CHAIN_RPC_URL=${RPC}\nPCBX_API_URL=http://localhost:8787\n`;
+  it("is a secret: the whole URL, its path key and its query value", () => {
+    const s = secretsFromEnvText(text);
+    expect(s).toContain(RPC);
+    expect(s).toContain("SECRETKEY");
+    expect(s).toContain("QUERYSECRET");
+  });
+  it("redacts the URL and any fragment that carries the key", () => {
+    const s = secretsFromEnvText(text);
+    for (const leak of [`fetch failed for ${RPC}`, "GET /v2/SECRETKEY 401", "apikey=QUERYSECRET"]) expect(findLeaks(redact(leak, s), s), leak).toEqual([]);
+    expect(findLeaks(`node at ${RPC}`, s)).toHaveLength(1);
+  });
+  it("a plain local RPC URL has no key to hide, and short path pieces are not collected", () => {
+    expect(secretsFromEnvText("PCBX_CHAIN_RPC_URL=http://127.0.0.1:8545\n").filter((x) => x !== "http://127.0.0.1:8545")).toEqual([]);
+    expect(secretsFromEnvText("PCBX_CHAIN_RPC_URL=https://rpc.example/v2/key1\n")).not.toContain("v2");
+  });
+  it("an unparseable value is still collected whole", () => {
+    expect(secretsFromEnvText("PCBX_CHAIN_RPC_URL=not a url but long\n")).toContain("not a url but long");
+  });
+});
+
 describe("findLeaks and redact", () => {
   const secrets = secretsFromEnvText(ENV);
   it("finds the key in any casing, with or without the prefix, inside other text", () => {

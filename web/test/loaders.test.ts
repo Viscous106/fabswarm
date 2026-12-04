@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiUnavailable } from "../lib/api.ts";
+import { ApiUnavailable, createApi } from "../lib/api.ts";
 import { createLoaders } from "../lib/loaders.ts";
 import { MILL, REPORT_D3, SIM } from "./fixtures/addresses.ts";
 import { fakeApi, fakeData } from "./fixtures/fakeApi.ts";
@@ -156,5 +156,18 @@ describe("loadShell", () => {
       },
     };
     expect(await createLoaders(down, cfg).loadShell()).toEqual({ lastSeq: 0, down: true, manufacturers: [] });
+  });
+
+  it("also renders the chrome when another program answers at the API's address (404s without the API's code)", async () => {
+    const other = (async () => Response.json({ type: "error" }, { status: 404 })) as typeof fetch;
+    const api = createApi({ apiUrl: "http://localhost:8787" }, other);
+    expect(await createLoaders(api, cfg).loadShell()).toEqual({ lastSeq: 0, down: true, manufacturers: [] });
+    await expect(createLoaders(api, cfg).loadBoard()).rejects.toBeInstanceOf(ApiUnavailable);
+  });
+
+  it("also renders the chrome when another web server answers 200 with HTML", async () => {
+    const html = (async () => new Response("<!doctype html><p>some other app</p>", { status: 200, headers: { "content-type": "text/html" } })) as typeof fetch;
+    const api = createApi({ apiUrl: "http://localhost:8787" }, html);
+    expect(await createLoaders(api, cfg).loadShell()).toEqual({ lastSeq: 0, down: true, manufacturers: [] });
   });
 });

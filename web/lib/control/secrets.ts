@@ -4,7 +4,28 @@
 //   secretsFromEnvText  every value that must never be sent: all agent keys, the operator token (0x-prefixed or not)
 //   findLeaks / redact  used on every message that leaves the server, and by the tests that scan responses and HTML
 const KEY_LINE = /^PCBX_KEY_[A-Z0-9_]+$/;
-const SECRET_NAMES = /^(PCBX_KEY_[A-Z0-9_]+|PCBX_OPERATOR_TOKEN|PCBX_AGENT_KEY|LLM_API_KEY)$/;
+const SECRET_NAMES = /^(PCBX_KEY_[A-Z0-9_]+|PCBX_OPERATOR_TOKEN|PCBX_AGENT_KEY|LLM_API_KEY|PCBX_CHAIN_RPC_URL)$/;
+const URL_SECRET_NAMES = /^PCBX_CHAIN_RPC_URL$/;
+
+// A keyed RPC URL carries its API key in the path (https://rpc.example/v2/<key>) or the query (?apikey=<key>), and a node
+// error may quote either piece alone: so each long path segment and query value is a secret too.
+function urlPieces(value: string): string[] {
+  let u: URL;
+  try {
+    u = new URL(value);
+  } catch {
+    return [];
+  }
+  const pieces = [...u.pathname.split("/"), ...[...u.searchParams.values()], u.password].map((p) => safeDecode(p));
+  return pieces.filter((p) => p.length >= 8);
+}
+const safeDecode = (s: string): string => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
 
 function parseEnvText(text: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -32,6 +53,7 @@ export function secretsFromEnvText(envText: string): string[] {
     if (!SECRET_NAMES.test(name) || value.length < 8) continue;
     out.add(value);
     if (KEY_LINE.test(name) && value.startsWith("0x")) out.add(value.slice(2));
+    if (URL_SECRET_NAMES.test(name)) for (const p of urlPieces(value)) out.add(p);
   }
   return [...out];
 }

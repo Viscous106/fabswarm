@@ -4,12 +4,13 @@ import "server-only";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createCtx } from "@pcbx/agent-kit";
+import { privateKeyToAccount } from "viem/accounts";
 import { api, config } from "../server.ts";
 import { createControlLoaders } from "./loaders.ts";
 import { envFileCandidates, kitHomeFor } from "./config.ts";
 import { newCsrfToken } from "./guard.ts";
-import { kitFromCtx } from "./kit.ts";
+import { clientCtx } from "./ctx.ts";
+import { deferredKit, kitFromCtx } from "./kit.ts";
 import { parseClientKey, secretsFromEnvText } from "./secrets.ts";
 import { createControlService, type ControlService, type Kit } from "./service.ts";
 
@@ -54,7 +55,10 @@ export function controlService(): ControlService {
       for (const s of secretsFromEnvText(file.text)) if (!secrets.includes(s)) secrets.push(s);
       const key = parseClientKey(file.text);
       if (!key.ok) throw new Error(key.problem);
-      holder.kit = kitFromCtx(createCtx({ apiUrl: config.apiUrl, key: key.key, home }), config.rootName);
+      // Phase 1: the API's ports. Chain mode (PCBX_CHAIN_RPC_URL + PCBX_JOBBOARD_ADDRESS in this process's env): the chain's, built
+      // on first use because they need the node. Either way the key stays in this process.
+      const address = privateKeyToAccount(key.key).address.toLowerCase();
+      holder.kit = deferredKit(address, async () => kitFromCtx(await clientCtx({ apiUrl: config.apiUrl, env: process.env, key: key.key, home }), config.rootName));
       return holder.kit;
     },
   });

@@ -31,7 +31,7 @@ export default async function JobPage({ params }: Props) {
   if (r.down) {
     return (
       <div className="page wrap">
-        <ApiDown apiUrl={config.apiUrl} />
+        <ApiDown apiUrl={config.apiUrl} problem={r.problem} />
       </div>
     );
   }

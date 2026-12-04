@@ -102,7 +102,42 @@ describe("createApi", () => {
     const err = await api.listJobs().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiUnavailable);
     expect((err as ApiUnavailable).apiUrl).toBe("http://api.test");
+    expect((err as ApiUnavailable).status).toBeNull();
     await expect(api.file("0xaa")).rejects.toBeInstanceOf(ApiUnavailable);
     await expect(api.balances()).rejects.toBeInstanceOf(ApiUnavailable);
+  });
+});
+
+// The owner's failure (2026-12-02): another program held 127.0.0.1:8787 and answered every path with a JSON 404 that has no
+// { code }. That surfaced as an unhandled RemoteError "HTTP_ERROR (HTTP 404)" on every page instead of the "start the API" state.
+const NOT_THE_API: typeof fetch = (async () =>
+  Response.json({ type: "error", error: { type: "not_found_error", message: "This endpoint is not available through claude-lend." } }, { status: 404 })) as typeof fetch;
+
+describe("createApi, when the answer is not the market API's", () => {
+  it("reads a 404 without the API's { code } as 'not this API', with the URL it asked and the status", async () => {
+    const api = createApi({ apiUrl: "http://localhost:8787" }, NOT_THE_API);
+    const err = await api.events().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiUnavailable);
+    expect(err).toMatchObject({ apiUrl: "http://localhost:8787", url: "http://localhost:8787/events?since=0&limit=1000", status: 404, code: null });
+    await expect(api.listJobs()).rejects.toBeInstanceOf(ApiUnavailable);
+    await expect(api.getJob(1)).rejects.toBeInstanceOf(ApiUnavailable);
+    // a registry miss must not be read as "no record" when it was not the registry that answered
+    await expect(api.text("mill.pcbx.eth", "agent-context")).rejects.toBeInstanceOf(ApiUnavailable);
+    await expect(api.file("0xaa")).rejects.toBeInstanceOf(ApiUnavailable);
+  });
+
+  it("still reads the API's own 404 { code } as 'not there'", async () => {
+    const api = createApi({ apiUrl: "http://api.test" }, fakeFetch({ "/jobs/9": json({ code: "NO_JOB" }, 404) }));
+    expect(await api.getJob(9)).toBeNull();
+    expect(await api.text("x.pcbx.eth", "k")).toBeNull();
+  });
+
+  it("turns any other non-2xx answer into ApiUnavailable carrying the API's code", async () => {
+    const api = createApi({ apiUrl: "http://api.test" }, fakeFetch({ "/jobs": json({ code: "INTERNAL" }, 500), "/ledger/balances": () => new Response("bad gateway", { status: 502 }) }));
+    const err = await api.listJobs().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiUnavailable);
+    expect(err).toMatchObject({ url: "http://api.test/jobs", status: 500, code: "INTERNAL" });
+    expect((err as Error).message).toMatch(/HTTP 500/);
+    await expect(api.balances()).rejects.toMatchObject({ status: 502, code: null });
   });
 });

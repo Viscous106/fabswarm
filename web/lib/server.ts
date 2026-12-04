@@ -2,7 +2,8 @@
 // Import this only from server components and route handlers.
 import { describeRegistry, registryFromEnv } from "@pcbx/adapter-ens";
 import { cache } from "react";
-import { ApiUnavailable, createApi } from "./api.ts";
+import { createApi } from "./api.ts";
+import { explainApiFailure, type ApiProblem } from "./apiProblem.ts";
 import { explorerTxUrl, parseExplorerTemplate } from "./explorer.ts";
 import { DEFAULT_ROOT_NAME } from "./keys.ts";
 import { createLoaders } from "./loaders.ts";
@@ -32,13 +33,15 @@ export const txHref = (tx: string): string | null => explorerTxUrl(config.explor
 
 export const fileHref = (hash: string): string => `${config.publicApiUrl}/files/${encodeURIComponent(hash)}`;
 
-// Runs a page's loader. A connection failure becomes { down: true } so the page can say "start the API";
+// Runs a page's loader. A failure to reach or read the API (no answer, another program on the port, a non-2xx answer,
+// a chain indexer behind) becomes { down: true, problem } so the page can say what went wrong and how to fix it;
 // anything else is a real bug and is thrown.
-export async function guard<T>(fn: () => Promise<T>): Promise<{ down: false; value: T } | { down: true }> {
+export async function guard<T>(fn: () => Promise<T>): Promise<{ down: false; value: T } | { down: true; problem: ApiProblem }> {
   try {
     return { down: false, value: await fn() };
   } catch (e) {
-    if (e instanceof ApiUnavailable) return { down: true };
+    const problem = await explainApiFailure(e, config.apiUrl);
+    if (problem) return { down: true, problem };
     throw e;
   }
 }

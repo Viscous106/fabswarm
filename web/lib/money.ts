@@ -41,7 +41,7 @@ export function formatTinybars(x: Tinybars): string {
   return t === null ? String(x) : group(t.toString());
 }
 
-export type PaymentKind = "bounty" | "print" | "fee" | "award" | "refund" | "funding" | "other";
+export type PaymentKind = "bounty" | "print" | "fee" | "award" | "refund" | "funding" | "deferred" | "withdrawal" | "other";
 
 export interface PaymentClass {
   kind: PaymentKind;
@@ -62,6 +62,10 @@ const TITLES: Record<Exclude<PaymentKind, "other">, PaymentClass> = {
   award: { kind: "award", mark: "④", title: "Bounty to the winner" },
   refund: { kind: "refund", mark: "↺", title: "Bounty refunded" },
   funding: { kind: "funding", mark: "+", title: "Faucet funding" },
+  // Chain mode only: the JobBoard contract could not pay a recipient at once, so it keeps the amount owed ...
+  deferred: { kind: "deferred", mark: "⏸", title: "Payout deferred: owed in the contract" },
+  // ... and the recipient takes it out later with a withdrawal, which belongs to no job.
+  withdrawal: { kind: "withdrawal", mark: "⇩", title: "Withdrawn from the contract" },
 };
 
 // The ledger only records a reason; "402-payment" is both ② and ③, so those two are told apart by who was
@@ -76,6 +80,10 @@ export function classifyPayment(p: PaymentFacts, book: NameBook): PaymentClass {
       return TITLES.refund;
     case "faucet":
       return TITLES.funding;
+    case "payout-deferred":
+      return TITLES.deferred;
+    case "withdrawal":
+      return TITLES.withdrawal;
     case "402-payment": {
       const role = lookupAddress(book, p.to)?.role;
       if (role === "verifier") return TITLES.fee;

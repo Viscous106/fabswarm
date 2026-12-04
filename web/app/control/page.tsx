@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
+import { modeText } from "../../lib/mode.ts";
 import { formatHbar } from "../../lib/money.ts";
 import { ApiDown } from "../../components/Empty.tsx";
 import { Icon } from "../../components/Icons.tsx";
@@ -55,6 +56,7 @@ export default async function ControlPage({ searchParams }: Props) {
   const run = service.autopilot();
   const busy = run?.status === "running";
 
+  const mode = modeText(overview.down ? "unknown" : overview.value.chain, process.env.PCBX_CHAIN_UNITS);
   const watching = jobId !== null || run !== null;
   return (
     <div className="page wrap">
@@ -72,7 +74,7 @@ export default async function ControlPage({ searchParams }: Props) {
         <div className="demo-note enter" style={{ ["--i" as string]: 3 }}>
           <Icon name="info" />
           <p>
-            <strong>Local only.</strong> It moves demo ledger funds with the client key from the env file, which never leaves the server.{" "}
+            {mode.control}{" "}
             <Link href="/stack">How the pieces fit</Link>
           </p>
         </div>
@@ -80,7 +82,7 @@ export default async function ControlPage({ searchParams }: Props) {
 
       {overview.down ? (
         <>
-          <ApiDown apiUrl={config.apiUrl} />
+          <ApiDown apiUrl={config.apiUrl} problem={overview.problem} />
           <ServiceStrip services={apiDownStatus()} designers={[]} />
         </>
       ) : (
@@ -89,7 +91,7 @@ export default async function ControlPage({ searchParams }: Props) {
 
       {snap.error !== null ? (
         <div className="empty empty--down" role="alert">
-          <h2 className="subheading">The client key is not available</h2>
+          <h2 className="subheading">The client key or the chain settings are not available</h2>
           <p>{snap.error}</p>
         </div>
       ) : (
@@ -118,8 +120,8 @@ export default async function ControlPage({ searchParams }: Props) {
             </dd>
           </div>
           <div className="facts__item">
-            <dt className="facts__label">Ledger balance</dt>
-            <dd>{overview.down || overview.value.clientBalance === null ? "unknown" : `${formatHbar(overview.value.clientBalance)} HBAR`}</dd>
+            <dt className="facts__label">{mode.chainId === null ? "Ledger balance" : "Balance"}</dt>
+            <dd>{mode.chainId !== null ? `on chain ${mode.chainId}` : overview.down || overview.value.clientBalance === null ? "unknown" : `${formatHbar(overview.value.clientBalance)} HBAR`}</dd>
           </div>
           <div className="facts__item">
             <dt className="facts__label">Spent today</dt>

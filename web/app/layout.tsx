@@ -7,10 +7,12 @@ import "@fontsource-variable/cabin/wght.css";
 import "./globals.css";
 import { SimulatedBadge } from "../components/Badge.tsx";
 import { BrandMark } from "../components/Art.tsx";
-import { IconSprite } from "../components/Icons.tsx";
+import { Icon, IconSprite } from "../components/Icons.tsx";
 import { LiveRefresh } from "../components/LiveRefresh.tsx";
 import { Motion } from "../components/Motion.tsx";
 import { NavLinks } from "../components/NavLinks.tsx";
+import { checkApiHealth, describeApiProblem } from "../lib/apiProblem.ts";
+import { modeText, probeMode } from "../lib/mode.ts";
 import { config, loaders } from "../lib/server.ts";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +27,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#FFF7ED" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const shell = await loaders.loadShell();
+  // The self-check: is the market API the thing answering at PCBX_API_URL? One GET /health per render, in parallel.
+  const [shell, health, chain] = await Promise.all([loaders.loadShell(), checkApiHealth(config.apiUrl), probeMode(() => loaders.chain())]);
+  const apiNote = health.kind === "ok" ? null : describeApiProblem({ apiUrl: config.apiUrl, url: null, status: null, code: null, health });
   return (
     <html lang="en">
       <body>
@@ -47,13 +51,22 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             </Link>
           </div>
         </header>
-        <main id="main">{children}</main>
+        <main id="main">
+          {apiNote ? (
+            <div className="wrap api-banner-wrap">
+              <div className="api-banner" role="status">
+                <Icon name="alert" />
+                <p>
+                  <strong>{apiNote.title}.</strong> {apiNote.body[0]}
+                </p>
+              </div>
+            </div>
+          ) : null}
+          {children}
+        </main>
         <footer className="site-footer">
           <div className="wrap site-footer__inner">
-            <p>
-              Phase 1: the job board, the ledger and the registry are local, and no chain is involved. Amounts are HBAR, written as integer tinybars underneath
-              (hover an amount to see them).
-            </p>
+            <p>{modeText(chain, process.env.PCBX_CHAIN_UNITS).footer}</p>
             {shell.manufacturers.length > 0 ? (
               <p className="site-footer__names">
                 Manufacturers:{" "}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatUtc } from "../lib/format.ts";
+import { formatUtc, txKind } from "../lib/format.ts";
 import type { Proof, TimelineStep } from "../lib/timeline.ts";
 import { CodeBlock } from "./CodeBlock.tsx";
 import { CopyButton } from "./CopyButton.tsx";
@@ -21,11 +21,11 @@ function ProofView({ proof }: { proof: Proof }) {
     const explorer = txHref(proof.value);
     return (
       <span className="proof">
-        <span className="proof__kind">ledger tx</span>
+        <span className="proof__kind">{txKind(proof.value)}</span>
         <Link className="proof__tx" href={`/flow#${encodeURIComponent(proof.value)}`}>
           {proof.value}
         </Link>
-        <CopyButton text={proof.value} label={`Copy ledger transaction ${proof.value}`} />
+        <CopyButton text={proof.value} label={`Copy ${txKind(proof.value) === "chain tx" ? "chain" : "ledger"} transaction ${proof.value}`} />
         {explorer ? (
           <a className="proof__explorer" href={explorer} target="_blank" rel="noreferrer noopener">
             explorer<span className="sr-only"> for {proof.value}</span>

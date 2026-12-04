@@ -13,6 +13,11 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Money flow" };
 
 // HLD section 7: who pays whom, and what triggers it.
+const LEGEND_CHAIN = [
+  { mark: "⏸", text: "The contract could not pay a recipient at once (it refused the transfer), so it keeps the amount owed. Nothing left the contract." },
+  { mark: "⇩", text: "The recipient later withdraws what the contract owes it. A withdrawal belongs to no job." },
+];
+
 const LEGEND = [
   { mark: "①", text: "Client agent to escrow: the bounty, when the job is posted." },
   { mark: "③", text: "Designer to verifier: a fee for each official check." },
@@ -61,13 +66,14 @@ function Row({ row }: { row: FlowRow }) {
         <span>{row.title}</span> <span className="small muted">{row.reason}</span>
       </div>
       <div className="ledger__amount">{row.amount !== null ? <Hbar tinybars={row.amount} /> : null}</div>
-      <div className="ledger__tx mono">{row.txId ? <TxLink tx={row.txId} /> : null}</div>
+      <div className="ledger__tx mono">{row.txId ? <TxLink tx={row.txId} short /> : null}</div>
     </li>
   );
 }
 
 export default async function FlowPage() {
   const r = await guard(() => loaders.loadFlow());
+  const chain = r.down ? null : r.value.chain;
 
   return (
     <div className="page wrap">
@@ -84,12 +90,18 @@ export default async function FlowPage() {
         </p>
         <div className="demo-note enter" style={{ ["--i" as string]: 3 }}>
           <Icon name="info" />
-          <p>
-            <strong>Phase 1 ledger.</strong> These are local ledger transactions, not chain transactions. Phase 2 moves the same payments to x402 on Hedera.
-          </p>
+          {chain ? (
+            <p>
+              <strong>Chain mode.</strong> These are native transfers on chain {chain.chainId}; the escrow is the JobBoard contract. This is not x402: the buyer still pays first.
+            </p>
+          ) : (
+            <p>
+              <strong>Phase 1 ledger.</strong> These are local ledger transactions, not chain transactions. Phase 2 moves the same payments to x402 on Hedera.
+            </p>
+          )}
         </div>
         <ul className="legend" aria-label="What each mark means">
-          {LEGEND.map((l, i) => (
+          {(chain ? [...LEGEND, ...LEGEND_CHAIN] : LEGEND).map((l, i) => (
             <li className="legend__item reveal" style={{ ["--i" as string]: i }} key={l.mark}>
               <span className={l.mark === "✗" ? "mark mark--refusal" : "mark"}>{l.mark}</span>
               <p>{l.text}</p>
@@ -99,7 +111,7 @@ export default async function FlowPage() {
       </header>
 
       {r.down ? (
-        <ApiDown apiUrl={config.apiUrl} />
+        <ApiDown apiUrl={config.apiUrl} problem={r.problem} />
       ) : r.value.groups.length === 0 ? (
         <Empty title="No payments yet">
           <p>Nothing has moved on the ledger. Fund a client with the dev faucet and post a job, or run the demo data script:</p>
@@ -111,7 +123,7 @@ export default async function FlowPage() {
             <section className="section" key={g.jobId} aria-labelledby={`group-${g.jobId}`}>
               <div className="section__head">
                 <h2 className="heading" id={`group-${g.jobId}`}>
-                  {g.jobId === 0 ? "Funding" : <Link href={`/jobs/${g.jobId}`}>Job {g.jobId}</Link>}
+                  {g.jobId === 0 ? (g.rows.every((x) => x.mark === "+") ? "Funding" : "Not tied to a job") : <Link href={`/jobs/${g.jobId}`}>Job {g.jobId}</Link>}
                 </h2>
                 {g.paidOut > 0 ? (
                   <p className="muted">
@@ -127,7 +139,20 @@ export default async function FlowPage() {
             </section>
           ))}
 
-          {r.value.balances.length > 0 ? (
+          {chain ? (
+            <section className="section" aria-labelledby="balances-heading">
+              <h2 className="heading" id="balances-heading">
+                Where the money is now
+              </h2>
+              <div className="demo-note">
+                <Icon name="info" />
+                <p>
+                  Balances are on the chain (chain {chain.chainId}, escrow contract <span className="mono">{chain.contract}</span>), not on a ledger this site keeps. Follow the transaction references
+                  above to see what each one moved.
+                </p>
+              </div>
+            </section>
+          ) : r.value.balances.length > 0 ? (
             <section className="section" aria-labelledby="balances-heading">
               <h2 className="heading" id="balances-heading">
                 Where the money is now

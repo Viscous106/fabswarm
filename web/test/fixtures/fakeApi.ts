@@ -82,6 +82,10 @@ export function fakeApi(data: FakeApiData = fakeData(), calls: string[] = []): A
         { address: "escrow:job:1", balance: 0 },
       ];
     },
+    async chain() {
+      calls.push("chain");
+      return null;
+    },
     async file(hash) {
       calls.push(`file:${hash}`);
       return files[hash] ?? null;

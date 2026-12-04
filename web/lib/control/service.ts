@@ -81,6 +81,13 @@ export interface ControlDeps {
 export type Snapshot = (KitSnapshot & { clientAddress: string; error: null }) | { error: string };
 
 const LOG_LIMIT = 30;
+// Finalize on a chain: the contract reads the chain's own clock, and a host clock a second or two ahead of consensus makes
+// the board answer TOO_EARLY although the window has closed here. That is worth a few blocks' patience, not an error.
+const FINALIZE_RETRIES = 5;
+const FINALIZE_RETRY_MS = 1000;
+const codeOf = (e: unknown): string | null => (typeof (e as { code?: unknown } | null)?.code === "string" ? (e as { code: string }).code : null);
+// Chain mode, as the kit's context decides it: both chain variables are in this process's environment.
+const inChainMode = (env: Readonly<Record<string, string | undefined>>): boolean => Boolean(env.PCBX_CHAIN_RPC_URL?.trim() && env.PCBX_JOBBOARD_ADDRESS?.trim());
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function createControlService(deps: ControlDeps) {
@@ -113,7 +120,7 @@ export function createControlService(deps: ControlDeps) {
       const draft = buildDraft(form.value.preset, snap.library, form.value.order);
       const posted = await kit.postJob(draft, form.value.bountyTinybar, form.value.windowMinutes);
       const message = `Posted job ${posted.jobId}: ${draft.title}, ${describeOrder(form.value.order)}, bounty ${formatHbar(form.value.bountyTinybar)} HBAR, ${form.value.windowMinutes} min per window.`;
-      note({ action: "Posted job", jobId: posted.jobId, ok: true, message, refs: [{ label: "ledger tx", value: posted.txRef }], via });
+      note({ action: "Posted job", jobId: posted.jobId, ok: true, message, refs: [{ label: inChainMode(deps.env) ? "chain tx" : "ledger tx", value: posted.txRef }], via });
       return { ok: true, message, jobId: posted.jobId, post: posted };
     } catch (e) {
       const r = fromError(e);
@@ -133,8 +140,23 @@ export function createControlService(deps: ControlDeps) {
       if (clock.stage === "settled") return refuse("SETTLED", `Job ${jobId} is already ${job.state}: it cannot be finalized again.`);
       if (job.scoreDl > now) return refuse("TOO_EARLY", `The score window is still open: it closes in ${countdownText(job.scoreDl - now)}. The board only finalizes after that.`);
       if (!job.scores.some((s) => s.pass)) return refuse("NO_WINNER", `No layout passed, so there is no winner to finalize. Use "Refund bounty" to get the ${formatHbar(job.bounty)} HBAR back.`);
-      const fin = await kit.finalize(jobId);
-      const message = `Finalized job ${jobId}. Winner ${fin.winner}; the bounty went to them.`;
+      let waited = 0;
+      let fin: Awaited<ReturnType<Kit["finalize"]>>;
+      for (;;) {
+        try {
+          fin = await kit.finalize(jobId);
+          break;
+        } catch (e) {
+          if (codeOf(e) !== "TOO_EARLY") throw e;
+          if (waited >= FINALIZE_RETRIES) {
+            return refuse("TOO_EARLY", `The chain's clock has not reached the end of the score window yet, even after waiting ${waited} s (this computer's clock is ahead of the chain's). Wait a few seconds and finalize again.`);
+          }
+          waited++;
+          if (waited === 1) note({ action: "Waiting for the chain's clock", jobId, ok: true, message: "The score window has closed here but the chain's clock has not reached it yet; trying again after each block second.", refs: [], via });
+          await deps.sleep(FINALIZE_RETRY_MS);
+        }
+      }
+      const message = `Finalized job ${jobId}${waited > 0 ? `, after waiting ${waited} s for the chain's clock` : ""}. Winner ${fin.winner}; the bounty went to them.`;
       note({ action: "Finalized job", jobId, ok: true, message, refs: [{ label: "event", value: fin.txRef }], via });
       return { ok: true, message, jobId };
     } catch (e) {
