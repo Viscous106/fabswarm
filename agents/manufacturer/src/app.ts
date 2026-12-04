@@ -315,6 +315,12 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
     for (const job of await d.board.listJobs()) {
       const { mine, done } = await printState(job);
       if (job.state !== "Printing" || !mine || done || completing.has(job.jobId)) continue;
+      if (!cfg.simulate) {
+        // A real machine cannot tell whether it already cut this board before the restart (re-exported Gerbers differ byte
+        // for byte), so it is never restarted automatically: a second cut would ruin the stock. The operator settles it.
+        console.error(`resume: job ${job.jobId} was printing when this agent stopped; NOT restarting a real machine automatically. Check the bed, then re-run it or mark it done by hand.`);
+        continue;
+      }
       try {
         const { manifestHash, fab } = await exportFab(winnerOf(job).layoutHash);
         finishLater(job.jobId, fab, manifestHash);

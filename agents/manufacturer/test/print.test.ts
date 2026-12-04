@@ -218,6 +218,19 @@ describe("POST /print: after payment", () => {
     expect(await restarted.resume()).toBe(0);
   });
 
+  test("with a REAL machine, resume() never starts a second cut: a board may already be on the bed", async () => {
+    const s = await setup();
+    s.m.deps.sleep = () => new Promise(() => {});
+    await s.paid(); // the job is Printing; the process "dies" before it finishes
+    const prints: unknown[] = [];
+    const machine = { print: async (fab: unknown) => (prints.push(fab), "0x" + "ee".repeat(32)) as `0x${string}` };
+    const restarted = createManufacturer({ ...s.cfg, simulate: false }, { ...s.m.deps, machine, claims: new MemoryClaims() });
+    expect(await restarted.resume()).toBe(0);
+    await restarted.settled();
+    expect(prints).toEqual([]);
+    expect((await s.board.getJob(s.jobId)).state).toBe("Printing"); // left for the operator to settle, not guessed at
+  });
+
   test("resume() ignores jobs another manufacturer is printing and jobs that are not started", async () => {
     const s = await setup();
     expect(await s.m.resume()).toBe(0);

@@ -3,9 +3,14 @@
 //   node src/main.ts --name mill.pcbx.eth --simulate            the honest mill (print simulated)
 //   node src/main.ts --name sim.pcbx.eth --simulate --cheat     the SIMULATED cheater: charges x1.4 its own rate card
 //   node src/main.ts --name sim.pcbx.eth --simulate --cheat 1.25
+//   node src/main.ts --name mill.pcbx.eth --machine grbl         the REAL mill (G-code over USB serial); see packages/machine/README.md
+//
+// Exactly one of --simulate and --machine grbl is required. A real machine is always honest: --cheat is refused with it.
 //
 // Env: PCBX_AGENT_KEY (required), PCBX_API_URL (http://localhost:8787), PORT, PCBX_PIPELINE_IMAGE (pcbx-pipeline:dev),
 // PCBX_PRINT_SECONDS (8, how long a simulated print takes).
+// With --machine grbl: PCBX_MACHINE_CONFIG (required: path to the machine's JSON config), PCBX_ARMED_FILE (the operator's arm file;
+// overrides arm.file in that config).
 import { parseArgs } from "node:util";
 
 export const DEFAULT_CHEAT = 1.4;
@@ -14,6 +19,7 @@ export interface Cli {
   name: string;
   cheat: number;
   simulate: boolean;
+  machine?: { kind: "grbl"; configPath: string; armedFile?: string }; // set instead of `simulate`
   port: number;
   apiUrl: string;
   image: string;
@@ -30,7 +36,7 @@ export function parseCli(rawArgv: string[], env: Record<string, string | undefin
   try {
     ({ values } = parseArgs({
       args: argv,
-      options: { name: { type: "string" }, simulate: { type: "boolean" }, cheat: { type: "string" }, port: { type: "string" } },
+      options: { name: { type: "string" }, simulate: { type: "boolean" }, machine: { type: "string" }, cheat: { type: "string" }, port: { type: "string" } },
       strict: true,
       allowPositionals: false,
     }));
@@ -39,7 +45,16 @@ export function parseCli(rawArgv: string[], env: Record<string, string | undefin
   }
   const name = values.name ?? "";
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name)) throw new CliError("--name <registry name> is required, e.g. --name mill.pcbx.eth");
-  if (!values.simulate) throw new CliError("no real machine is attached yet: pass --simulate (the print is simulated by waiting)");
+  if (values.machine !== undefined && values.machine !== "grbl") throw new CliError(`--machine must be "grbl" (a GRBL mill over USB serial), got ${JSON.stringify(values.machine)}`);
+  if (values.simulate && values.machine !== undefined) throw new CliError("choose either --simulate or --machine grbl, not both");
+  if (!values.simulate && values.machine === undefined) throw new CliError("pass --simulate (the print is simulated by waiting) or --machine grbl (the real mill)");
+  let machine: Cli["machine"];
+  if (values.machine !== undefined) {
+    const configPath = env.PCBX_MACHINE_CONFIG ?? "";
+    if (configPath === "") throw new CliError("--machine grbl needs PCBX_MACHINE_CONFIG: the path to the machine's JSON config (see packages/machine/README.md)");
+    machine = { kind: "grbl", configPath, ...(env.PCBX_ARMED_FILE ? { armedFile: env.PCBX_ARMED_FILE } : {}) };
+    if (values.cheat !== undefined) throw new CliError("--cheat is for the simulated manufacturer only: a real machine is always honest");
+  }
   const key = env.PCBX_AGENT_KEY ?? "";
   if (!/^0x[0-9a-fA-F]{64}$/.test(key)) throw new CliError("PCBX_AGENT_KEY must be this manufacturer's 0x-prefixed 32-byte private key");
 
@@ -54,6 +69,6 @@ export function parseCli(rawArgv: string[], env: Record<string, string | undefin
   const printSeconds = Number(env.PCBX_PRINT_SECONDS ?? 8);
   if (!Number.isFinite(printSeconds) || printSeconds < 0) throw new CliError("PCBX_PRINT_SECONDS must be a number >= 0");
   return {
-    name, cheat, simulate: true, port, apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", image: env.PCBX_PIPELINE_IMAGE ?? "pcbx-pipeline:dev", printSeconds, key: key as `0x${string}`,
+    name, cheat, simulate: machine === undefined, ...(machine ? { machine } : {}), port, apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", image: env.PCBX_PIPELINE_IMAGE ?? "pcbx-pipeline:dev", printSeconds, key: key as `0x${string}`,
   };
 }
