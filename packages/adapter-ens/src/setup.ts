@@ -142,7 +142,9 @@ export interface Plan {
   commitment: Hex;
 }
 
-export const saltOf = (rootLabel: string, part: string): bigint => BigInt(keccak256(stringToHex(`fabswarm:${rootLabel}:${part}:v1`)));
+// `version` selects a whole new set of addresses: a setup with version 2 deploys a new subregistry and new resolvers (for
+// example to hand the names to another set of agents) instead of finding version 1's already deployed.
+export const saltOf = (rootLabel: string, part: string, version = 1): bigint => BigInt(keccak256(stringToHex(`fabswarm:${rootLabel}:${part}:v${version}`)));
 
 function recordCalls(r: NameRecords): Hex[] {
   const name = dns(r.name);
@@ -168,6 +170,7 @@ export interface PlanInput {
   // points it at our subregistry and root resolver (ETHRegistry.setSubregistry / setResolver), only where it does not yet.
   // No fee, no commit and no 60 s wait.
   adopt?: { tokenId: bigint; subregistry: Hex; resolver: Hex };
+  version?: number; // the salt version (default 1), see saltOf
 }
 
 export async function buildPlan(i: PlanInput): Promise<Plan> {
@@ -175,15 +178,18 @@ export async function buildPlan(i: PlanInput): Promise<Plan> {
   const root = i.records.root;
   const duration = i.duration ?? ONE_YEAR_S;
   const skip = i.skip ?? {};
-  const subregistry = await i.predict(saltOf(root.label, "registry"));
-  const rootResolver = await i.predict(saltOf(root.label, "root"));
+  const version = i.version ?? 1;
+  if (!Number.isSafeInteger(version) || version < 1) throw new RangeError(`setup version must be a positive integer, got ${version}`);
+  const salt = (part: string) => saltOf(root.label, part, version);
+  const subregistry = await i.predict(salt("registry"));
+  const rootResolver = await i.predict(salt("root"));
   const agentResolvers: Record<string, Hex> = {};
-  for (const ag of i.records.agents) agentResolvers[ag.id] = await i.predict(saltOf(root.label, `agent:${ag.id}`));
+  for (const ag of i.records.agents) agentResolvers[ag.id] = await i.predict(salt(`agent:${ag.id}`));
 
   const p0: Call[] = [];
   const p1: Call[] = [];
   const deploy = (impl: Hex, part: string, init: Hex, what: string): Call => ({
-    to: a.VerifiableFactory, what, data: encodeFunctionData({ abi: setupAbi.factory, functionName: "deployProxy", args: [impl, saltOf(root.label, part), init] }),
+    to: a.VerifiableFactory, what, data: encodeFunctionData({ abi: setupAbi.factory, functionName: "deployProxy", args: [impl, salt(part), init] }),
   });
 
   if (!skip.subregistry) {

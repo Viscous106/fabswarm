@@ -44,6 +44,26 @@ describe("buildPlan", () => {
     expect(p.agentResolvers.mill).toBe(await predict(saltOf("acme", "agent:mill")));
   });
 
+  test("a new setup version is a whole new set of addresses; version 1 is the default and keeps the original salts", async () => {
+    expect(saltOf("acme", "registry")).toBe(saltOf("acme", "registry", 1));
+    expect(saltOf("acme", "registry", 2)).not.toBe(saltOf("acme", "registry", 1));
+    const v1 = await plan();
+    const v2 = await buildPlan({ operator: OP, records, secret: `0x${"5".repeat(64)}`, price: 8_000_021n, expiry: 2_000_000_000n, predict, version: 2 });
+    expect(v2.subregistry).toBe(await predict(saltOf("acme", "registry", 2)));
+    expect(v2.subregistry).not.toBe(v1.subregistry);
+    expect(v2.rootResolver).not.toBe(v1.rootResolver);
+    for (const id of ["mill", "d1"]) expect(v2.agentResolvers[id]).not.toBe(v1.agentResolvers[id]);
+    // The deploy calls carry the new salts too, not only the predictions.
+    const deploys = v2.phases[0].filter((c) => c.to === SEPOLIA.VerifiableFactory).map((c) => decodeFunctionData({ abi: setupAbi.factory, data: c.data }).args[1]);
+    expect(deploys).toEqual([saltOf("acme", "registry", 2), saltOf("acme", "root", 2), saltOf("acme", "agent:mill", 2), saltOf("acme", "agent:d1", 2)]);
+  });
+
+  test("a setup version that is not a positive integer is refused", async () => {
+    for (const version of [0, -1, 1.5]) {
+      await expect(buildPlan({ operator: OP, records, secret: `0x${"5".repeat(64)}`, price: 0n, expiry: 2_000_000_000n, predict, version })).rejects.toThrow(/positive integer/);
+    }
+  });
+
   test("each agent's resolver grants roles to that agent only; the operator gets none", async () => {
     const p = await plan();
     const millDeploy = decodeFunctionData({ abi: setupAbi.factory, data: p.phases[0][2]!.data });

@@ -8,8 +8,13 @@
 //                               skips whatever already exists, so an interrupted run can simply be repeated.
 //   ... --send --fund-agents   also tops the mill and the sim up to 0.003 Sepolia ETH, for `pnpm ens:publish`.
 //
+// Handing the names to ANOTHER set of agents (e.g. the hosted demo's): set PCBX_ENS_SETUP_VERSION to the next number (2,
+// 3, ...). That deploys a new subregistry and new resolvers at new addresses, registers each name to its new agent and
+// points the root at them; the old set stays on chain, unused. Re-running the same version with different agents is
+// refused, never silently skipped: an existing name keeps its old owner.
+//
 // Env (from .env.local, never printed): PCBX_ENS_OPERATOR_KEY (only for --send), PCBX_ENS_RPC_URL (default publicnode),
-// PCBX_ENS_ROOT (default fabswarm.eth), PCBX_ADDR_<AGENT> or PCBX_KEY_<AGENT> (each agent's address, or its key; an agent
+// PCBX_ENS_ROOT (default fabswarm.eth), PCBX_ENS_SETUP_VERSION (default 1), PCBX_ADDR_<AGENT> or PCBX_KEY_<AGENT> (each agent's address, or its key; an agent
 // with neither is left out). Publish the addresses of the agents that run the live demo.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,6 +41,15 @@ export interface Setup {
   agents: Agent[];
   seed: { name: string; key: string; value: string }[];
   secret: Hex;
+  version?: number; // the setup's salt version (default 1): a new version is a whole new set of contracts
+}
+
+// PCBX_ENS_SETUP_VERSION: a positive integer, default 1.
+export function setupVersionFromEnv(env: Record<string, string | undefined>): number {
+  const raw = env.PCBX_ENS_SETUP_VERSION?.trim();
+  if (!raw) return 1;
+  if (!/^[1-9]\d{0,5}$/.test(raw)) throw new Error(`PCBX_ENS_SETUP_VERSION must be a positive integer, got "${raw}"`);
+  return Number(raw);
 }
 
 // Who holds the root name now. A name already registered (e.g. through the ENS app) is adopted by its owner; a name owned by
@@ -72,6 +86,7 @@ export async function makePlan(s: Setup, skip?: Parameters<typeof buildPlan>[0][
     operator: s.operator, records, secret: s.secret, price: base + premium, expiry: now + ONE_YEAR_S,
     predict: (salt) => s.client.readContract({ address: SEPOLIA.VerifiableFactory, abi: setupAbi.factory, functionName: "predictProxyAddress", args: [s.operator, salt] }),
     ...(skip ? { skip } : {}),
+    ...(s.version ? { version: s.version } : {}),
     ...(state.owner ? { adopt: { tokenId: state.tokenId, subregistry: state.subregistry, resolver: state.resolver } } : {}),
   });
 }
@@ -174,6 +189,19 @@ async function existing(client: PublicClient, plan: Plan, root: string): Promise
   return { subregistry, rootResolver: await has(plan.rootResolver), rootName, agentResolvers, agentNames };
 }
 
+// The agents whose existing subname (in this setup's subregistry) is owned by someone else than the address we publish.
+export async function namesHeldByOthers(
+  client: Pick<PublicClient, "readContract">, subregistry: Hex, agents: Agent[],
+): Promise<{ id: string; owner: Hex; wanted: Hex }[]> {
+  const out: { id: string; owner: Hex; wanted: Hex }[] = [];
+  for (const a of agents) {
+    const tokenId = (await client.readContract({ address: subregistry, abi: setupAbi.registry, functionName: "findTokenId", args: [a.id] })) as bigint;
+    const owner = (await client.readContract({ address: subregistry, abi: setupAbi.registry, functionName: "getOwner", args: [tokenId] })) as Hex;
+    if (owner.toLowerCase() !== a.address.toLowerCase()) out.push({ id: a.id, owner, wanted: a.address });
+  }
+  return out;
+}
+
 const AGENT_GAS_TOPUP = 3_000_000_000_000_000n; // 0.003 ETH
 const AGENT_GAS_FLOOR = 1_000_000_000_000_000n; // 0.001 ETH
 
@@ -194,6 +222,14 @@ async function send(client: PublicClient, key: Hex, rpc: string, s: Setup, log: 
   const wallet = createWalletClient({ account, chain: sepolia, transport: http(rpc) });
   const first = await makePlan(s);
   const skip = await existing(client, first, s.root);
+  // A name that already exists is skipped, so it must already belong to the agent we were asked to publish.
+  const taken = await namesHeldByOthers(client, first.subregistry, s.agents.filter((a) => skip.agentNames?.includes(a.id)));
+  if (taken.length) {
+    const list = taken.map((t) => `
+  ${t.id}.${s.root} belongs to ${t.owner}, not ${t.wanted}`).join("");
+    throw new Error(`setup version ${s.version ?? 1} already gave these names to other agents, nothing was sent:${list}
+To hand them to the new agents, run a fresh setup: PCBX_ENS_SETUP_VERSION=${(s.version ?? 1) + 1}.`);
+  }
   const plan = await makePlan(s, skip);
   log(`operator ${account.address}: ${formatEther(await client.getBalance({ address: account.address }))} Sepolia ETH`);
   const coded = await accountsWithCode(client, [{ who: "the operator", address: account.address }, ...s.agents.map((a) => ({ who: a.id, address: a.address }))]);
@@ -233,7 +269,7 @@ async function send(client: PublicClient, key: Hex, rpc: string, s: Setup, log: 
       log(`  funded ${a.id}.${s.root} with ${formatEther(AGENT_GAS_TOPUP - have)} Sepolia ETH (tx ${hash})`);
     }
   }
-  log(`done. Add to .env.local: PCBX_REGISTRY=ens PCBX_ENS_ROOT=${s.root}${firstBlock !== null ? ` PCBX_ENS_FROM_BLOCK=${firstBlock}` : ""}`);
+  log(`done (setup version ${s.version ?? 1}). Add to .env.local: PCBX_REGISTRY=ens PCBX_ENS_ROOT=${s.root}${firstBlock !== null ? ` PCBX_ENS_FROM_BLOCK=${firstBlock}` : ""}`);
 }
 
 // Each agent's address: PCBX_ADDR_<AGENT> (a public address) wins over the address of PCBX_KEY_<AGENT>. The live demo's
@@ -270,6 +306,7 @@ if (import.meta.main) {
   const seedFile = join(import.meta.dirname, "..", "..", "services", "api", "registry.seed.json");
   const seed = (JSON.parse(readFileSync(seedFile, "utf8")) as { records: Setup["seed"] }).records;
   const agents = agentsFromEnv(env);
+  const version = setupVersionFromEnv(env);
   const sendIt = process.argv.includes("--send");
   const key = env.PCBX_ENS_OPERATOR_KEY;
   const log = (l: string) => console.log(l);
@@ -278,17 +315,17 @@ if (import.meta.main) {
     log(`${root}: ${agents.map((a) => `${a.id}.${root}`).join(", ")}`);
     if (sendIt) {
       if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) throw new Error("--send needs PCBX_ENS_OPERATOR_KEY in .env.local (a funded Sepolia key)");
-      await send(client, key as Hex, rpc, { client, operator: privateKeyToAccount(key as Hex).address, root, agents, seed, secret: keccak256(toHex(crypto.getRandomValues(new Uint8Array(32)))) }, log, process.argv.includes("--fund-agents"));
+      await send(client, key as Hex, rpc, { client, operator: privateKeyToAccount(key as Hex).address, root, agents, seed, version, secret: keccak256(toHex(crypto.getRandomValues(new Uint8Array(32)))) }, log, process.argv.includes("--fund-agents"));
     } else {
       // Without a key: simulate as the name's current owner when it is registered (adopting it), else as a stand-in.
       const owner = (await rootState(client as never, root)).owner;
       const operator = key && /^0x[0-9a-fA-F]{64}$/.test(key) ? privateKeyToAccount(key as Hex).address : (owner ?? SIM_OPERATOR);
       if (!key && owner) log(`${root} is registered to ${owner}: simulating as that owner (adopting the name, no registration)`);
-      const s: Setup = { client, operator, root, agents, seed, secret: keccak256(toHex("simulation")) };
+      const s: Setup = { client, operator, root, agents, seed, version, secret: keccak256(toHex("simulation")) };
       const plan = await makePlan(s);
       log(`simulating against Sepolia block ${await client.getBlockNumber()} as ${operator}${operator === SIM_OPERATOR ? " (a stand-in: no PCBX_ENS_OPERATOR_KEY)" : ""}:`);
       log(`  subregistry ${plan.subregistry}, ${root} resolver ${plan.rootResolver}`);
-      for (const [id, r] of Object.entries(plan.agentResolvers)) log(`  ${id}.${root} resolver ${r} (salt ${toHex(saltOf(root.split(".")[0]!, `agent:${id}`)).slice(0, 10)}...)`);
+      for (const [id, r] of Object.entries(plan.agentResolvers)) log(`  ${id}.${root} resolver ${r} (setup version ${version}, salt ${toHex(saltOf(root.split(".")[0]!, `agent:${id}`, version)).slice(0, 10)}...)`);
       const failures = await simulate(client, operator, plan, log, ownershipFor(plan, s));
       if (failures.length) throw new Error(`simulation failed:\n  ${failures.join("\n  ")}`);
       log("simulation passed: every transaction succeeds and every record resolves. Nothing was sent; run with --send to do it.");
