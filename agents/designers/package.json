@@ -13,6 +13,7 @@
     "typecheck": "tsc -p . --noEmit"
   },
   "dependencies": {
+    "@pcbx/adapter-ens": "workspace:*",
     "@pcbx/agent-kit": "workspace:*",
     "@pcbx/core": "workspace:*",
     "@pcbx/pipeline-client": "workspace:*",

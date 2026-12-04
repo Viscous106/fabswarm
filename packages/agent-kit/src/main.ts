@@ -6,6 +6,7 @@
 // stdout is the MCP channel: everything for humans goes to stderr.
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { describeRegistry, registryFromEnv } from "@pcbx/adapter-ens";
 import { createCtx } from "./ctx.ts";
 import { createServer } from "./server.ts";
 
@@ -30,9 +31,15 @@ if (process.env.PCBX_BUDGET) {
 }
 
 const apiUrl = process.env.PCBX_API_URL ?? "http://localhost:8787";
-const ctx = createCtx({ apiUrl, key: key as `0x${string}`, policy, ...(process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {}) });
+let registry;
+try {
+  registry = registryFromEnv(process.env) ?? undefined; // PCBX_REGISTRY=ens: read rate cards from ENS ourselves, not via the API
+} catch (e) {
+  die((e as Error).message);
+}
+const ctx = createCtx({ apiUrl, key: key as `0x${string}`, policy, ...(registry ? { registry } : {}), ...(process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {}) });
 if (ctx.budget.fault) console.error(`warning: ${ctx.budget.fault.message}`); // the server still starts: every paying tool refuses and shows this
 
 const server = createServer(ctx);
 await server.connect(new StdioServerTransport());
-console.error(`pcbx agent kit ${ctx.account.address} connected (api: ${apiUrl})`);
+console.error(`pcbx agent kit ${ctx.account.address} connected (api: ${apiUrl}; registry: ${describeRegistry(process.env)})`);

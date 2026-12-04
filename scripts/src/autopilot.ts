@@ -3,6 +3,7 @@
 //   each, refuse what does not verify → pay the cheapest quote that does → wait for the print.
 // It prints every step. Needs the stack from `pnpm demo` (or equivalent) and the keys from `pnpm keys` + `pnpm seed`.
 // Env: PCBX_ENV_FILE (.env.local), PCBX_API_URL, PCBX_KIT_HOME (default: a fresh temp dir per run), PCBX_STEP_MINUTES (1: whole minutes, the length of each of the commit, reveal and score windows).
+import { registryFromEnv } from "@pcbx/adapter-ens";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -67,7 +68,8 @@ if (import.meta.main) {
   const envFile = process.env.PCBX_ENV_FILE ?? ".env.local";
   const env = { ...parseEnv(readFileSync(envFile, "utf8")), ...(process.env as Record<string, string>) };
   const client = parseActors(env, env.PCBX_ROOT_NAME ?? "pcbx.eth").find((a) => a.id === "client")!;
-  const ctx = createCtx({ apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", key: client.key, home: env.PCBX_KIT_HOME ?? mkdtempSync(join(tmpdir(), "pcbx-autopilot-")) });
+  const registry = registryFromEnv(env) ?? undefined;
+  const ctx = createCtx({ apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", key: client.key, ...(registry ? { registry } : {}), home: env.PCBX_KIT_HOME ?? mkdtempSync(join(tmpdir(), "pcbx-autopilot-")) });
   // A fresh budget file per run unless PCBX_KIT_HOME says otherwise: the demo ledger is fake money, and a new demo database
   // restarts job ids at 1, which an old budget file would mistake for jobs that were already paid.
   run(ctx, Number(env.PCBX_STEP_MINUTES ?? 1)).catch((e: Error) => {

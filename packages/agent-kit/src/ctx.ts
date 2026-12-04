@@ -39,6 +39,9 @@ export interface CreateCtxOptions {
   policy?: Partial<Policy>;
   fetch?: typeof fetch;
   now?: () => number;
+  // Where names, rules and rate cards are read. Default: the market API's registry (phase 1). Phase 3 passes an
+  // ENS reader, so the client checks quotes against records it read from the chain itself, not through our API.
+  registry?: RegistryPort;
 }
 
 // A state file that cannot be read does not throw here: the ctx gets a budget that refuses to spend and reports the
@@ -50,7 +53,7 @@ export function createCtx(o: CreateCtxOptions): KitCtx {
   return {
     apiUrl: o.apiUrl,
     account: privateKeyToAccount(o.key),
-    ports: { board: new HttpJobBoard(o.apiUrl, f), files: new HttpFiles(o.apiUrl, f), registry: new HttpRegistry(o.apiUrl, f), payments: new LedgerPayments(o.apiUrl, f) },
+    ports: { board: new HttpJobBoard(o.apiUrl, f), files: new HttpFiles(o.apiUrl, f), registry: o.registry ?? new HttpRegistry(o.apiUrl, f), payments: new LedgerPayments(o.apiUrl, f) },
     budget,
     ...(o.fetch ? { fetch: o.fetch } : {}),
     ...(o.now ? { now: o.now } : {}),

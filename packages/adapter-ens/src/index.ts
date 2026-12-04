@@ -6,3 +6,4 @@ export {
   type Agent, AGENT_NAME_ROLES, buildPlan, type Call, type Check, checkCall, dns, encodeCommitment, ensRecords, MIN_COMMITMENT_AGE_S, type NameRecords,
   ONE_YEAR_S, OPERATOR_REGISTRY_ROLES, type Plan, type PlanInput, readCheckAnswer, RESOLVER_ALL_ROLES, saltOf, SEPOLIA, setupAbi,
 } from "./setup.ts";
+export { DEFAULT_SEPOLIA_RPC, describeRegistry, EnsConfigError, registryFromEnv } from "./env.ts";

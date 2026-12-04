@@ -2,10 +2,12 @@
 // (HttpJobBoard, HttpRegistry) so the website reads exactly what agents read. Nothing is cached here and nothing
 // is trusted: callers hash-check what they fetch by hash. Failures to connect become ApiUnavailable, so a page
 // can say "start the API" instead of crashing.
-import { HttpJobBoard, HttpRegistry, RemoteError, type BoardEvent, type JobView } from "@pcbx/core";
+import { HttpJobBoard, HttpRegistry, RemoteError, type BoardEvent, type JobView, type RegistryPort } from "@pcbx/core";
 
 export interface ApiConfig {
   apiUrl: string;
+  // Phase 3: the ENS registry, read straight from Sepolia (names, rules, rate cards and their on-chain history).
+  registry?: RegistryPort;
 }
 
 export class ApiUnavailable extends Error {
@@ -41,7 +43,7 @@ export function createApi(cfg: ApiConfig, fetchImpl: typeof fetch = fetch): Api 
     }
   };
   const board = new HttpJobBoard(apiUrl, get);
-  const registry = new HttpRegistry(apiUrl, get);
+  const registry = cfg.registry ?? new HttpRegistry(apiUrl, get);
 
   return {
     apiUrl,

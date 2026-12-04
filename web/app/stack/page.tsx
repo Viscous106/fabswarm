@@ -115,6 +115,10 @@ export default function StackPage() {
             <dd className="mono">{config.apiUrl}</dd>
           </div>
           <div className="spec__row">
+            <dt>Registry</dt>
+            <dd>{config.registry}</dd>
+          </div>
+          <div className="spec__row">
             <dt>Registry root</dt>
             <dd className="mono">{config.rootName}</dd>
           </div>

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@pcbx/adapter-ens": "workspace:*",
     "@pcbx/core": "workspace:*",
     "@pcbx/pipeline-client": "workspace:*",
     "hono": "^4.13.23",

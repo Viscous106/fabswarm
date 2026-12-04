@@ -10,6 +10,9 @@ importers:
 
   agents/designers:
     dependencies:
+      '@pcbx/adapter-ens':
+        specifier: workspace:*
+        version: link:../../packages/adapter-ens
       '@pcbx/agent-kit':
         specifier: workspace:*
         version: link:../../packages/agent-kit
@@ -44,6 +47,9 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
+      '@pcbx/adapter-ens':
+        specifier: workspace:*
+        version: link:../../packages/adapter-ens
       '@pcbx/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -124,6 +130,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.0
         version: 1.32.2(zod@4.6.7)
+      '@pcbx/adapter-ens':
+        specifier: workspace:*
+        version: link:../adapter-ens
       '@pcbx/core':
         specifier: workspace:*
         version: link:../core
@@ -292,6 +301,9 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
+      '@pcbx/adapter-ens':
+        specifier: workspace:*
+        version: link:../../packages/adapter-ens
       '@pcbx/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -378,6 +390,9 @@ importers:
       '@fontsource/amatic-sc':
         specifier: ^5.3.0
         version: 5.3.0
+      '@pcbx/adapter-ens':
+        specifier: workspace:*
+        version: link:../packages/adapter-ens
       '@pcbx/agent-kit':
         specifier: workspace:*
         version: link:../packages/agent-kit

@@ -224,20 +224,34 @@ export default async function NamePage({ params }: Props) {
           <h2 className="heading" id="history-heading">
             Rate-card history
           </h2>
-          <p className="prose muted">Every version this name has published, newest first. A manufacturer can change its card, but only in the open.</p>
+          <p className="prose muted">
+            Every version this name has published, newest first. A manufacturer can change its card, but only in the open.
+            {config.ensRegistry
+              ? " Read from ENS on Sepolia: each version is a TextUpdated log on the resolver this manufacturer alone controls, and a quote must name the block of the current one."
+              : " Phase 1: the API's local registry numbers the versions 1, 2, ...; on ENS these become Sepolia blocks."}
+          </p>
           <ol className="history">
             {history.map((h, i) => {
               const before = history[i + 1]?.card ?? null;
               const changes = h.card ? cardChanges(before, h.card) : [];
               return (
                 <li className="history__row" key={h.block}>
-                  <span className="history__block">block {h.block}</span>
+                  <span className="history__block">
+                    {config.ensRegistry ? (
+                      <a href={`https://sepolia.etherscan.io/block/${h.block}`} target="_blank" rel="noreferrer noopener">
+                        Sepolia block {h.block}
+                        <span className="sr-only"> (opens Etherscan)</span>
+                      </a>
+                    ) : (
+                      <>block {h.block}</>
+                    )}
+                  </span>
                   <div className="history__changes">
                     <p>
                       {h.block === newest ? <strong>current</strong> : null}
                       {h.block === newest ? " " : ""}
                       {h.card === null ? (
-                        <span className="verdict--refused">not a valid v1 card</span>
+                        <span className="verdict--refused">not a valid rate card</span>
                       ) : before === null && i === history.length - 1 ? (
                         <span className="muted">first published</span>
                       ) : changes.length === 0 ? (

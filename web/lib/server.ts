@@ -1,5 +1,6 @@
 // The server-side wiring: environment, one API client, and the page loaders with React's per-request cache.
 // Import this only from server components and route handlers.
+import { describeRegistry, registryFromEnv } from "@pcbx/adapter-ens";
 import { cache } from "react";
 import { ApiUnavailable, createApi } from "./api.ts";
 import { explorerTxUrl, parseExplorerTemplate } from "./explorer.ts";
@@ -17,9 +18,13 @@ export const config = {
   rootName: process.env.PCBX_ROOT_NAME ?? DEFAULT_ROOT_NAME,
   // PCBX_EXPLORER_TX_URL, e.g. https://hashscan.io/testnet/transaction/{tx}. Unset (phase 1): transactions are not linked.
   explorer: parseExplorerTemplate(process.env.PCBX_EXPLORER_TX_URL),
+  // Where names, rules and rate cards come from: the API (phase 1) or ENS on Sepolia (PCBX_REGISTRY=ens).
+  registry: describeRegistry(process.env),
+  ensRegistry: (process.env.PCBX_REGISTRY ?? "api") === "ens",
 };
 
-export const api = createApi({ apiUrl: config.apiUrl });
+const ens = registryFromEnv(process.env);
+export const api = createApi({ apiUrl: config.apiUrl, ...(ens ? { registry: ens } : {}) });
 export const loaders = createLoaders(api, config, cache);
 
 // The block-explorer link for a ledger or chain transaction reference, or null when no explorer is configured.

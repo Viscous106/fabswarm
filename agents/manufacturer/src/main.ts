@@ -1,6 +1,7 @@
 // Start a manufacturer agent: `pnpm -F @pcbx/manufacturer start -- --name mill.pcbx.eth --simulate` (see cli.ts).
 // With `--machine grbl` the print is made by the real mill (@pcbx/machine). The serial port is opened only when a print starts, so
 // the agent starts, answers /health and quotes with the machine unplugged.
+import { describeRegistry, registryFromEnv } from "@pcbx/adapter-ens";
 import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier } from "@pcbx/core";
 import { createGrblMachine, loadMachineConfig, MachineConfigError } from "@pcbx/machine";
 import { MemoryClaims } from "@pcbx/core/server";
@@ -35,11 +36,20 @@ if (cli.machine) {
   }
 }
 
+let ensRegistry;
+try {
+  ensRegistry = registryFromEnv(process.env); // PCBX_REGISTRY=ens: quote against the rate card on ENS and its Sepolia block
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
+console.log(`registry: ${describeRegistry(process.env)}`);
+
 const m = createManufacturer(
   { name: cli.name, address, cheat: cli.cheat, simulate: cli.simulate, printSeconds: cli.printSeconds },
   {
     board: new HttpJobBoard(cli.apiUrl),
-    registry: new HttpRegistry(cli.apiUrl),
+    registry: ensRegistry ?? new HttpRegistry(cli.apiUrl),
     files,
     ...(machine ? { machine } : {}),
     paymentVerifier: new LedgerVerifier(cli.apiUrl),

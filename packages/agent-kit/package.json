@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.0",
+    "@pcbx/adapter-ens": "workspace:*",
     "@pcbx/core": "workspace:*",
     "viem": "^2.58.8",
     "zod": "^4.6.7"
