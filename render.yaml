@@ -1,14 +1,17 @@
 # Render Blueprint: the public WEBSITE only (free plan). The API, the agents and the verifier stay on the demo laptop, reached
-# through a tunnel (see docs/HOSTING.md). UNVERIFIED: never deployed; the first deploy will show what needs adjusting.
+# through a tunnel (see docs/HOSTING.md). Render builds this from the pushed commit on main; every push to main redeploys.
+# web/test/render-blueprint.test.ts pins the rules below (free plan, no disk, control panel off, tunnel URLs not in git).
 services:
   - type: web
     name: fabswarm-web
     runtime: node
     plan: free
     # Monorepo: install only what the website needs, then build and start it.
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter web... && pnpm --filter web build
+    # The heap cap keeps `next build` under the free plan's 512 MB (export, so install and build both get it).
+    buildCommand: export NODE_OPTIONS=--max-old-space-size=400 && corepack enable && pnpm install --frozen-lockfile --filter web... && pnpm --filter web build
     startCommand: pnpm --filter web start
-    healthCheckPath: /
+    # A static page: "/" renders against the API and ENS on every check, and a slow or failing read there would make Render stop routing.
+    healthCheckPath: /icon.svg
     envVars:
       - key: NODE_VERSION
         value: "24"
@@ -17,6 +20,11 @@ services:
         sync: false
       - key: PCBX_PUBLIC_API_URL
         sync: false
+      # ENS and x402 are NOT set here on purpose: the site must show the same modes the laptop demo runs, and it only runs them when they
+      # are exported in the shell that starts `make demo-external`. When it does, add the same values in the Render dashboard (Environment):
+      #   PCBX_REGISTRY=ens  PCBX_ENS_ROOT=fabswarm.eth  PCBX_ENS_FROM_BLOCK=<block of the live setup; blank or wrong fails the deploy>
+      #   PCBX_PAYMENTS=x402 (makes /flow and /stack say x402)
+      # Until then the site reads names and rate cards from the API through the tunnel, like the demo does.
       - key: PCBX_EXPLORER_TX_URL
         value: https://hashscan.io/testnet/transaction/{tx}
       # Chain mode: /flow reads every party's balance straight from Hedera (web/lib/chainBalances.ts). Hashio's public
