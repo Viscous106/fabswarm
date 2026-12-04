@@ -86,7 +86,11 @@ write_env_chain() { ( umask 077; : >.env.chain; for kv in "$@"; do printf '%s=%q
 wait_for_any() { for _ in $(seq 1 "${2:-80}"); do curl -s -o /dev/null -m 2 "$1" 2>/dev/null && return 0; if [ -n "${3:-}" ] && ! kill -0 "$3" 2>/dev/null; then break; fi; sleep 0.25; done; echo "nothing answered at $1 (see $LOG_DIR)" >&2; return 1; }
 # 200 from /health in chain mode = the indexer has caught up: waits while it makes progress, prints indexedBlock/head, gives up after
 # PCBX_WAIT_STALL_SECONDS (argument 2, in seconds, is the default) without progress.
-wait_indexed() { PCBX_WAIT_STALL_SECONDS="${PCBX_WAIT_STALL_SECONDS:-$2}" node scripts/src/wait-health.ts "$1" --pid "$LAST_PID" || { echo "(see $LOG_DIR/api.log)" >&2; return 1; }; }
+# On Windows (Git Bash) $LAST_PID is the shell's own process id, which node cannot see: pass the Windows id (/proc/<pid>/winpid).
+wait_indexed() {
+  local pid="$LAST_PID"; [ -r "/proc/$pid/winpid" ] && pid="$(cat "/proc/$pid/winpid")"
+  PCBX_WAIT_STALL_SECONDS="${PCBX_WAIT_STALL_SECONDS:-$2}" node scripts/src/wait-health.ts "$1" --pid "$pid" || { echo "(see $LOG_DIR/api.log)" >&2; return 1; }
+}
 wait_for() { for _ in $(seq 1 "${2:-80}"); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 0.25; done; echo "timed out waiting for $1 (see $LOG_DIR)" >&2; return 1; }
 
 echo "logs: $LOG_DIR"
@@ -138,7 +142,11 @@ elif [ -n "${PCBX_CHAIN:-}" ]; then
   for _ in $(seq 1 80); do curl -sf -X POST -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' "$CHAIN_RPC" >/dev/null 2>&1 && { ANVIL_UP=1; break; }; sleep 0.25; done
   [ -n "$ANVIL_UP" ] || { echo "anvil did not start on port $CHAIN_PORT (is PCBX_CHAIN_PORT taken? see $LOG_DIR/anvil.log)" >&2; exit 1; }
   echo "building the JobBoard contract..."
-  ( cd contracts && FOUNDRY_SOLC="$(command -v solc)" forge build >"$LOG_DIR/forge.log" 2>&1 ) || { echo "forge build failed (see $LOG_DIR/forge.log)" >&2; exit 1; }
+  # FOUNDRY_SOLC wins when the shell already sets it. Otherwise the solc on PATH; on Windows (Git Bash) `command -v` drops the
+  # .exe, and native forge cannot find the file without it.
+  SOLC="${FOUNDRY_SOLC:-$(command -v solc)}"
+  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) case "$SOLC" in *.exe) ;; *) [ -f "$SOLC.exe" ] && SOLC="$SOLC.exe" ;; esac ;; esac
+  ( cd contracts && FOUNDRY_SOLC="$SOLC" forge build >"$LOG_DIR/forge.log" 2>&1 ) || { echo "forge build failed (see $LOG_DIR/forge.log)" >&2; exit 1; }
   SETUP="$(PCBX_ENV_FILE="$ENV_FILE" PCBX_CHAIN_RPC_URL="$CHAIN_RPC" PCBX_CHAIN_UNITS=scaled node scripts/src/chain-setup.ts 2>"$LOG_DIR/chain-setup.log")" || { cat "$LOG_DIR/chain-setup.log" >&2; exit 1; }
   CHAIN_ADDRESS="$(sed -n 's/^PCBX_JOBBOARD_ADDRESS=//p' <<<"$SETUP")"; CHAIN_START="$(sed -n 's/^PCBX_CHAIN_START_BLOCK=//p' <<<"$SETUP")"
   [ -n "$CHAIN_ADDRESS" ] && [ -n "$CHAIN_START" ] || { echo "chain-setup printed no contract (see $LOG_DIR/chain-setup.log)" >&2; exit 1; }
