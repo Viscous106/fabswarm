@@ -1,9 +1,14 @@
 // `pnpm seed`: make a running phase-1 API ready for the demo, from the keys in the env file.
 //   1. every named actor gets its address (the `addr` record), the payees also eth.pcbx.hedera-account;
-//   2. the dev faucet tops up the client and the designers to a fixed target (only the shortfall, so reruns are no-ops).
+//   2. the manufacturers' rate cards and rules are brought up to the seed file's version (registry.seed.json, which a test
+//      keeps equal to core's cards). The API seeds only an empty registry, so a database kept between runs (chain mode
+//      keeps one per chain and contract) would otherwise quote with an old card forever. A changed card is written as a new
+//      version, so the change stays visible in its history; an unchanged one is left alone (no new block);
+//   3. the dev faucet tops up the client and the designers to a fixed target (only the shortfall, so reruns are no-ops).
 // Needs the API started with PCBX_DEV_FAUCET=1 and the same PCBX_OPERATOR_TOKEN as the env file.
 // Chain mode (PCBX_CHAIN_RPC_URL set): there is no faucet, step 2 is skipped; `chain-setup.ts` funds the actors on the chain.
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { refuseChainVarsInKeysFile } from "./chain-env.ts";
 import { parseActors, parseEnv, type Actor } from "./keys.ts";
 
@@ -17,7 +22,12 @@ export interface SeedOptions {
   fetch?: typeof fetch;
   log?: (line: string) => void;
   faucet?: boolean; // default true; false (chain mode) skips the faucet step: the ledger is not read either
+  cards?: { name: string; key: string; value: string }[]; // registry records to keep at these values (the seed file's cards)
 }
+
+// The records `seed` keeps current: every manufacturer's rate card and rules from the seed file.
+export const CARD_KEYS = ["eth.pcbx.pcb.ratecard", "eth.pcbx.pcb.rules"];
+export const cardsOf = (records: { name: string; key: string; value: string }[]) => records.filter((r) => CARD_KEYS.includes(r.key));
 
 export async function seed(o: SeedOptions): Promise<{ name: string; address: string }[]> {
   const f = o.fetch ?? fetch;
@@ -38,6 +48,15 @@ export async function seed(o: SeedOptions): Promise<{ name: string; address: str
     if (!res.ok) throw new Error(`writing ${name} ${key}: API answered ${res.status}`);
     return true;
   };
+
+  let cardsWritten = 0;
+  for (const c of o.cards ?? []) {
+    if (await put(c.name, c.key, c.value)) {
+      cardsWritten++;
+      log(`registry: ${c.name} ${c.key} updated to the seed file's version (a new version in its history)`);
+    }
+  }
+  if (o.cards?.length) log(`registry: ${o.cards.length - cardsWritten} of ${o.cards.length} rate card / rules record(s) already current`);
 
   let written = 0;
   const rows: { name: string; address: string }[] = [];
@@ -93,6 +112,7 @@ if (import.meta.main) {
     await seed({
       apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", token: env.PCBX_OPERATOR_TOKEN ?? "", actors: parseActors(env, env.PCBX_ROOT_NAME ?? "pcbx.eth"),
       faucet: !env.PCBX_CHAIN_RPC_URL?.trim(), // chain mode has no faucet: chain-setup.ts funded the actors on the chain
+      cards: cardsOf((JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "services", "api", "registry.seed.json"), "utf8")) as { records: { name: string; key: string; value: string }[] }).records),
     });
   } catch (e) {
     console.error((e as Error).message);

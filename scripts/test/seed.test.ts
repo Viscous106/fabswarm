@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { makeApi, OPERATOR } from "@pcbx/api/testing";
 import seedFile from "@pcbx/api/seed" with { type: "json" };
 import { generateEnv, parseActors, parseEnv } from "../src/keys.ts";
-import { seed } from "../src/seed.ts";
+import { cardsOf, seed } from "../src/seed.ts";
 
 const setup = (over: { faucet?: boolean } = {}) => {
   const env = parseEnv(generateEnv());
@@ -33,6 +33,27 @@ describe("seed", () => {
     await seed({ apiUrl: "http://api.test", token: OPERATOR, actors: s.actors, fetch: spy as typeof fetch, log: () => {} });
     expect(puts).toHaveLength(3);
     expect(puts[2]).toBe(s.by("verifier").name);
+  });
+
+  test("brings an old rate card in a kept database up to the seed file's version, as a new version; a current one is left alone", async () => {
+    const s = setup();
+    const card = seedFile.records.find((r) => r.name === "mill.pcbx.eth" && r.key === "eth.pcbx.pcb.ratecard")!;
+    // a database from before the change: the mill refused boards under 10 x 10 mm
+    const old = card.value.replace('"minHeight":500,"minWidth":500', '"minHeight":1000,"minWidth":1000');
+    expect(old).not.toBe(card.value);
+    s.api.registry.setText("mill.pcbx.eth", "eth.pcbx.pcb.ratecard", old);
+    const lines: string[] = [];
+    const cards = cardsOf(seedFile.records);
+    expect(cards.map((c) => `${c.name} ${c.key}`).sort()).toEqual(["mill.pcbx.eth eth.pcbx.pcb.ratecard", "mill.pcbx.eth eth.pcbx.pcb.rules", "sim.pcbx.eth eth.pcbx.pcb.ratecard", "sim.pcbx.eth eth.pcbx.pcb.rules"]);
+    await seed({ apiUrl: "http://api.test", token: OPERATOR, actors: s.actors, fetch: s.api.fetch, log: (l) => lines.push(l), cards });
+    expect(await s.api.registry.getText("mill.pcbx.eth", "eth.pcbx.pcb.ratecard")).toBe(card.value);
+    expect((await s.api.registry.textHistory("mill.pcbx.eth", "eth.pcbx.pcb.ratecard")).map((h) => h.value)).toEqual([card.value, old, card.value]);
+    expect(lines.filter((l) => /updated to the seed file's version/.test(l))).toEqual(["registry: mill.pcbx.eth eth.pcbx.pcb.ratecard updated to the seed file's version (a new version in its history)"]);
+    const block = await s.api.registry.currentBlock("mill.pcbx.eth", "eth.pcbx.pcb.ratecard");
+    const simBlock = await s.api.registry.currentBlock("sim.pcbx.eth", "eth.pcbx.pcb.ratecard");
+    await seed({ apiUrl: "http://api.test", token: OPERATOR, actors: s.actors, fetch: s.api.fetch, log: () => {}, cards });
+    expect(await s.api.registry.currentBlock("mill.pcbx.eth", "eth.pcbx.pcb.ratecard")).toBe(block);
+    expect(await s.api.registry.currentBlock("sim.pcbx.eth", "eth.pcbx.pcb.ratecard")).toBe(simBlock);
   });
 
   test("funds the client and the designers, and nobody else", async () => {
