@@ -17,8 +17,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { paymentMemo } from "@pcbx/adapter-evm";
 import { commitLayout, getQuotes, jobFingerprint, payAndPrint, postJob, requestVerification, revealLayout, type KitCtx } from "@pcbx/agent-kit";
 import {
-  canonicalBytes, Draft, price, RateCard, Report, RemoteError,
-  type Address, type Hex, type PaymentRequirements, type Rules,
+  canonicalBytes, Draft, orderOf, price, RateCard, Report, RemoteError, Rules,
+  type Address, type Hex, type PaymentRequirements,
 } from "@pcbx/core";
 import { designOnce, type Strategy } from "@pcbx/designers";
 import { runPipeline, type RunOptions, type RunResult } from "@pcbx/pipeline-client";
@@ -181,8 +181,13 @@ async function runChainCycle(m: ChainMarket, design: Design, o: { parallelVerify
   const won = job.scores.find((s) => s.designer === winner)!;
   const winnerReport = Report.parse(JSON.parse(new TextDecoder().decode(await m.files.get(won.reportHash))));
   const card = async (name: string) => RateCard.parse(JSON.parse((await m.registry.getText(name, "eth.pcbx.pcb.ratecard"))!));
-  const MILL_PRICE = price(await card("mill.pcbx.eth"), winnerReport.features).total;
-  const SIM_HONEST = price(await card("sim.pcbx.eth"), winnerReport.features).total;
+  // The order is the job's own draft and the rules its rules file, both fetched by hash, as the client agent does.
+  const ctx = {
+    order: orderOf(Draft.parse(JSON.parse(new TextDecoder().decode(await m.files.get(job.draftHash))))),
+    rules: Rules.parse(JSON.parse(new TextDecoder().decode(await m.files.get(job.rulesHash)))),
+  };
+  const MILL_PRICE = price(await card("mill.pcbx.eth"), winnerReport.features, ctx).total;
+  const SIM_HONEST = price(await card("sim.pcbx.eth"), winnerReport.features, ctx).total;
   const quotes = await getQuotes(client, jobId);
   const q = (name: string) => quotes.find((x) => x.manufacturer === name)!;
   expect(q("mill.pcbx.eth").verdict).toMatchObject({ ok: true, expected: MILL_PRICE });

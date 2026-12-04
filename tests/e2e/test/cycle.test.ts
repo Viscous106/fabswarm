@@ -13,7 +13,7 @@ import { makeApi, OPERATOR } from "@pcbx/api/testing";
 import seedFile from "@pcbx/api/seed" with { type: "json" };
 import { commitLayout, createCtx, getQuotes, payAndPrint, postJob, requestVerification, revealLayout, type KitCtx } from "@pcbx/agent-kit";
 import { designOnce, type Strategy } from "@pcbx/designers";
-import { Draft, HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier, price, RateCard, Report, type Address, type Hex } from "@pcbx/core";
+import { Draft, HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier, orderOf, price, RateCard, Report, Rules, type Address, type Hex } from "@pcbx/core";
 import { MemoryClaims } from "@pcbx/core/server";
 import { createManufacturer } from "@pcbx/manufacturer";
 import { runPipeline } from "@pcbx/pipeline-client";
@@ -141,8 +141,13 @@ describe.skipIf(!process.env.PCBX_DOCKER)("the whole market with the real pipeli
     const won = job.scores.find((x) => x.designer === winner)!;
     const winnerReport = Report.parse(JSON.parse(new TextDecoder().decode(await files.get(won.reportHash))));
     const card = async (name: string) => RateCard.parse(JSON.parse((await registry.getText(name, "eth.pcbx.pcb.ratecard"))!));
-    const MILL_PRICE = price(await card("mill.pcbx.eth"), winnerReport.features).total;
-    const SIM_HONEST = price(await card("sim.pcbx.eth"), winnerReport.features).total;
+    // The order is the job's own draft and the rules its rules file, both fetched by hash, as the client agent does.
+    const ctx = {
+      order: orderOf(Draft.parse(JSON.parse(new TextDecoder().decode(await files.get(job.draftHash))))),
+      rules: Rules.parse(JSON.parse(new TextDecoder().decode(await files.get(job.rulesHash)))),
+    };
+    const MILL_PRICE = price(await card("mill.pcbx.eth"), winnerReport.features, ctx).total;
+    const SIM_HONEST = price(await card("sim.pcbx.eth"), winnerReport.features, ctx).total;
     const quotes = await getQuotes(client, jobId);
     const q = (name: string) => quotes.find((x) => x.manufacturer === name)!;
     expect(q("mill.pcbx.eth").verdict).toMatchObject({ ok: true, expected: MILL_PRICE });
