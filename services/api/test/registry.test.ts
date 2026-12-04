@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { hashJson, RateCard, Rules } from "@pcbx/core";
+import { canonicalize, JLC_STYLE_CARD, JLC_STYLE_RULES, MILL_CARD, MILL_RULES, RateCard, Rules } from "@pcbx/core";
 import seed from "../registry.seed.json" with { type: "json" };
 import { makeApi, OPERATOR } from "./helpers.ts";
 
@@ -39,19 +39,17 @@ describe("LocalRegistry", () => {
     expect(await registry.currentBlock("mill.pcbx.eth", "eth.pcbx.pcb.ratecard")).toBe(1);
   });
 
-  test("the seeded rules and rate cards are valid and canonical, with the HLD §9.4 demo numbers", async () => {
+  test("the seed publishes exactly core's reference cards and rules, as canonical text", async () => {
     const { registry } = makeApi();
     registry.seed(seed.records);
-    const millText = (await registry.getText("mill.pcbx.eth", "eth.pcbx.pcb.ratecard"))!;
-    const mill = RateCard.parse(JSON.parse(millText));
-    expect(mill).toEqual({ v: 1, base: 50000000, perCm2: 2000000, perHole: 100000, perExtraLayer: 30000000 });
-    const sim = RateCard.parse(JSON.parse((await registry.getText("sim.pcbx.eth", "eth.pcbx.pcb.ratecard"))!));
-    expect(sim.base).toBe(30000000);
-    for (const name of ["mill.pcbx.eth", "sim.pcbx.eth"]) {
-      const text = (await registry.getText(name, "eth.pcbx.pcb.rules"))!;
-      expect(Rules.parse(JSON.parse(text)).minTrack).toBe(40);
+    for (const [name, card, rules] of [["mill.pcbx.eth", MILL_CARD, MILL_RULES], ["sim.pcbx.eth", JLC_STYLE_CARD, JLC_STYLE_RULES]] as const) {
+      const cardText = (await registry.getText(name, "eth.pcbx.pcb.ratecard"))!;
+      expect(RateCard.parse(JSON.parse(cardText)), name).toEqual(card);
+      expect(cardText, `${name}: stored text is canonical`).toBe(canonicalize(card));
+      const rulesText = (await registry.getText(name, "eth.pcbx.pcb.rules"))!;
+      expect(Rules.parse(JSON.parse(rulesText)), name).toEqual(rules);
+      expect(rulesText).toBe(canonicalize(rules));
     }
-    expect(hashJson(JSON.parse(millText))).toBe(hashJson(mill)); // stored text is canonical
     expect(await registry.getText("sim.pcbx.eth", "agent-context")).toMatch(/^SIMULATED/);
     expect(await registry.getText("verifier.pcbx.eth", "eth.pcbx.verifier.price")).toBe("10000000");
     expect(await registry.getText("pcbx.eth", "eth.pcbx.library")).toMatch(/^0x[0-9a-f]{64}$/); // Draft.library, checked against the image by a pipeline test

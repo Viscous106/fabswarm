@@ -34,7 +34,7 @@
     {
       "name": "mill.pcbx.eth",
       "key": "agent-context",
-      "value": "Honest manufacturer: desktop CNC mill (print simulated in phase 1)"
+      "value": "Honest manufacturer: a desktop mill that makes bare single-sided boards (print simulated in phase 1)"
     },
     {
       "name": "mill.pcbx.eth",
@@ -49,7 +49,7 @@
     {
       "name": "mill.pcbx.eth",
       "key": "eth.pcbx.pcb.ratecard",
-      "value": "{\"base\":50000000,\"perCm2\":2000000,\"perExtraLayer\":30000000,\"perHole\":100000,\"v\":1}"
+      "value": "{\"limits\":{\"maxHeight\":7500,\"maxQty\":10,\"maxWidth\":10000,\"minHeight\":1000,\"minWidth\":1000},\"offer\":null,\"options\":{\"copper\":{\"1\":{\"fee\":0,\"offer\":true}},\"finish\":{\"none\":{\"fee\":0,\"offer\":true}},\"mask\":{\"none\":{\"fee\":0,\"offer\":true}},\"thickness\":{\"160\":{\"fee\":0,\"offer\":true}}},\"perExtraLayer\":0,\"perHole\":100000,\"smallDrill\":null,\"tiers\":[{\"engineering\":60000000,\"minQty\":1,\"perM2\":7600000000}],\"v\":2}"
     },
     {
       "name": "sim.pcbx.eth",
@@ -59,7 +59,7 @@
     {
       "name": "sim.pcbx.eth",
       "key": "agent-context",
-      "value": "SIMULATED manufacturer (demo): publishes a cheaper rate card, then charges x1.4"
+      "value": "SIMULATED manufacturer (demo): a fab priced like JLCPCB that publishes its rate card, then charges x1.4"
     },
     {
       "name": "sim.pcbx.eth",
@@ -69,12 +69,12 @@
     {
       "name": "sim.pcbx.eth",
       "key": "eth.pcbx.pcb.rules",
-      "value": "{\"edgeClearance\":100,\"layers\":1,\"maxHeight\":7500,\"maxWidth\":10000,\"minClearance\":40,\"minDrill\":80,\"minTrack\":40,\"v\":1}"
+      "value": "{\"edgeClearance\":20,\"layers\":2,\"maxHeight\":60000,\"maxWidth\":67000,\"minClearance\":10,\"minDrill\":15,\"minTrack\":10,\"v\":1}"
     },
     {
       "name": "sim.pcbx.eth",
       "key": "eth.pcbx.pcb.ratecard",
-      "value": "{\"base\":30000000,\"perCm2\":1000000,\"perExtraLayer\":30000000,\"perHole\":50000,\"v\":1}"
+      "value": "{\"limits\":{\"maxHeight\":60000,\"maxQty\":100000,\"maxWidth\":67000,\"minHeight\":300,\"minWidth\":300},\"offer\":{\"maxHeight\":10200,\"maxWidth\":10200,\"prices\":[{\"price\":40000000,\"qty\":5},{\"price\":50000000,\"qty\":10}]},\"options\":{\"copper\":{\"1\":{\"fee\":0,\"offer\":true},\"2\":{\"fee\":364000000,\"offer\":true}},\"finish\":{\"enig\":{\"fee\":177000000,\"offer\":true},\"hasl\":{\"fee\":0,\"offer\":true},\"hasl-lf\":{\"fee\":13000000,\"offer\":true},\"none\":{\"fee\":0,\"offer\":true},\"osp\":{\"fee\":0,\"offer\":true}},\"mask\":{\"black\":{\"fee\":0,\"offer\":true},\"blue\":{\"fee\":0,\"offer\":true},\"green\":{\"fee\":0,\"offer\":true},\"none\":{\"fee\":0,\"offer\":true},\"purple\":{\"fee\":0,\"offer\":true},\"red\":{\"fee\":0,\"offer\":true},\"white\":{\"fee\":0,\"offer\":true},\"yellow\":{\"fee\":0,\"offer\":true}},\"thickness\":{\"100\":{\"fee\":0,\"offer\":true},\"120\":{\"fee\":0,\"offer\":true},\"160\":{\"fee\":0,\"offer\":true},\"200\":{\"fee\":290000000,\"offer\":false},\"40\":{\"fee\":290000000,\"offer\":false},\"60\":{\"fee\":0,\"offer\":false},\"80\":{\"fee\":0,\"offer\":true}}},\"perExtraLayer\":0,\"perHole\":0,\"smallDrill\":{\"below\":30,\"fee\":173700000},\"tiers\":[{\"engineering\":40000000,\"minQty\":1,\"perM2\":965000000},{\"engineering\":108000000,\"minQty\":50,\"perM2\":746000000}],\"v\":2}"
     },
     {
       "name": "verifier.pcbx.eth",
