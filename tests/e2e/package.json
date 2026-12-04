@@ -1,0 +1,27 @@
+{
+  "name": "@pcbx/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "e2e": "PCBX_DOCKER=1 vitest run",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "dependencies": {
+    "@pcbx/agent-kit": "workspace:*",
+    "@pcbx/api": "workspace:*",
+    "@pcbx/core": "workspace:*",
+    "@pcbx/designers": "workspace:*",
+    "@pcbx/manufacturer": "workspace:*",
+    "@pcbx/pipeline-client": "workspace:*",
+    "@pcbx/scripts": "workspace:*",
+    "@pcbx/verifier": "workspace:*",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

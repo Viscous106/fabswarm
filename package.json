@@ -8,6 +8,11 @@
   "scripts": {
     "test": "pnpm -r test",
     "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "keys": "node scripts/src/keys.ts",
+    "seed": "node scripts/src/seed.ts",
+    "autopilot": "node scripts/src/autopilot.ts",
+    "demo": "bash scripts/demo.sh",
+    "e2e": "PCBX_DOCKER=1 pnpm -F @pcbx/e2e test"
   }
 }

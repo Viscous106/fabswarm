@@ -1,0 +1,29 @@
+{
+  "name": "@pcbx/scripts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./keys": "./src/keys.ts",
+    "./seed": "./src/seed.ts",
+    "./autopilot": "./src/autopilot.ts"
+  },
+  "scripts": {
+    "keys": "node src/keys.ts",
+    "seed": "node src/seed.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p . --noEmit",
+    "autopilot": "node src/autopilot.ts"
+  },
+  "dependencies": {
+    "@pcbx/agent-kit": "workspace:*",
+    "@pcbx/core": "workspace:*",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@pcbx/api": "workspace:*",
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
