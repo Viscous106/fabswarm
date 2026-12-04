@@ -26,9 +26,10 @@ import {
   canMake, canonicalBytes, checkOrder, Draft, orderOf, rejects, decodeHeader, hashBytes, HEADERS, RateCard, RemoteError, Report, Rules,
   type Address, type FilesPort, type Hex, type JobBoardPort, type JobView, type PaymentRequirements, type PaymentVerifierPort, type RegistryPort,
 } from "@fabswarm/core";
+import { MAX_TIMEOUT_SECONDS as MAX_X402_TIMEOUT, requireX402Payment, x402PaymentRefOf, type RequireX402PaymentOptions } from "@fabswarm/adapter-x402";
 import { requirePayment, type PaidEnv, type PaymentClaims } from "@fabswarm/core/server";
 import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { PrintJournal } from "./journal.ts";
@@ -69,12 +70,17 @@ export interface Machine {
   takePhoto?(ctx: PrintContext): Promise<Hex>;
 }
 
+// x402 mode: the print is paid by a signed Hedera transfer that the facilitator settles BEFORE the print starts (settleFirst:
+// a print and the on-chain markPrinting must not begin unpaid). claims must be the durable store, ONE per payTo.
+export type ManufacturerX402 = Pick<RequireX402PaymentOptions, "facilitator" | "network" | "assetId" | "claims" | "handlerBudgetSeconds" | "txStatus" | "confirmSettlement">;
+
 export interface ManufacturerDeps {
   board: JobBoardPort;
   registry: RegistryPort;
   files: FilesPort;
-  paymentVerifier: PaymentVerifierPort;
-  claims: PaymentClaims;
+  paymentVerifier?: PaymentVerifierPort; // the phase-1 / chain ledger path; exactly one of this (with claims) and x402
+  claims?: PaymentClaims;
+  x402?: ManufacturerX402;
   runPipeline: (args: string[], opts: RunOptions) => Promise<RunResult>;
   image: string;
   sleep: (ms: number) => Promise<void>;
@@ -112,6 +118,9 @@ const PAYEE = "eth.fabswarm.hedera-account";
 const sameAddr = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps) {
+  if (d.x402 ? d.paymentVerifier || d.claims : !(d.paymentVerifier && d.claims)) {
+    throw new Error("createManufacturer: give either x402, or paymentVerifier together with claims, not both and not neither");
+  }
   if (!cfg.simulate && !d.machine) throw new Error("no machine configured: run with --simulate, or pass a machine");
   if (!Number.isFinite(cfg.cheat) || cfg.cheat <= 0) throw new RangeError(`cheat must be a positive finite number, got ${cfg.cheat}`);
   const app = new Hono<PaidEnv>();
@@ -166,6 +175,7 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
   const presentedRef = (c: { req: { header(name: string): string | undefined } }): string | null => {
     const sig = c.req.header(HEADERS.signature);
     if (!sig) return null;
+    if (d.x402) return x402PaymentRefOf(sig); // the Hedera transaction id, which is also what the handler gets as paymentRef
     try {
       const v = decodeHeader<{ paymentRef?: unknown }>(sig);
       return typeof v?.paymentRef === "string" ? v.paymentRef : null;
@@ -259,7 +269,7 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
 
     return buildQuote({
       jobId, layoutHash: win.layoutHash, reportHash: win.reportHash, report: report.data, card: card.data, cardBlock: latest.block, payTo, cheat: cfg.cheat,
-      network: d.network ?? "local", asset: d.asset ?? "HBAR", order, jobRules: jobRules.data,
+      network: d.x402?.network ?? d.network ?? "local", asset: d.x402?.assetId ?? d.asset ?? "HBAR", order, jobRules: jobRules.data,
     });
   }
 
@@ -511,21 +521,23 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
     return c.json(out);
   });
 
+  const getRequirements = async (c: Context): Promise<PaymentRequirements | { status: 400 | 404 | 409; code: string }> => {
+    try {
+      return await quoteFor(await parseBody(c), presentedRef(c));
+    } catch (e) {
+      if (e instanceof HttpError && e.status !== 502) return { status: e.status, code: e.code, ...(e.detail ? { message: e.detail } : {}) };
+      throw e;
+    }
+  };
+
+  const gate = d.x402
+    ? requireX402Payment({ ...d.x402, getRequirements, settleFirst: true, maxTimeoutSeconds: MAX_X402_TIMEOUT })
+    : requirePayment({ claims: d.claims!, verifier: d.paymentVerifier!, getRequirements });
+
   app.post(
     "/print",
     bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ code: "TOO_LARGE" }, 413) }),
-    requirePayment({
-      claims: d.claims,
-      verifier: d.paymentVerifier,
-      getRequirements: async (c): Promise<PaymentRequirements | { status: 400 | 404 | 409; code: string }> => {
-        try {
-          return await quoteFor(await parseBody(c), presentedRef(c));
-        } catch (e) {
-          if (e instanceof HttpError && e.status !== 502) return { status: e.status, code: e.code, ...(e.detail ? { message: e.detail } : {}) };
-          throw e;
-        }
-      },
-    }),
+    gate,
     async (c) => {
       const jobId = await parseBody(c);
       const { paymentRef } = c.get("payment");

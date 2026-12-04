@@ -5,13 +5,14 @@
 // chain (adapter-evm's chainPortsFromEnv, signing with PCBX_AGENT_KEY); files and the registry still use the API.
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
+import { openX402FileClaims, X402ConfigError, x402SellerFromEnv } from "@fabswarm/adapter-x402";
 import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier } from "@fabswarm/core";
 import { createGrblMachine, loadMachineConfig, MachineConfigError } from "@fabswarm/machine";
 import { MemoryClaims } from "@fabswarm/core/server";
 import { serve } from "@hono/node-server";
 import { runPipeline } from "@fabswarm/pipeline-client";
 import { privateKeyToAccount } from "viem/accounts";
-import { createManufacturer, errorLabel, type Machine } from "./app.ts";
+import { createManufacturer, errorLabel, type Machine, type ManufacturerX402 } from "./app.ts";
 import { CliError, parseCli } from "./cli.ts";
 import { JournalError, PrintJournal } from "./journal.ts";
 import { progressBridge } from "./machine-bridge.ts";
@@ -75,6 +76,30 @@ try {
 }
 console.log(`registry: ${describeRegistry(process.env)}`);
 
+// PCBX_PAYMENTS=x402: the print is paid by a signed Hedera transfer, settled by the facilitator BEFORE the print starts.
+// Needs PCBX_X402_FACILITATOR_URL and a claim store that survives restarts, this agent's only one (PCBX_X402_CLAIMS_FILE,
+// or <journal file>.x402-claims.json when it has a journal).
+const payments = (process.env.PCBX_PAYMENTS ?? "").trim();
+if (payments && payments !== "x402") {
+  console.error(`PCBX_PAYMENTS=${payments} is not known; the only value is x402 (leave it unset for the ledger / chain payments).`);
+  process.exit(1);
+}
+let x402: ManufacturerX402 | undefined;
+if (payments === "x402") {
+  const claimsFile = (process.env.PCBX_X402_CLAIMS_FILE ?? "").trim() || (cli.journalFile ? `${cli.journalFile}.x402-claims.json` : "");
+  if (!claimsFile) {
+    console.error("PCBX_PAYMENTS=x402 needs PCBX_X402_CLAIMS_FILE (or a print journal): the claim store of spent payments must survive a restart.");
+    process.exit(1);
+  }
+  try {
+    x402 = { ...x402SellerFromEnv(process.env), claims: await openX402FileClaims(claimsFile) };
+  } catch (e) {
+    if (!(e instanceof X402ConfigError)) throw e;
+    console.error(e.message);
+    process.exit(1);
+  }
+}
+
 const m = createManufacturer(
   { name: cli.name, address, cheat: cli.cheat, simulate: cli.simulate, printSeconds: cli.printSeconds },
   {
@@ -83,9 +108,13 @@ const m = createManufacturer(
     files,
     ...(machine ? { machine } : {}),
     ...(journal ? { journal } : {}),
-    paymentVerifier: chain?.paymentVerifier ?? new LedgerVerifier(cli.apiUrl),
-    ...(chain ? { network: chain.network, asset: chain.asset } : {}), // quotes name the chain; ChainPaymentVerifier insists on it
-    claims: new MemoryClaims(), // after a restart resume() continues paid prints; the board refuses a second payment anyway
+    ...(x402
+      ? { x402 }
+      : {
+          paymentVerifier: chain?.paymentVerifier ?? new LedgerVerifier(cli.apiUrl),
+          claims: new MemoryClaims(), // after a restart resume() continues paid prints; the board refuses a second payment anyway
+        }),
+    ...(chain && !x402 ? { network: chain.network, asset: chain.asset } : {}), // quotes name the chain; ChainPaymentVerifier insists on it
     runPipeline,
     image: cli.image,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -93,5 +122,5 @@ const m = createManufacturer(
 );
 const resumed = await m.resume().catch((e) => (console.error("resume failed:", errorLabel(e)), 0));
 serve({ fetch: m.app.fetch, port: cli.port, hostname: process.env.PCBX_HOST ?? "127.0.0.1" }, (info) =>
-  console.log(`fabswarm manufacturer ${cli.name} (${address})${cli.cheat > 1 ? ` CHEATING x${cli.cheat}` : ""} listening on http://localhost:${info.port} (api: ${cli.apiUrl}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""}, resumed ${resumed} print(s))`),
+  console.log(`fabswarm manufacturer ${cli.name} (${address})${cli.cheat > 1 ? ` CHEATING x${cli.cheat}` : ""} listening on http://localhost:${info.port} (api: ${cli.apiUrl}${x402 ? ", payments: x402 on hedera:testnet" : ""}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""}, resumed ${resumed} print(s))`),
 );
