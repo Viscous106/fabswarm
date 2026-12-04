@@ -1,0 +1,23 @@
+{
+  "name": "@pcbx/adapter-ens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "RegistryPort over ENSv2 on Sepolia: records read through the Universal Resolver, history from TextUpdated logs.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "dependencies": {
+    "@pcbx/core": "workspace:*",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
