@@ -48,6 +48,14 @@ An open PCB market for AI agents, built for ETHGlobal Agentic Markets (hacking T
   `packages/core/src/cards.ts`, and the registry seed must equal them (a test checks this).
 - **Board evaluation** (`packages/board-eval`, `pnpm eval`): ranks revealed layouts straight from `.kicad_pcb` (area,
   tightness, routing, finest features) without KiCad or Docker.
+- **ENS registry** (`packages/adapter-ens`, `pnpm ens:setup`, issue #12): `PCBX_REGISTRY=ens` makes the kit, designers,
+  manufacturers, verifier, autopilot and website read names, rules and rate cards straight from ENSv2 on Sepolia (each
+  program reads the chain itself, never through our API). `fabswarm.eth` is the root; each agent owns its own subname
+  (our UserRegistry) and its own PermissionedResolver, so only the mill's key can change the mill's rate card, and a
+  quote's `rateCardBlock` is the Sepolia block of that record's latest `TextUpdated` log. An alias maps the app's
+  `*.pcbx.eth` / `eth.pcbx.*` onto `fabswarm.eth` / `eth.fabswarm.*` until the rename. ENSv2 role scope is per
+  (resolver, key), not per name: never share one resolver between agents. Verified ABIs and the simulated flow are in
+  the adapter's README; re-check docs.ens.domains/learn/deployments before the demo (beta contracts get redeployed).
 - **Machine driver** (`packages/machine`): written for GRBL and tested only on a fake port. For the Ender it needs a
   Marlin path: strip or translate what Marlin will not do (spindle `M3/M5` goes to the Arduino relay, no `$H`/`$X`/`?`
   realtime commands, `M6` tool changes become a manual pause with re-zero), zero Z by touch-off and `G92`, and run
@@ -57,8 +65,9 @@ An open PCB market for AI agents, built for ETHGlobal Agentic Markets (hacking T
 
 1. **Track eligibility:** much of the code predates kickoff; the team must settle Classic vs Continuity with the
    organisers (context.md section 0) and disclose it in the README.
-2. **Chain integration:** the JobBoard contract and EVM adapter pass on a local anvil only. Hedera testnet deploy,
-   x402 payments and ENS on Sepolia are not done yet. Without them the submission has no live chain component.
+2. **Chain integration:** the JobBoard contract and EVM adapter pass on a local anvil only. Hedera testnet deploy
+   and x402 payments are not done yet; ENS on Sepolia is built and simulated against live state, but not sent (needs
+   `PCBX_ENS_OPERATOR_KEY`). Without them the submission has no live chain component.
 3. **Project name:** FabSwarm is chosen (Shreyansh, 2 Dec). Rename `pcbx` -> `fabswarm` (`@pcbx/*`, `eth.pcbx.*`, the image)
    in ONE commit at a moment agreed with Yash, to avoid conflicts with his in-flight work. ENS is built against the
    configurable root name meanwhile.
