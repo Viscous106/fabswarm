@@ -186,40 +186,27 @@ and carried over to a PCB market. Tokens live at the top of `app/globals.css`.
 
 ## Host it for judging
 
-Decision (HLD assumption A6): the public site runs as `next start` on the same machine as the API and is published
-through a Cloudflare named tunnel. A serverless host (Vercel) would also need a public API and loses the SSE stream on
-idle timeouts; the tunnel keeps one long-running process and needs no open port.
+**The plan is [`docs/HOSTING.md`](../docs/HOSTING.md) (issue #21).** The website runs on Render's free plan (`render.yaml`, control
+panel OFF). The API, the agents and the verifier stay on the demo laptop, and only the API is reached through a tunnel. The
+blueprint also gives the website the public Hedera RPC (`PCBX_CHAIN_RPC_URL`, `PCBX_CHAIN_UNITS=hedera`), so `/flow` shows
+balances read from the chain.
+
+Fallback without Render: run the site on the laptop next to the API, with the control panel off, and publish it through the
+same tunnel:
 
 ```
-# 1. on the demo machine: the market (API, verifier, manufacturers, designers), as for make demo
-DEMO_NO_WEB=1 make demo
-
-# 2. the PUBLIC site: production build, control panel OFF (leave PCBX_WEB_CONTROLS unset)
 pnpm -F web build
-PCBX_API_URL=http://localhost:8787 PCBX_PUBLIC_API_URL=https://api.<your-domain> PCBX_EXPLORER_TX_URL=https://hashscan.io/testnet/transaction/{tx}   pnpm -F web exec next start -H 127.0.0.1 -p 3000
-
-# 3. publish both through one named tunnel (stable hostnames; a quick tunnel's URL changes on every restart)
-cloudflared tunnel login
-cloudflared tunnel create fabswarm
-cloudflared tunnel route dns fabswarm www.<your-domain>
-cloudflared tunnel route dns fabswarm api.<your-domain>
-cloudflared tunnel run --url http://localhost:3000 fabswarm   # or an ingress file mapping www -> :3000, api -> :8787
+PCBX_API_URL=http://localhost:8790 PCBX_PUBLIC_API_URL=https://api.<your-domain> PCBX_EXPLORER_TX_URL=https://hashscan.io/testnet/transaction/{tx} PCBX_CHAIN_RPC_URL=https://testnet.hashio.io/api PCBX_CHAIN_UNITS=hedera   pnpm -F web exec next start -H 127.0.0.1 -p 3000
 ```
 
-- **The control panel stays OFF on the public site.** Never set `PCBX_WEB_CONTROLS=1` on an instance a tunnel points
-  at. To drive the demo, run a second instance with the panel on, bound to loopback only:
-  `PCBX_WEB_CONTROLS=1 pnpm -F web exec next dev -H 127.0.0.1 -p 3100`. Even if it were tunnelled, every request
-  through a tunnel carries `x-forwarded-for` and is refused by the guard, but do not rely on that.
-- `PCBX_PUBLIC_API_URL` is what visitors' browsers and shells use for file links and the copyable `verify` command, so it
-  must be the public API hostname, not localhost.
-- **Tunnelling the API exposes its write routes too.** `make demo` starts the API with `PCBX_DEV_FAUCET=1`, so anyone
-  who reaches `api.<your-domain>` can mint local-ledger demo HBAR and post jobs with it (phase-1 demo money only, but it
-  can fill the board with junk). Keep `PCBX_OPERATOR_TOKEN` a long random value (it allows registry writes), and if
-  spam becomes a problem, publish only `www` and leave `PCBX_PUBLIC_API_URL` unset: the site still works, only the
-  file links and the copyable `verify` command then point at localhost.
-- Health: `curl https://www.<your-domain>/stack` (adapters and controls state) and `curl https://api.<your-domain>/health`.
-  The site must stay up through judging (about 10 Dec): run the three commands under a process manager (pm2, NSSM on
-  Windows) so a reboot brings them back.
+Either way:
+
+- **The control panel stays OFF on anything public.** Never set `PCBX_WEB_CONTROLS=1` there. To drive the demo, run a second,
+  loopback-only instance with it on: `PCBX_WEB_CONTROLS=1 pnpm -F web exec next dev -H 127.0.0.1 -p 3100`.
+- `PCBX_PUBLIC_API_URL` is what visitors' browsers and shells use for file links and the copyable `verify` command: the public
+  API URL, not localhost.
+- The API has no authentication (see `docs/HOSTING.md`, "Know before you publish"). In chain mode its job and money routes
+  refuse writes (`409 CHAIN_MODE`); registry writes need `PCBX_OPERATOR_TOKEN`.
 
 ## Notes and limits
 
