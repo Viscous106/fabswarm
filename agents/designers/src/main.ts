@@ -2,8 +2,10 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@pcbx/adapter-evm";
 import { describeRegistry, registryFromEnv } from "@pcbx/adapter-ens";
 import { createCtx } from "@pcbx/agent-kit";
+import { HttpFiles, HttpRegistry } from "@pcbx/core";
 import { runPipeline } from "@pcbx/pipeline-client";
 import { CliError, parseCli } from "./cli.ts";
 import { createRunner } from "./run.ts";
@@ -24,7 +26,24 @@ try {
   console.error((e as Error).message);
   process.exit(1);
 }
-const ctx = createCtx({ apiUrl: cli.apiUrl, key: cli.key, ...(registry ? { registry } : {}), ...(process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {}) });
+// Chain mode (PCBX_CHAIN_RPC_URL + PCBX_JOBBOARD_ADDRESS): the board and the payments are the chain's, signed with this
+// designer's own key; files stay on the API; the registry is the API's unless PCBX_REGISTRY=ens. The kit is told which
+// network and asset to expect.
+let chain: ChainPorts | null = null;
+try {
+  if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: cli.key });
+} catch (e) {
+  if (!(e instanceof ChainConfigError)) throw e;
+  console.error(e.message);
+  process.exit(1);
+}
+const home = process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {};
+const ctx = chain
+  ? createCtx({
+      apiUrl: cli.apiUrl, key: cli.key, ...home, ...(registry ? { registry } : {}), network: chain.network, asset: chain.asset,
+      ports: { board: chain.board, payments: chain.payments, files: new HttpFiles(cli.apiUrl), registry: new HttpRegistry(cli.apiUrl) },
+    })
+  : createCtx({ apiUrl: cli.apiUrl, key: cli.key, ...home, ...(registry ? { registry } : {}) });
 const workRoot = cli.workDir ?? mkdtempSync(join(tmpdir(), "pcbx-designer-"));
 const name = ctx.account.address.toLowerCase();
 const runner = createRunner({
@@ -34,6 +53,6 @@ const runner = createRunner({
 });
 const stop = new AbortController();
 for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => stop.abort());
-console.log(`pcbx designer ${name} (${cli.strategy}) polling ${cli.apiUrl} every ${cli.pollMs / 1000}s; ${cli.maxDesignsPerHour ? `at most ${cli.maxDesignsPerHour} designs per hour` : "no design cap"}; registry: ${describeRegistry(process.env)}; work in ${workRoot}`);
+console.log(`pcbx designer ${name} (${cli.strategy}) polling ${cli.apiUrl}${chain ? ` (chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()})` : ""} every ${cli.pollMs / 1000}s; ${cli.maxDesignsPerHour ? `at most ${cli.maxDesignsPerHour} designs per hour` : "no design cap"}; registry: ${describeRegistry(process.env)}; work in ${workRoot}`);
 await runner.loop({ signal: stop.signal, pollMs: cli.pollMs });
 console.log("designer stopped");

@@ -15,6 +15,7 @@
   "dependencies": {
     "@pcbx/adapter-ens": "workspace:*",
     "@pcbx/agent-kit": "workspace:*",
+    "@pcbx/adapter-evm": "workspace:*",
     "@pcbx/core": "workspace:*",
     "@pcbx/pipeline-client": "workspace:*",
     "viem": "^2.58.8",
