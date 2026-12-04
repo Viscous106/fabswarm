@@ -1,15 +1,15 @@
-// Start a manufacturer agent: `pnpm -F @pcbx/manufacturer start -- --name mill.pcbx.eth --simulate` (see cli.ts).
-// With `--machine grbl` or `--machine marlin` the print is made by the real machine (@pcbx/machine). The serial port is opened only when a print starts, so
+// Start a manufacturer agent: `pnpm -F @fabswarm/manufacturer start -- --name mill.fabswarm.eth --simulate` (see cli.ts).
+// With `--machine grbl` or `--machine marlin` the print is made by the real machine (@fabswarm/machine). The serial port is opened only when a print starts, so
 // the agent starts, answers /health and quotes with the machine unplugged.
 // Chain mode: with PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS both set, the board and the payment verifier come from the
 // chain (adapter-evm's chainPortsFromEnv, signing with PCBX_AGENT_KEY); files and the registry still use the API.
-import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@pcbx/adapter-evm";
-import { describeRegistry, registryFromEnv } from "@pcbx/adapter-ens";
-import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier } from "@pcbx/core";
-import { createGrblMachine, loadMachineConfig, MachineConfigError } from "@pcbx/machine";
-import { MemoryClaims } from "@pcbx/core/server";
+import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
+import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
+import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier } from "@fabswarm/core";
+import { createGrblMachine, loadMachineConfig, MachineConfigError } from "@fabswarm/machine";
+import { MemoryClaims } from "@fabswarm/core/server";
 import { serve } from "@hono/node-server";
-import { runPipeline } from "@pcbx/pipeline-client";
+import { runPipeline } from "@fabswarm/pipeline-client";
 import { privateKeyToAccount } from "viem/accounts";
 import { createManufacturer, errorLabel, type Machine } from "./app.ts";
 import { CliError, parseCli } from "./cli.ts";
@@ -93,5 +93,5 @@ const m = createManufacturer(
 );
 const resumed = await m.resume().catch((e) => (console.error("resume failed:", errorLabel(e)), 0));
 serve({ fetch: m.app.fetch, port: cli.port, hostname: process.env.PCBX_HOST ?? "127.0.0.1" }, (info) =>
-  console.log(`pcbx manufacturer ${cli.name} (${address})${cli.cheat > 1 ? ` CHEATING x${cli.cheat}` : ""} listening on http://localhost:${info.port} (api: ${cli.apiUrl}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""}, resumed ${resumed} print(s))`),
+  console.log(`fabswarm manufacturer ${cli.name} (${address})${cli.cheat > 1 ? ` CHEATING x${cli.cheat}` : ""} listening on http://localhost:${info.port} (api: ${cli.apiUrl}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""}, resumed ${resumed} print(s))`),
 );

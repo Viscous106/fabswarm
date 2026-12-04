@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DEFAULT_ORDER, hashJson, JLC_STYLE_CARD, MILL_CARD, MILL_RULES, price, QuoteRequirements, type RateCard, type Report } from "@pcbx/core";
+import { DEFAULT_ORDER, hashJson, JLC_STYLE_CARD, MILL_CARD, MILL_RULES, price, QuoteRequirements, type RateCard, type Report } from "@fabswarm/core";
 import { buildQuote, type QuoteInput } from "../src/quote.ts";
 
 const H = (b: string) => `0x${b.repeat(32)}` as const;

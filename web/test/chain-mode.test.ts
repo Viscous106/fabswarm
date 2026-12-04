@@ -1,7 +1,7 @@
 // The website in chain mode: the API's derived Payment events (services/api/src/chain/derive.ts) must read right, the
 // contract address must read as the escrow it is, and nothing may pretend the (empty) local ledger holds the balances.
 import { describe, expect, it } from "vitest";
-import type { BoardEvent } from "@pcbx/core";
+import type { BoardEvent } from "@fabswarm/core";
 import { createApi } from "../lib/api.ts";
 import { checkService } from "../lib/control/health.ts";
 import { createControlLoaders } from "../lib/control/loaders.ts";
@@ -64,7 +64,7 @@ describe("buildFlow on chain events", () => {
     const w = flow.find((g) => g.jobId === 0)!.rows[0]!;
     expect(w.title).toMatch(/withdr/i);
     expect(w.from).toMatchObject({ kind: "escrow" });
-    expect(w.to?.name).toBe("d3.pcbx.eth");
+    expect(w.to?.name).toBe("d3.fabswarm.eth");
   });
   it("counts only the fee and the print as paid for services (the deferred payout is not)", () => {
     expect(flow.find((g) => g.jobId === 1)!.paidOut).toBe(50_000_000);
@@ -101,13 +101,13 @@ describe("the loaders in chain mode", () => {
   const chainApi = (calls: string[]) => ({ ...fakeApi(fakeData(), calls), chain: async () => CHAIN });
   it("loadFlow names the contract escrow, reports the mode, and never reads the empty local ledger for balances", async () => {
     const calls: string[] = [];
-    const page = await createLoaders(chainApi(calls), { publicApiUrl: "http://x", rootName: "pcbx.eth" }).loadFlow();
+    const page = await createLoaders(chainApi(calls), { publicApiUrl: "http://x", rootName: "fabswarm.eth" }).loadFlow();
     expect(page.chain).toMatchObject({ contract: CONTRACT });
     expect(page.balances).toEqual([]);
     expect(calls).not.toContain("balances");
   });
   it("phase 1: chain is null and the ledger balances are still shown", async () => {
-    const page = await createLoaders(fakeApi(), { publicApiUrl: "http://x", rootName: "pcbx.eth" }).loadFlow();
+    const page = await createLoaders(fakeApi(), { publicApiUrl: "http://x", rootName: "fabswarm.eth" }).loadFlow();
     expect(page.chain).toBeNull();
     expect(page.balances.length).toBeGreaterThan(0);
   });
@@ -117,7 +117,7 @@ describe("the control panel's overview in chain mode", () => {
   it("reports the chain, shows no ledger balance for the client, and does not read the local ledger", async () => {
     const calls: string[] = [];
     const api = { ...fakeApi(fakeData(), calls), chain: async () => CHAIN };
-    const o = await createControlLoaders(api, { rootName: "pcbx.eth", apiUrl: "http://api.test" }, async () => new Response("{}")).loadOverview({ nowSec: T0, clientAddress: CLIENT });
+    const o = await createControlLoaders(api, { rootName: "fabswarm.eth", apiUrl: "http://api.test" }, async () => new Response("{}")).loadOverview({ nowSec: T0, clientAddress: CLIENT });
     expect(o.chain).toMatchObject({ chainId: 31337 });
     expect(o.clientBalance).toBeNull();
     expect(calls).not.toContain("balances");

@@ -12,7 +12,7 @@ Labels: area:agents, phase:1, track:H
 The smallest passing board wins the bounty.
 
 ## Scope (plan task H6)
-- [ ] **Runner:** `pnpm -F @pcbx/designers start -- --strategy naive|greedy|llm`. It polls `listOpenJobs` every 5 s.
+- [ ] **Runner:** `pnpm -F @fabswarm/designers start -- --strategy naive|greedy|llm`. It polls `listOpenJobs` every 5 s.
 - [ ] **naive:** `place naive`, then `build`, then `route`.
 - [ ] **greedy:** `place greedy --gap g`, with `g` growing from `minClearance+200` in steps of 100 until it routes,
       up to 6 tries.
@@ -26,7 +26,7 @@ The smallest passing board wins the bounty.
 - [ ] **Agent-kit designer functions** for commit, reveal and verification, with the salt kept in kit state.
 
 ## Done when
-- `pnpm -F @pcbx/designers test` passes: greedy retries with growing gaps; the LLM path retries invalid JSON and
+- `pnpm -F @fabswarm/designers test` passes: greedy retries with growing gaps; the LLM path retries invalid JSON and
   gives up after 3.
 - **On a seeded job:** all three commit before `commitDl`, and greedy's area is smaller than naive's.
 

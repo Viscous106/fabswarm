@@ -18,7 +18,7 @@
 //      an allowed fee payer (x402 always allows its default asset, testnet USDC, which we never want).
 // onBeforePaymentCreation is the hook point for the kit's budget / quote verification; it can abort.
 // Every refusal is an X402PaymentRefused (a 4xx RemoteError): nothing was paid, so the kit may release its reservation.
-import { RemoteError, type Address, type PaymentRequirements, type PaymentsPort } from "@pcbx/core";
+import { RemoteError, type Address, type PaymentRequirements, type PaymentsPort } from "@fabswarm/core";
 import { x402Client } from "@x402/core/client";
 import { encodePaymentSignatureHeader } from "@x402/core/http";
 import type { Network, PaymentRequired, PaymentRequirements as X402Requirements } from "@x402/core/types";
@@ -55,7 +55,7 @@ export interface X402PaymentsOptions {
   accountId: string; // the payer's Hedera account "0.0.x" (a complete ECDSA account, not a hollow one)
   privateKey: PrivateKey; // its ECDSA key (import PrivateKey from @x402/hedera)
   maxAmountPerPayment: string; // tinybars, decimal integer
-  // The payee the caller expects for this requirement (e.g. the seller's eth.pcbx.hedera-account record), or null.
+  // The payee the caller expects for this requirement (e.g. the seller's eth.fabswarm.hedera-account record), or null.
   expectedPayTo: (req: PaymentRequirements) => string | null | Promise<string | null>;
   allowedFeePayers: string[]; // the facilitator fee payer accounts this buyer accepts (from PCBX_X402_FEE_PAYERS)
   onBeforePaymentCreation?: BeforePaymentCreation;

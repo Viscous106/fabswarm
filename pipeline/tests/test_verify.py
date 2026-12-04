@@ -16,7 +16,7 @@ from pcbpipe.route import route
 from pcbpipe.verify import VerifyError, verify
 
 DESIGNER = "0x00000000000000000000000000000000000000d1"
-IMAGE = "pcbx-pipeline:test"
+IMAGE = "fabswarm-pipeline:test"
 
 
 def h(data: bytes) -> str:
@@ -172,14 +172,14 @@ def test_a_missing_footprint_fails_the_parts_check(case):
 
 def test_an_extra_footprint_and_a_renamed_footprint_fail_the_parts_check(case):
     def extra(board):
-        fp = pcbnew.FootprintLoad("/pipeline/library/pcbx.pretty", "R_1206")
+        fp = pcbnew.FootprintLoad("/pipeline/library/fabswarm.pretty", "R_1206")
         board.Add(fp)
         fp.SetReference("R9")
-        fp.SetFPID(pcbnew.LIB_ID("pcbx", "R_1206"))
+        fp.SetFPID(pcbnew.LIB_ID("fabswarm", "R_1206"))
         fp.SetPosition(pcbnew.VECTOR2I_MM(2, 2))
 
     def rename(board):
-        next(fp for fp in board.GetFootprints() if fp.GetReference() == "R1").SetFPID(pcbnew.LIB_ID("pcbx", "C_1206"))
+        next(fp for fp in board.GetFootprints() if fp.GetReference() == "R1").SetFPID(pcbnew.LIB_ID("fabswarm", "C_1206"))
 
     assert run(case, layout=mutate(case, "extra", extra))["checks"]["parts"] is False
     assert run(case, layout=mutate(case, "renamed", rename))["checks"]["parts"] is False

@@ -5,8 +5,8 @@
 //   - refuses every job-board and ledger write with 409 CHAIN_MODE (routes.ts);
 //   - keeps files, the registry and the signed quote logs.
 // Settings come from the environment (chainSettings); nothing here logs the RPC URL, which may carry an API key.
-import { ChainConfigError, EvmJobBoard, UnitsMismatchError, assertNotMainnet, checkUnitsForChain, parseStartBlock, resolveStartBlock, toRemoteError, unitsByName, unitsName, type Units } from "@pcbx/adapter-evm";
-import { RemoteError, type Address, type BoardEvent, type JobBoardPort, type JobView, type RegistryPort } from "@pcbx/core";
+import { ChainConfigError, EvmJobBoard, UnitsMismatchError, assertNotMainnet, checkUnitsForChain, parseStartBlock, resolveStartBlock, toRemoteError, unitsByName, unitsName, type Units } from "@fabswarm/adapter-evm";
+import { RemoteError, type Address, type BoardEvent, type JobBoardPort, type JobView, type RegistryPort } from "@fabswarm/core";
 import { createPublicClient, http, isAddress, type PublicClient, type Transport } from "viem";
 import type { Db } from "../db.ts";
 import { ApiError } from "../errors.ts";
@@ -25,7 +25,7 @@ export interface ChainModeOptions {
   maxBlockRange?: number;
   backoffMs?: number;
   maxLag?: number; // /health is ok:false once the indexer is more than this many blocks behind the (confirmed) head (default 100)
-  names?: PayeeNames; // the root and verifier names the payees are read under (default pcbx.eth, verifier.pcbx.eth)
+  names?: PayeeNames; // the root and verifier names the payees are read under (default fabswarm.eth, verifier.fabswarm.eth)
   registry?: Pick<RegistryPort, "getText">; // where the payees are read (default: the API's own registry table in `db`)
   jobsCacheMs?: number; // how long GET /jobs may be answered from the last read (default 2000; 0 = never; the indexer's ingests also reset it)
   clock?: () => number; // milliseconds, for that cache (default Date.now)
@@ -201,7 +201,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 //                             crawl a public chain's whole history block by block before showing anything
 //   PCBX_CHAIN_INDEX_WAIT_SECONDS  how long main.ts holds the indexer back until the verifier's payee record is in the registry
 //                             (default 120; 0 = do not wait); see startup.ts
-//   PCBX_ROOT_NAME, PCBX_VERIFIER_NAME  the registry names the payees are read under (default pcbx.eth, verifier.<root>)
+//   PCBX_ROOT_NAME, PCBX_VERIFIER_NAME  the registry names the payees are read under (default fabswarm.eth, verifier.<root>)
 //   PCBX_ALLOW_MAINNET        1 lets Hedera mainnet (chain 295) through; without it connectChain refuses it
 //   PCBX_CHAIN_ID             optional; must match the node
 //   PCBX_CHAIN_UNITS          native | hedera | scaled (default by chain id). scaled is DEMO / ANVIL ONLY (10^10 wei per unit on the wire and in

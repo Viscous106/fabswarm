@@ -8,7 +8,7 @@ import { commitLayout, requestVerification, revealLayout } from "../src/designer
 import { cleanup, DRAFT, DURATIONS, FEE, FEE_RECIPIENT, KEY_CLIENT, MILL, MILL_PRICE, RATECARD, setup, type Harness } from "./harness.ts";
 
 afterAll(cleanup);
-const MILL_NAME = "mill.pcbx.eth";
+const MILL_NAME = "mill.fabswarm.eth";
 const isTransfer = (url: string) => url.endsWith("/ledger/transfer");
 const isPaidPrint = (url: string, init?: RequestInit) => url.endsWith(":8791/print") && new Headers(init?.headers).has("payment-signature");
 const newCard = JSON.stringify({ v: 1, base: 60_000_000, perCm2: 2_000_000, perHole: 100_000, perExtraLayer: 30_000_000 });
@@ -247,7 +247,7 @@ describe("B. paid but not delivered: resume with the SAME payment, never pay twi
     };
     await expect(payAndPrint(s.client, jobId, MILL_NAME)).rejects.toThrow();
     s.intercept = null;
-    s.api.registry.setText(MILL_NAME, "eth.pcbx.hedera-account", "0x00000000000000000000000000000000000000bb"); // payee in the registry moved: the old quote is no longer verified
+    s.api.registry.setText(MILL_NAME, "eth.fabswarm.hedera-account", "0x00000000000000000000000000000000000000bb"); // payee in the registry moved: the old quote is no longer verified
     // (the mill reads the same record, so its new quote differs; either way nothing may be paid or resumed with the old quote)
     await expect(payAndPrint(s.client, jobId, MILL_NAME)).rejects.toThrow(/Do NOT pay again/);
     expect(s.transfers()).toBe(1);

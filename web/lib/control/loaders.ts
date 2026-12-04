@@ -1,6 +1,6 @@
 // What the /control page reads besides the job itself: which services are up, what the designers did last, the
 // latest jobs and the client's balance. All of it read-only, from the API and from short GET /health probes.
-import type { JobView } from "@pcbx/core";
+import type { JobView } from "@fabswarm/core";
 import type { Api, ChainInfo } from "../api.ts";
 import { RECORD, verifierName } from "../keys.ts";
 import { lastSeq } from "../events.ts";

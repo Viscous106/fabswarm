@@ -12,8 +12,8 @@
 // Items are ordered by (block, transaction index, log index, sub); a transfer has no log and sorts at log index -1 in
 // its transaction, a Payment derived from a log right after that log (sub 1). That position is also the unique key
 // that makes ingestion idempotent.
-import { fromContractValue, fromRpcValue, jobBoardAbi, seqOf, toBoardEvent, type Units } from "@pcbx/adapter-evm";
-import { canonicalBytes, type BoardEventType } from "@pcbx/core";
+import { fromContractValue, fromRpcValue, jobBoardAbi, seqOf, toBoardEvent, type Units } from "@fabswarm/adapter-evm";
+import { canonicalBytes, type BoardEventType } from "@fabswarm/core";
 import { decodeEventLog, hexToBytes, toHex, type Address, type Hex } from "viem";
 
 export interface ChainLog {

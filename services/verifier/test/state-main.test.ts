@@ -11,7 +11,7 @@ const main = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const KEY = `0x${"11".repeat(32)}`;
 let dir: string;
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), "pcbx-state-main-"));
+  dir = await mkdtemp(join(tmpdir(), "fabswarm-state-main-"));
 });
 afterEach(async () => rm(dir, { recursive: true, force: true }));
 

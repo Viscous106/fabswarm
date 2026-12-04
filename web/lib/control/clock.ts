@@ -1,7 +1,7 @@
 // The job's windows against the clock. The board only changes a job's state on events and when asked, so the
 // stage here follows the clock itself: a job still marked "Commit" is in its reveal window once commitDl has passed.
 // The countdown runs in the browser from the server's clock (clockOffsetMs), never from the browser's own.
-import type { JobView } from "@pcbx/core";
+import type { JobView } from "@fabswarm/core";
 
 export type Stage = "commit" | "reveal" | "scoring" | "closed" | "settled";
 

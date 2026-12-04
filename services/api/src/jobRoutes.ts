@@ -1,6 +1,6 @@
 // HTTP surface of the job board, the event log (JSON and server-sent events) and the signed quote logs.
 // Bodies are validated with zod; board rule violations come back as 409 { code } from BoardError.
-import { Hex32, QuoteLogEntry, quoteLogDigest, type Address, type BoardEvent, type JobBoardPort } from "@pcbx/core";
+import { Hex32, QuoteLogEntry, quoteLogDigest, type Address, type BoardEvent, type JobBoardPort } from "@fabswarm/core";
 import type { Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { verifyMessage } from "viem";

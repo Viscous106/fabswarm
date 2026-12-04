@@ -1,6 +1,6 @@
 // EvmJobBoard behaviour that only exists on a chain: locally signed transactions (the production path), signer
 // selection, the on-chain commitment, event cursors and log paging.
-import { commitment, RemoteError, type Address, type Hex } from "@pcbx/core";
+import { commitment, RemoteError, type Address, type Hex } from "@fabswarm/core";
 import { keccak256, toHex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";

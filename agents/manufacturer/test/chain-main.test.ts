@@ -4,7 +4,7 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
-import { ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@pcbx/adapter-evm/testing";
+import { ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@fabswarm/adapter-evm/testing";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
@@ -19,7 +19,7 @@ beforeAll(async () => {
 afterAll(async () => anvil?.stop());
 
 const freePort = () => new Promise<number>((resolve) => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = (s.address() as { port: number }).port; s.close(() => resolve(p)); }); });
-const ARGS = ["--name", "mill.pcbx.eth", "--simulate"];
+const ARGS = ["--name", "mill.fabswarm.eth", "--simulate"];
 const baseEnv = (over: Record<string, string | undefined>) => ({ PATH: process.env.PATH ?? "", SystemRoot: process.env.SystemRoot, PCBX_AGENT_KEY: KEY, PCBX_API_URL: "http://127.0.0.1:1", ...over }) as Record<string, string>;
 
 async function runUntilListening(env: Record<string, string>): Promise<{ out: string; health: number; port: number; stop(): Promise<void> }> {

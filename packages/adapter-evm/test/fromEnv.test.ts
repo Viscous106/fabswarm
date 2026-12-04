@@ -2,7 +2,7 @@
 // and that actor's private key. Runs against a throwaway anvil; the error cases check that a bad setup is refused
 // loudly, names the variable, and never puts the key into a message.
 import { createServer, type Server } from "node:http";
-import { commitment, type Hex, type PaymentRequirements } from "@pcbx/core";
+import { commitment, type Hex, type PaymentRequirements } from "@fabswarm/core";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { chainPortsFromEnv, ChainConfigError } from "../src/fromEnv.ts";

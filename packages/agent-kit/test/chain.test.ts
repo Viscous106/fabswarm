@@ -2,7 +2,7 @@
 // checked against them, the status links are optional and chain-aware, doctor does not need the local ledger, and the
 // budget status says it counts value only (not gas).
 import { afterAll, describe, expect, test } from "vitest";
-import { decodeHeader, encodeHeader, HEADERS, type Hex, type PaymentRequired } from "@pcbx/core";
+import { decodeHeader, encodeHeader, HEADERS, type Hex, type PaymentRequired } from "@fabswarm/core";
 import { budgetStatus, doctor, getQuotes, payAndPrint, postJob, printStatus } from "../src/client.ts";
 import { commitLayout, requestVerification, revealLayout } from "../src/designer.ts";
 import { createCtx, type KitCtx, type KitLinks } from "../src/ctx.ts";
@@ -12,7 +12,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "../src/server.ts";
 
 afterAll(cleanup);
-const MILL_NAME = "mill.pcbx.eth";
+const MILL_NAME = "mill.fabswarm.eth";
 const CHAIN = "chain:31337";
 const links: KitLinks = {
   job: (id) => `https://explorer.test/job/${id}`,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { canonicalize, DEFAULT_ORDER, decodeHeader, encodeHeader, hashJson, HEADERS, MILL_CARD, Rules, verifyQuote, type PaymentRequired, type QuoteRequirements } from "@pcbx/core";
-import { MemoryClaims } from "@pcbx/core/server";
+import { canonicalize, DEFAULT_ORDER, decodeHeader, encodeHeader, hashJson, HEADERS, MILL_CARD, Rules, verifyQuote, type PaymentRequired, type QuoteRequirements } from "@fabswarm/core";
+import { MemoryClaims } from "@fabswarm/core/server";
 import { createManufacturer } from "../src/app.ts";
 import { CLIENT, MILL, MILL_PRICE, setup, SIM, SIM_HONEST, SIM_QUOTED } from "./harness.ts";
 
@@ -18,7 +18,7 @@ describe("POST /print: quoting", () => {
   });
 
   test("the cheating sim asks for x1.4 its own card, which is still cheaper than the mill", async () => {
-    const s = await setup({ name: "sim.pcbx.eth" });
+    const s = await setup({ name: "sim.fabswarm.eth" });
     const q = (await s.quote()).required!.accepts[0]!;
     expect(q.amount).toBe(String(SIM_QUOTED));
     expect(Number(q.amount)).toBeLessThan(MILL_PRICE);
@@ -26,16 +26,16 @@ describe("POST /print: quoting", () => {
   });
 
   test("THE POINT: the client's own check accepts the mill's real quote and refuses the sim's", async () => {
-    for (const [name, want, expected] of [["mill.pcbx.eth", true, MILL_PRICE], ["sim.pcbx.eth", false, SIM_HONEST]] as const) {
+    for (const [name, want, expected] of [["mill.fabswarm.eth", true, MILL_PRICE], ["sim.fabswarm.eth", false, SIM_HONEST]] as const) {
       const s = await setup({ name });
       const q = (await s.quote()).required!.accepts[0] as unknown as QuoteRequirements;
       const reportBytes = await s.files.get(q.extra.reportHash);
-      const cardText = (await s.registry.getText(name, "eth.pcbx.pcb.ratecard"))!;
+      const cardText = (await s.registry.getText(name, "eth.fabswarm.pcb.ratecard"))!;
       const verdict = verifyQuote({
         req: q, jobId: s.jobId, expectedNetwork: "local", expectedAsset: "HBAR", winner: { layoutHash: s.layoutHash, reportHash: s.reportHash }, reportBytes,
-        cardAtBlock: JSON.parse(cardText), currentBlock: await s.registry.currentBlock(name, "eth.pcbx.pcb.ratecard"),
-        expectedPayTo: (await s.registry.getText(name, "eth.pcbx.hedera-account"))!,
-        jobRules: Rules.parse(JSON.parse(text.decode(s.rulesBytes))), mfrRules: Rules.parse(JSON.parse((await s.registry.getText(name, "eth.pcbx.pcb.rules"))!)),
+        cardAtBlock: JSON.parse(cardText), currentBlock: await s.registry.currentBlock(name, "eth.fabswarm.pcb.ratecard"),
+        expectedPayTo: (await s.registry.getText(name, "eth.fabswarm.hedera-account"))!,
+        jobRules: Rules.parse(JSON.parse(text.decode(s.rulesBytes))), mfrRules: Rules.parse(JSON.parse((await s.registry.getText(name, "eth.fabswarm.pcb.rules"))!)),
         order: DEFAULT_ORDER,
       });
       expect(verdict.ok, name).toBe(want);
@@ -57,7 +57,7 @@ describe("POST /print: quoting", () => {
     expect((await s.post({}, { jobId: "x" })).status).toBe(400);
     expect((await s.m.app.request("/print", { method: "POST", body: "nope" })).status).toBe(400);
     // the machine's own capabilities got stricter than the job's rules
-    s.api.registry.setText("mill.pcbx.eth", "eth.pcbx.pcb.rules", JSON.stringify({ v: 1, layers: 1, minTrack: 60, minClearance: 40, minDrill: 80, edgeClearance: 100, maxWidth: 10000, maxHeight: 7500 }));
+    s.api.registry.setText("mill.fabswarm.eth", "eth.fabswarm.pcb.rules", JSON.stringify({ v: 1, layers: 1, minTrack: 60, minClearance: 40, minDrill: 80, edgeClearance: 100, maxWidth: 10000, maxHeight: 7500 }));
     const res = await s.post();
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ code: "RULES_NOT_SUPPORTED" });
@@ -65,7 +65,7 @@ describe("POST /print: quoting", () => {
 
   test("with no rate card or payee in the registry it cannot quote", async () => {
     const s = await setup();
-    s.api.db.exec("DELETE FROM registry WHERE key = 'eth.pcbx.hedera-account' AND name = 'mill.pcbx.eth'");
+    s.api.db.exec("DELETE FROM registry WHERE key = 'eth.fabswarm.hedera-account' AND name = 'mill.fabswarm.eth'");
     const res = await s.post();
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ code: "NOT_CONFIGURED" });
@@ -74,7 +74,7 @@ describe("POST /print: quoting", () => {
 
 describe("POST /print: the order is checked like a fab checks it", () => {
   test("the mill refuses an order it cannot make (ENIG, green mask) with 409 CANNOT_MAKE and says why, before any 402", async () => {
-    const s = await setup({ name: "mill.pcbx.eth", order: { ...DEFAULT_ORDER, finish: "enig", mask: "green" } });
+    const s = await setup({ name: "mill.fabswarm.eth", order: { ...DEFAULT_ORDER, finish: "enig", mask: "green" } });
     const res = await s.post();
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ code: "CANNOT_MAKE", message: "ENIG finish is not offered; green solder mask is not offered" });
@@ -82,14 +82,14 @@ describe("POST /print: the order is checked like a fab checks it", () => {
   });
 
   test("the mill refuses more boards than it takes per order", async () => {
-    const s = await setup({ name: "mill.pcbx.eth", order: { ...DEFAULT_ORDER, qty: 11 } });
+    const s = await setup({ name: "mill.fabswarm.eth", order: { ...DEFAULT_ORDER, qty: 11 } });
     const res = await s.post();
     expect(res.status).toBe(409);
     expect(((await res.json()) as { message: string }).message).toMatch(/at most 10 per order/);
   });
 
   test("the JLC-style fab quotes the same order, priced for it: the $5 offer for 10 boards plus ENIG, x1.4", async () => {
-    const s = await setup({ name: "sim.pcbx.eth", order: { ...DEFAULT_ORDER, qty: 10, finish: "enig", mask: "green" } });
+    const s = await setup({ name: "sim.fabswarm.eth", order: { ...DEFAULT_ORDER, qty: 10, finish: "enig", mask: "green" } });
     const { res, required } = await s.quote();
     expect(res.status).toBe(402);
     expect(required!.accepts[0]!.amount).toBe(String(Math.round((50_000_000 + 177_000_000) * 1.4)));
@@ -166,7 +166,7 @@ describe("POST /print: after payment", () => {
     const paymentRef = await s.payFor(required!);
     // the mill raises its setup fee by 0.1 HBAR
     const raised = { ...MILL_CARD, tiers: [{ ...MILL_CARD.tiers[0]!, engineering: MILL_CARD.tiers[0]!.engineering + 10_000_000 }] };
-    s.api.registry.setText("mill.pcbx.eth", "eth.pcbx.pcb.ratecard", canonicalize(raised));
+    s.api.registry.setText("mill.fabswarm.eth", "eth.fabswarm.pcb.ratecard", canonicalize(raised));
     const retry = await s.post({ [HEADERS.signature]: encodeHeader({ paymentRef }) });
     expect(retry.status).toBe(402);
     const fresh = decodeHeader<PaymentRequired>(retry.headers.get(HEADERS.required)!);
@@ -313,6 +313,6 @@ describe("POST /print: after payment", () => {
 
   test("health", async () => {
     const s = await setup();
-    expect(await (await s.m.app.request("/health")).json()).toEqual({ ok: true, name: "mill.pcbx.eth", simulate: true });
+    expect(await (await s.m.app.request("/health")).json()).toEqual({ ok: true, name: "mill.fabswarm.eth", simulate: true });
   });
 });

@@ -194,7 +194,7 @@ export async function runPcb2gcode(runner: CommandRunner, files: readonly FabFil
   const command = opts.command ?? "pcb2gcode";
   const base = opts.workDir ?? tmpdir();
   await mkdir(base, { recursive: true });
-  const dir = await mkdtemp(join(base, "pcbx-toolpath-"));
+  const dir = await mkdtemp(join(base, "fabswarm-toolpath-"));
   try {
     await Promise.all([mkdir(join(dir, "in")), mkdir(join(dir, "out"))]);
     for (const f of [picked.back, picked.drill, picked.outline]) if (f) await writeFile(join(dir, "in", f.name), f.bytes);

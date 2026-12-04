@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@pcbx/adapter-evm/testing";
+import { ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@fabswarm/adapter-evm/testing";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
@@ -18,7 +18,7 @@ let anvil: Anvil;
 let contract: string;
 let home: string;
 beforeAll(async () => {
-  home = mkdtempSync(join(tmpdir(), "pcbx-kit-chain-"));
+  home = mkdtempSync(join(tmpdir(), "fabswarm-kit-chain-"));
   anvil = await startAnvil();
   contract = (await deployJobBoard({ rpcUrl: anvil.rpcUrl, deployer: privateKeyToAccount(ANVIL_KEYS[0]!), verifier: privateKeyToAccount(ANVIL_KEYS[3]!).address })).address;
 });

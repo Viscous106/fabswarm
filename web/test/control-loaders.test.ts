@@ -6,18 +6,18 @@ import { CLIENT } from "./fixtures/addresses.ts";
 import { fakeApi } from "./fixtures/fakeApi.ts";
 import { T0 } from "./fixtures/jobs.ts";
 
-const cfg = { rootName: "pcbx.eth", apiUrl: "http://api.test" };
+const cfg = { rootName: "fabswarm.eth", apiUrl: "http://api.test" };
 
 describe("createControlLoaders.loadOverview", () => {
   it("gathers the health strip's targets, designer activity, recent jobs and the client's balance", async () => {
     const seen: string[] = [];
     const loaders = createControlLoaders(fakeApi(undefined, []), cfg, async (u) => (seen.push(String(u)), new Response("{}")));
     const o = await loaders.loadOverview({ nowSec: T0 + 100, clientAddress: CLIENT });
-    expect(o.services.map((s) => [s.id, s.up])).toEqual([["api", true], ["verifier.pcbx.eth", true], ["mill.pcbx.eth", true], ["sim.pcbx.eth", true]]);
-    expect(o.services.find((s) => s.id === "sim.pcbx.eth")?.simulated).toBe(true);
+    expect(o.services.map((s) => [s.id, s.up])).toEqual([["api", true], ["verifier.fabswarm.eth", true], ["mill.fabswarm.eth", true], ["sim.fabswarm.eth", true]]);
+    expect(o.services.find((s) => s.id === "sim.fabswarm.eth")?.simulated).toBe(true);
     expect(seen).toContain("http://localhost:8791/health"); // the registry's endpoint for the mill
     expect(seen).toContain("http://api.test/health");
-    expect(o.designers.map((d) => d.name)).toEqual(["d1.pcbx.eth", "d2.pcbx.eth", "d3.pcbx.eth"]);
+    expect(o.designers.map((d) => d.name)).toEqual(["d1.fabswarm.eth", "d2.fabswarm.eth", "d3.fabswarm.eth"]);
     expect(o.recentJobs.map((j) => j.jobId)).toEqual([3, 2, 1]);
     expect(o.clientBalance).toBe(1_232_360_000);
     expect(o.lastSeq).toBeGreaterThan(0);
@@ -29,7 +29,7 @@ describe("createControlLoaders.loadOverview", () => {
       return new Response("{}");
     });
     const o = await loaders.loadOverview({ nowSec: T0, clientAddress: CLIENT });
-    expect(o.services.find((s) => s.id === "mill.pcbx.eth")).toMatchObject({ up: false });
+    expect(o.services.find((s) => s.id === "mill.fabswarm.eth")).toMatchObject({ up: false });
     expect(o.services.find((s) => s.id === "api")).toMatchObject({ up: true });
   });
 });
@@ -40,7 +40,7 @@ describe("env file and kit home", () => {
     expect(envFileCandidates({}, "/repo/web")).toEqual([join("/repo/web", ".env.local"), join(dirname(resolve("/repo/web")), ".env.local")]);
   });
 
-  it("the kit home is PCBX_KIT_HOME, never the default ~/.pcbx-kit, and otherwise a fresh temp directory", () => {
+  it("the kit home is PCBX_KIT_HOME, never the default ~/.fabswarm-kit, and otherwise a fresh temp directory", () => {
     expect(kitHomeFor({ PCBX_KIT_HOME: "/data/kit" }, () => "/tmp/made")).toBe("/data/kit");
     expect(kitHomeFor({}, () => "/tmp/made")).toBe("/tmp/made");
     expect(kitHomeFor({ PCBX_KIT_HOME: "  " }, () => "/tmp/made")).toBe("/tmp/made");

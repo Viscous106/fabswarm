@@ -7,8 +7,8 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HEDERA_UNITS, LOCAL_DEV_CHAIN_IDS, NATIVE_UNITS, SCALED_UNITS } from "@pcbx/adapter-evm";
-import { ANVIL_KEYS, deployJobBoard, startAnvil, testClients, type Anvil } from "@pcbx/adapter-evm/testing";
+import { HEDERA_UNITS, LOCAL_DEV_CHAIN_IDS, NATIVE_UNITS, SCALED_UNITS } from "@fabswarm/adapter-evm";
+import { ANVIL_KEYS, deployJobBoard, startAnvil, testClients, type Anvil } from "@fabswarm/adapter-evm/testing";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { FUNDING } from "../src/chain-setup.ts";
@@ -19,7 +19,7 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const ADDR = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const goodEnv = { PCBX_CHAIN_RPC_URL: "https://testnet.hashio.io/api", PCBX_JOBBOARD_ADDRESS: ADDR, PCBX_CHAIN_START_BLOCK: "123", PCBX_CHAIN_UNITS: "hedera" };
 const envText = generateEnv();
-const actors = () => parseActors(parseEnv(envText), "pcbx.eth");
+const actors = () => parseActors(parseEnv(envText), "fabswarm.eth");
 const problems = (env: Record<string, string | undefined>): string[] => {
   try {
     parseExternalEnv(env);
@@ -410,7 +410,7 @@ describe("rpcFailure", () => {
 });
 
 describe("the command line and scripts/demo.sh", () => {
-  const dir = mkdtempSync(join(tmpdir(), "pcbx-external-"));
+  const dir = mkdtempSync(join(tmpdir(), "fabswarm-external-"));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
   const bashTest = process.platform === "win32" ? test.skip : test; // demo.sh is a bash script
   const envFile = join(dir, "env");

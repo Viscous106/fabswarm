@@ -2,7 +2,7 @@
 // This is NOT x402: there is no facilitator and no signed authorization; the buyer sends the value itself and the
 // seller reads the receipt. Real x402 settlement on Hedera needs the facilitator (x402.org / Blocky402), which
 // this environment cannot reach.
-import { canonicalBytes, hashJson, RemoteError, type Address, type PaymentRequirements } from "@pcbx/core";
+import { canonicalBytes, hashJson, RemoteError, type Address, type PaymentRequirements } from "@fabswarm/core";
 import { toHex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";

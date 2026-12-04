@@ -1,4 +1,4 @@
-"""Build library/pcbx.pretty from KiCad's stock footprints, one file per manifest entry, named by its pcbx name.
+"""Build library/fabswarm.pretty from KiCad's stock footprints, one file per manifest entry, named by its fabswarm name.
 Run at image build time against the pinned KiCad, so the library (and its hash) is reproducible."""
 import json
 import re
@@ -11,7 +11,7 @@ STOCK = Path("/usr/share/kicad/footprints")
 
 def main(root: Path) -> int:
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    out = root / "pcbx.pretty"
+    out = root / "fabswarm.pretty"
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     for name, src in sorted(manifest.items()):

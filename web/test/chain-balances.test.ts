@@ -3,7 +3,7 @@ import { createPublicClient, createWalletClient, http, parseEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ANVIL_KEYS, startAnvil, type Anvil } from "@pcbx/adapter-evm/testing";
+import { ANVIL_KEYS, startAnvil, type Anvil } from "@fabswarm/adapter-evm/testing";
 import { chainBalancesFrom, chainBalancesFromEnv, ChainBalanceError } from "../lib/chainBalances.ts";
 import { createLoaders } from "../lib/loaders.ts";
 import { fakeApi, fakeData } from "./fixtures/fakeApi.ts";
@@ -50,7 +50,7 @@ describe("loadFlow in chain mode with a balance reader", () => {
   it("asks for the escrow and every party in the flow, names them, keeps the escrow even when empty, largest first", async () => {
     let asked: string[] = [];
     const page = await createLoaders(chainApi(), {
-      publicApiUrl: "http://x", rootName: "pcbx.eth",
+      publicApiUrl: "http://x", rootName: "fabswarm.eth",
       chainBalances: async (addrs) => {
         asked = addrs;
         return { block: 7, balances: [...new Set(addrs.map((a) => a.toLowerCase()))].map((a, i) => ({ address: a, balance: a === CONTRACT ? 0 : 1000 * (i + 1), exact: true })) };
@@ -65,7 +65,7 @@ describe("loadFlow in chain mode with a balance reader", () => {
     expect(page.chainBalancesNote).toBeNull();
   });
   it("a node failure becomes a note on the page, not an error", async () => {
-    const page = await createLoaders(chainApi(), { publicApiUrl: "http://x", rootName: "pcbx.eth", chainBalances: async () => { throw new ChainBalanceError("the chain node did not answer the balance query"); } }).loadFlow();
+    const page = await createLoaders(chainApi(), { publicApiUrl: "http://x", rootName: "fabswarm.eth", chainBalances: async () => { throw new ChainBalanceError("the chain node did not answer the balance query"); } }).loadFlow();
     expect(page.chainBalances).toBeNull();
     expect(page.chainBalancesNote).toMatch(/did not answer/);
   });

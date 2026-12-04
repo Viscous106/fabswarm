@@ -42,10 +42,10 @@ def apply_rules(board, rules: dict) -> None:
 def write_dru(rules: dict, path: Path) -> None:
     path.write_text(
         "(version 1)\n"
-        f'(rule "pcbx_track_width" (constraint track_width (min {_mm(rules["minTrack"])})))\n'
-        f'(rule "pcbx_clearance" (constraint clearance (min {_mm(rules["minClearance"])})))\n'
-        f'(rule "pcbx_hole_size" (constraint hole_size (min {_mm(rules["minDrill"])})))\n'
-        f'(rule "pcbx_edge_clearance" (constraint edge_clearance (min {_mm(rules["edgeClearance"])})))\n',
+        f'(rule "fabswarm_track_width" (constraint track_width (min {_mm(rules["minTrack"])})))\n'
+        f'(rule "fabswarm_clearance" (constraint clearance (min {_mm(rules["minClearance"])})))\n'
+        f'(rule "fabswarm_hole_size" (constraint hole_size (min {_mm(rules["minDrill"])})))\n'
+        f'(rule "fabswarm_edge_clearance" (constraint edge_clearance (min {_mm(rules["edgeClearance"])})))\n',
         encoding="utf-8",
     )
 
@@ -113,7 +113,7 @@ def build_board(draft: dict, rules: dict, placement: dict, outdir: str) -> str:
         fp = add_footprint(board, p["fp"], q["rot"], q["side"])
         fp.SetReference(p["ref"])
         fp.SetValue(p["fp"])
-        fp.SetFPID(pcbnew.LIB_ID("pcbx", p["fp"]))
+        fp.SetFPID(pcbnew.LIB_ID("fabswarm", p["fp"]))
         fp.SetPosition(pcbnew.VECTOR2I_MM(q["x"] / 100, q["y"] / 100))
         fps[p["ref"]] = fp
 

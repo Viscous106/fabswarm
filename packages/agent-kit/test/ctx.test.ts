@@ -21,7 +21,7 @@ describe("createCtx", () => {
       apiUrl: "http://api.test", key: KEY_CLIENT, home: tmpDir(),
       fetch: ((u: string, i?: RequestInit) => (seen.push(String(u)), s.fetch(u, i))) as typeof fetch, now: () => 1000,
     });
-    expect(await c.ports.registry.getText("pcbx.eth", "eth.pcbx.manufacturers")).toContain("mill.pcbx.eth");
+    expect(await c.ports.registry.getText("fabswarm.eth", "eth.fabswarm.manufacturers")).toContain("mill.fabswarm.eth");
     expect(seen).toEqual([expect.stringContaining("http://api.test/registry/")]);
     expect(c.budget.fault).toBeNull();
   });

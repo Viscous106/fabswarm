@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import {
   commitment, hashBytes, hashJson, PaymentRequirements, Draft, Report, Rules,
   type Hex, type JobView, type PaymentRequirements as Requirements,
-} from "@pcbx/core";
+} from "@fabswarm/core";
 import { instanceKey, jobFingerprint } from "./budget.ts";
 import { assetOf, lowerAddress, networkOf, type KitCtx } from "./ctx.ts";
 import { askForQuote, purchase, type Quoted } from "./paid.ts";
@@ -109,7 +109,7 @@ export async function requestVerification(ctx: KitCtx, jobId: number): Promise<{
   // to the registry's published price and the payee equal to the registry's account for the verifier.
   const quote = async (): Promise<Quoted> => {
     const raw = await askForQuote(ctx, VERIFIER_NAME, url, body);
-    const [price, payee] = [await ctx.ports.registry.getText(VERIFIER_NAME, "eth.pcbx.verifier.price"), await ctx.ports.registry.getText(VERIFIER_NAME, K.payee)];
+    const [price, payee] = [await ctx.ports.registry.getText(VERIFIER_NAME, "eth.fabswarm.verifier.price"), await ctx.ports.registry.getText(VERIFIER_NAME, K.payee)];
     const req = PaymentRequirements.safeParse(raw);
     const problems: string[] = [];
     if (!req.success) problems.push("malformed requirement");

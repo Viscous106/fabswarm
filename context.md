@@ -32,7 +32,7 @@ for pre-existing work to be disclosed).
 with `PaymentVerifierPort`, and `RegistryPort`), and the local versions already use the final data shapes. Those are:
 - keccak hashes and ABI commitments;
 - tinybars;
-- ENS-style record keys (`eth.pcbx.*`);
+- ENS-style record keys (`eth.fabswarm.*`);
 - 402-shaped quotes with x402 v2 header names;
 - versioned rate-card history.
 
@@ -52,7 +52,7 @@ with `PaymentVerifierPort`, and `RegistryPort`), and the local versions already 
   - the sim's own card gives 0.3882, but it quotes 0.54348 (×1.4).
 - **Hedera stays the chain, but its published prizes don't fit us** (Most Profitable Agent needs outside revenue;
   Smartest DeFi Agent needs a DeFi action). So we aim at the finalist round and ENS. Prize add-ons wait for phase 5.
-- **Working name in code: `pcbx`**, until the real name is chosen; renaming is a search-and-replace. The diagrams say
+- **Working name in code: `fabswarm`**, until the real name is chosen; renaming is a search-and-replace. The diagrams say
   `<project>`.
 - **No partner-prize work** until the core flow works.
 
@@ -71,7 +71,7 @@ with `PaymentVerifierPort`, and `RegistryPort`), and the local versions already 
    side it cuts, minutes per board, and how it takes a job. Then update the HLD and regenerate the tagged diagrams.
 4. **The machine PC** (A2): x86 or ARM, and whether it can stay online behind a tunnel through judging.
 5. **Teammate:** confirmed and staked? Strongest skills? That decides the H/W track split.
-6. **Project name** (this becomes `<name>.eth` and replaces `pcbx`), **hosting** (A6), and **which LLM** the
+6. **Project name** (this becomes `<name>.eth` and replaces `fabswarm`), **hosting** (A6), and **which LLM** the
    LLM-guided designer uses (A5).
 7. **Execution method** for the plan: subagent-driven (recommended) or native.
 

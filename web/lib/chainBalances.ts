@@ -3,10 +3,10 @@
 // Server-only: the RPC URL can carry an API key, so it never reaches a page, a log line or an error message.
 //
 // Units: eth_getBalance answers in the chain's RPC units (wei on anvil, weibars on Hedera). They are converted to the same
-// port units the API uses (tinybars), with the same rule as every service (@pcbx/adapter-evm checkUnitsForChain), using the
+// port units the API uses (tinybars), with the same rule as every service (@fabswarm/adapter-evm checkUnitsForChain), using the
 // units the API itself reports in /health. A balance that is not a whole number of port units (anvil gas costs in plain wei)
 // is rounded down and marked inexact, never silently.
-import { checkUnitsForChain, unitsByName } from "@pcbx/adapter-evm";
+import { checkUnitsForChain, unitsByName } from "@fabswarm/adapter-evm";
 import { createPublicClient, http, type PublicClient } from "viem";
 import type { ChainInfo } from "./api.ts";
 

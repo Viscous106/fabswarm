@@ -5,7 +5,7 @@
 //
 // `cheat` exists for the demo only: the SIMULATED manufacturer publishes an honest breakdown but charges
 // cheat x the total. Honest manufacturers pass 1.
-import { hashJson, price, type Hex, type Order, type QuoteRequirements, type RateCard, type Report, type Rules } from "@pcbx/core";
+import { hashJson, price, type Hex, type Order, type QuoteRequirements, type RateCard, type Report, type Rules } from "@fabswarm/core";
 
 export interface QuoteInput {
   jobId: number;

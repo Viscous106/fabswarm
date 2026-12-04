@@ -2,15 +2,15 @@
 // accepts). This is how a manufacturer publishes a new rate card: the old one stays in the history, and from the next
 // block on every quote must name the new block.
 //
-//   pnpm ens:publish -- mill eth.pcbx.pcb.ratecard @card.json            simulate (no gas, nothing sent)
-//   pnpm ens:publish -- mill eth.pcbx.pcb.ratecard @card.json --send     send, signed by PCBX_KEY_MILL
+//   pnpm ens:publish -- mill eth.fabswarm.pcb.ratecard @card.json            simulate (no gas, nothing sent)
+//   pnpm ens:publish -- mill eth.fabswarm.pcb.ratecard @card.json --send     send, signed by PCBX_KEY_MILL
 //
-// The key may be given in the app's spelling (eth.pcbx.*) or the ENS one (eth.fabswarm.*). Rate cards and rules are
+// The key may be given in the app's spelling (eth.fabswarm.*) or the ENS root's (eth.<root label>.*). Rate cards and rules are
 // checked against core's schemas and written as canonical JSON, the bytes the quote check hashes.
 // Env: PCBX_KEY_<AGENT>, PCBX_ENS_ROOT (fabswarm.eth), PCBX_ENS_RPC_URL.
 import { readFileSync } from "node:fs";
-import { DEFAULT_SEPOLIA_RPC, dns, mapKey, mapName, SEPOLIA, setupAbi, universalResolverAbi } from "@pcbx/adapter-ens";
-import { canonicalize, RateCard, Rules } from "@pcbx/core";
+import { DEFAULT_SEPOLIA_RPC, dns, mapKey, mapName, SEPOLIA, setupAbi, universalResolverAbi } from "@fabswarm/adapter-ens";
+import { canonicalize, RateCard, Rules } from "@fabswarm/core";
 import { createPublicClient, createWalletClient, encodeFunctionData, formatEther, http, type PublicClient, zeroAddress } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "viem/chains";
@@ -47,8 +47,8 @@ export interface PublishInput {
 
 // Finds the agent's resolver, builds the setText and simulates it from the agent's address.
 export async function preparePublish(i: PublishInput): Promise<{ name: string; key: string; resolver: Hex; data: Hex; current: string | null }> {
-  const alias = { fromRoot: "pcbx.eth", toRoot: i.root, fromKeyPrefix: "eth.pcbx.", toKeyPrefix: `eth.${i.root.split(".")[0]}.` };
-  const name = mapName(`${i.agent}.pcbx.eth`, alias);
+  const alias = { fromRoot: "fabswarm.eth", toRoot: i.root, fromKeyPrefix: "eth.fabswarm.", toKeyPrefix: `eth.${i.root.split(".")[0]}.` };
+  const name = mapName(`${i.agent}.fabswarm.eth`, alias);
   const key = mapKey(i.key, alias);
   const [resolver] = await i.client.readContract({ address: SEPOLIA.UniversalResolver, abi: universalResolverAbi, functionName: "findResolver", args: [dns(name)] });
   if (resolver === zeroAddress) throw new PublishError(`${name} has no resolver: run \`pnpm ens:setup -- --send\` first`);

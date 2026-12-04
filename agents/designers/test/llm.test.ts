@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
-import { canonicalBytes } from "@pcbx/core";
+import { canonicalBytes } from "@fabswarm/core";
 import { checkPlacement, Placement, type Sizes } from "../src/llm.ts";
 import { designOnce } from "../src/strategies.ts";
 import { argOf, fail, fakePipeline, ok } from "./fake.ts";
@@ -22,7 +22,7 @@ const good = { v: 1, board: { width: 990, height: 1380 }, parts: [part("J1", 310
 const answer = (o: unknown) => JSON.stringify(o);
 
 const D1 = "0x00000000000000000000000000000000000000d1";
-const dir = () => mkdtempSync(join(tmpdir(), "pcbx-llm-"));
+const dir = () => mkdtempSync(join(tmpdir(), "fabswarm-llm-"));
 const sizesCall = () => ({ sizes: () => ok(JSON.stringify(sizes)) });
 
 interface Req { url: string; init: RequestInit; body: { model: string; messages: { role: string; content: string }[]; response_format: unknown; temperature: number } }
@@ -42,7 +42,7 @@ const run = (answers: (string | Response | Error)[], over: Parameters<typeof fak
   const llm = llmFetch(answers);
   const w = dir();
   const result = designOnce("llm", draft, rules, w, {
-    runPipeline: p.run, image: "pcbx-pipeline:test", jobId: 7, designer: D1,
+    runPipeline: p.run, image: "fabswarm-pipeline:test", jobId: 7, designer: D1,
     llm: { baseUrl: "http://llm.test/v1/", model: "test-model", apiKey: "sekret", fetch: llm.f },
   });
   return { p, llm, w, result };

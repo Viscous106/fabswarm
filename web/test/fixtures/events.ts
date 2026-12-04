@@ -1,6 +1,6 @@
 // The event log for the two jobs in jobs.ts, in the order the API appends them. Note the API appends a job's
 // Payment (bounty, award, refund) BEFORE the JobPosted / Finalized / Refunded event of the same call.
-import type { BoardEvent, BoardEventType } from "@pcbx/core";
+import type { BoardEvent, BoardEventType } from "@fabswarm/core";
 import {
   CLIENT, D1, D2, D3, DRAFT_HASH, LAYOUT_D1, LAYOUT_D2, LAYOUT_D3, MILL, PHOTO_HASH, REPORT_D1, REPORT_D2, REPORT_D3, RULES_HASH,
   SIGNATURE_MILL, SIGNATURE_SIM, SIM, VERIFIER,
@@ -37,11 +37,11 @@ export const EVENTS: BoardEvent[] = [
   pay(1, 31, "L-6", "escrow:job:1", D3, 500_000_000, "award"),
   ev("Finalized", 1, 31, { winner: D3, bounty: 500_000_000, caller: CLIENT }),
   ev("QuoteLog", 1, 40, {
-    jobId: 1, manufacturer: "sim.pcbx.eth", ok: false, amount: "54348000", expected: 38_820_000, reasons: ["AMOUNT"], signer: CLIENT,
+    jobId: 1, manufacturer: "sim.fabswarm.eth", ok: false, amount: "54348000", expected: 38_820_000, reasons: ["AMOUNT"], signer: CLIENT,
     ts: T0 + 40, signature: SIGNATURE_SIM,
   }),
   ev("QuoteLog", 1, 41, {
-    jobId: 1, manufacturer: "mill.pcbx.eth", ok: true, amount: "67640000", expected: 67_640_000, reasons: [], signer: CLIENT,
+    jobId: 1, manufacturer: "mill.fabswarm.eth", ok: true, amount: "67640000", expected: 67_640_000, reasons: [], signer: CLIENT,
     ts: T0 + 41, signature: SIGNATURE_MILL,
   }),
   pay(1, 42, "L-7", CLIENT, MILL, 67_640_000, "402-payment"),

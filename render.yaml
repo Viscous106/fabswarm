@@ -2,7 +2,7 @@
 # through a tunnel (see docs/HOSTING.md). UNVERIFIED: never deployed; the first deploy will show what needs adjusting.
 services:
   - type: web
-    name: pcbx-web
+    name: fabswarm-web
     runtime: node
     plan: free
     # Monorepo: install only what the website needs, then build and start it.

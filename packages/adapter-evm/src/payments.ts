@@ -8,7 +8,7 @@
 //            { jobId, quoteHash: hashJson(req) } that LedgerPayments puts on a ledger transfer;
 //   verify = read the transaction and its receipt: success, to == payTo, value == amount, calldata == memo,
 //            enough confirmations, right network, and a reference never accepted for other requirements.
-import { canonicalBytes, hashJson, type Address, type PaymentRequirements, type PaymentsPort, type PaymentVerifierPort } from "@pcbx/core";
+import { canonicalBytes, hashJson, type Address, type PaymentRequirements, type PaymentsPort, type PaymentVerifierPort } from "@fabswarm/core";
 import { isAddress, toHex, type Hex } from "viem";
 import { makeClients, type ChainConfig, type Clients } from "./clients.ts";
 import { ChainError, toRemoteError } from "./errors.ts";

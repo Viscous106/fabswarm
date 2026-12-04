@@ -1,4 +1,4 @@
-// Start the market API: `pnpm -F @pcbx/api start`.
+// Start the market API: `pnpm -F @fabswarm/api start`.
 // Env: PORT (8787), PCBX_DB (data/api.sqlite; data/api-chain.sqlite in chain mode), PCBX_DEV_FAUCET=1 to enable
 // /ledger/faucet, PCBX_OPERATOR_TOKEN to allow registry writes over HTTP,
 // PCBX_HOST (127.0.0.1: the API has no authentication, keep it local), PCBX_VERIFIER_ADDRESS (required) = the only address allowed to post scores.
@@ -75,7 +75,7 @@ if (chain) {
 // The phase-1 API has no authentication (anyone may move ledger funds or post scores), so it listens on localhost only
 // unless PCBX_HOST says otherwise. Do not expose it to a network you do not trust.
 const hostname = process.env.PCBX_HOST ?? "127.0.0.1";
-serve({ fetch: app.fetch, port, hostname }, (info) => console.log(`pcbx api listening on http://localhost:${info.port} (db: ${dbPath})`));
+serve({ fetch: app.fetch, port, hostname }, (info) => console.log(`fabswarm api listening on http://localhost:${info.port} (db: ${dbPath})`));
 // Chain mode: the indexer starts only now that the API listens (so `pnpm seed` can write the payees) and, unless the registry
 // already has them, once it does or PCBX_CHAIN_INDEX_WAIT_SECONDS (default 120) has passed. See chain/startup.ts.
 if (chain && chainMode) {

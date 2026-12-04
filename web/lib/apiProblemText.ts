@@ -30,7 +30,7 @@ export function describeApiProblem(p: ApiProblem): ProblemText {
 
   if (h.kind === "other") {
     return {
-      title: `Something else is answering at ${p.apiUrl}: it is not the pcbx API`,
+      title: `Something else is answering at ${p.apiUrl}: it is not the fabswarm API`,
       body: [
         ...(answered ? [answered] : []),
         `GET ${p.apiUrl}/health answered HTTP ${h.status}, not the market API's { ok: true }. Another program is probably using that port, or PCBX_API_URL points at the wrong place.`,
@@ -38,7 +38,7 @@ export function describeApiProblem(p: ApiProblem): ProblemText {
       ],
       commands: [
         `PCBX_API_PORT=${FREE_PORT} make demo`,
-        `# or the two by hand:\nPORT=${FREE_PORT} PCBX_DEV_FAUCET=1 PCBX_VERIFIER_ADDRESS=${VERIFIER} pnpm -F @pcbx/api start\nPCBX_API_URL=http://localhost:${FREE_PORT} pnpm -F web dev`,
+        `# or the two by hand:\nPORT=${FREE_PORT} PCBX_DEV_FAUCET=1 PCBX_VERIFIER_ADDRESS=${VERIFIER} pnpm -F @fabswarm/api start\nPCBX_API_URL=http://localhost:${FREE_PORT} pnpm -F web dev`,
       ],
     };
   }
@@ -68,6 +68,6 @@ export function describeApiProblem(p: ApiProblem): ProblemText {
       "Nothing answered there. Start it, then reload. This page reads everything live from it.",
       "Using another address or port? Start this site with PCBX_API_URL set to it (make demo does this for you).",
     ],
-    commands: [`PCBX_DEV_FAUCET=1 PCBX_VERIFIER_ADDRESS=${VERIFIER} pnpm -F @pcbx/api start`],
+    commands: [`PCBX_DEV_FAUCET=1 PCBX_VERIFIER_ADDRESS=${VERIFIER} pnpm -F @fabswarm/api start`],
   };
 }

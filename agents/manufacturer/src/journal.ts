@@ -8,7 +8,7 @@
 //   failed-before-motion
 //            the print failed and the driver reported that NO G-code was ever sent (the toolpath was refused, a port did not open,
 //            the operator never armed): the board is untouched. Not retried automatically. An operator who has looked at the bed
-//            releases it with `pnpm -F @pcbx/manufacturer journal release <jobId> --bed-checked` (with the agent stopped: the
+//            releases it with `pnpm -F @fabswarm/manufacturer journal release <jobId> --bed-checked` (with the agent stopped: the
 //            journal lock guarantees it), which removes the entry so the paid job can print again.
 //
 // States only move forward. Every change is an atomic replace of the whole file: write a temp file, fsync it, rename it over the
@@ -181,7 +181,7 @@ export class PrintJournal {
     this.advance(jobId, "done", { doneAt: this.now(), photoHash });
   }
 
-  // The print failed and the driver proved nothing moved (see @pcbx/machine motionOf). Only from `started`.
+  // The print failed and the driver proved nothing moved (see @fabswarm/machine motionOf). Only from `started`.
   failedBeforeMotion(jobId: number, error: string): void {
     if (!/^[A-Z][A-Z0-9_]{1,40}$/.test(error)) throw new JournalError("ILLEGAL", `job ${jobId}: the failure code must be an UPPER_CASE code`);
     const cur = this.data.jobs[String(jobId)];

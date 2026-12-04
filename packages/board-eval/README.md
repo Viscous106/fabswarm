@@ -1,4 +1,4 @@
-# @pcbx/board-eval: rank the designers' boards
+# @fabswarm/board-eval: rank the designers' boards
 
 Reads `.kicad_pcb` files directly (no KiCad, no Docker) and ranks designer submissions by size, placement tightness
 and routing. Anyone can run it on the layouts revealed on a job, so a ranking can be checked without trusting us.

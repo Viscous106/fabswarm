@@ -21,7 +21,7 @@ describe("boardRows: what the job board shows for each job", () => {
   });
 
   it("names the winner and the area that won", () => {
-    expect(row(1).winner).toMatchObject({ name: "d3.pcbx.eth", simulated: false });
+    expect(row(1).winner).toMatchObject({ name: "d3.fabswarm.eth", simulated: false });
     expect(row(1).winnerArea).toBe(812);
     expect(row(2).winner).toBeNull();
     expect(row(2).winnerArea).toBeNull();
@@ -33,7 +33,7 @@ describe("boardRows: what the job board shows for each job", () => {
   });
 
   it("shows who was paid for the print, and how much", () => {
-    expect(row(1).printPaid).toMatchObject({ amount: 67_640_000, to: { name: "mill.pcbx.eth" } });
+    expect(row(1).printPaid).toMatchObject({ amount: 67_640_000, to: { name: "mill.fabswarm.eth" } });
     expect(row(2).printPaid).toBeNull();
   });
 

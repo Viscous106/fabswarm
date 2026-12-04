@@ -8,9 +8,9 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createServer as createNetServer } from "node:net";
 import { inspect } from "node:util";
-import { HEADERS, decodeHeader, encodeHeader, type PaymentRequired } from "@pcbx/core";
-import { MemoryClaims } from "@pcbx/core/server";
-import { ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@pcbx/adapter-evm/testing";
+import { HEADERS, decodeHeader, encodeHeader, type PaymentRequired } from "@fabswarm/core";
+import { MemoryClaims } from "@fabswarm/core/server";
+import { ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@fabswarm/adapter-evm/testing";
 import { HttpRequestError } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
@@ -137,7 +137,7 @@ describe("main.ts: `resume failed` after a chain read fails", () => {
   test("the failure is logged with its code and neither the RPC URL, its key nor the agent key appears", async () => {
     const free = await new Promise<number>((resolve) => { const s = createNetServer(); s.listen(0, "127.0.0.1", () => { const p = (s.address() as { port: number }).port; s.close(() => resolve(p)); }); });
     const env = { PATH: process.env.PATH ?? "", SystemRoot: process.env.SystemRoot, PCBX_AGENT_KEY: KEY, PCBX_API_URL: "http://127.0.0.1:1", PCBX_CHAIN_RPC_URL: rpcUrl, PCBX_JOBBOARD_ADDRESS: contract } as Record<string, string>;
-    const child: ChildProcess = spawn(process.execPath, [main, "--name", "mill.pcbx.eth", "--simulate", "--port", String(free)], { env, stdio: ["ignore", "pipe", "pipe"] });
+    const child: ChildProcess = spawn(process.execPath, [main, "--name", "mill.fabswarm.eth", "--simulate", "--port", String(free)], { env, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     child.stdout!.on("data", (d: Buffer) => (out += d));
     child.stderr!.on("data", (d: Buffer) => (out += d));

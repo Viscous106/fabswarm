@@ -10,7 +10,7 @@ designers and the verifier use it, so the same image gives the same result.
 - [ ] **H1: image and library.**
   - `FROM kicad/kicad:10.0.8`, plus the **`freerouting-cli` 2.6.0 native binary**. The 2.x JAR needs Java 25.
   - pytest.
-  - The `pcbx.pretty` footprint library from `manifest.json`.
+  - The `fabswarm.pretty` footprint library from `manifest.json`.
   - Canonical-JSON parity with `test-vectors.json`.
 - [ ] **H2: placement and build.**
   - `place --strategy naive|greedy`.
@@ -29,7 +29,7 @@ designers and the verifier use it, so the same image gives the same result.
 - [ ] **H5: `export`.** Gerbers + Excellon drill on the absolute origin, plus `fab/manifest.json`.
 
 ## Provides
-`python3 -m pcbpipe place|build|route|verify|export|version` inside `pcbx-pipeline:dev`. Exact flags are in the plan's
+`python3 -m pcbpipe place|build|route|verify|export|version` inside `fabswarm-pipeline:dev`. Exact flags are in the plan's
 H1–H5 Interfaces blocks.
 
 ## Done when

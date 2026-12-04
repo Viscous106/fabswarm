@@ -6,7 +6,7 @@ const env = { PCBX_AGENT_KEY: KEY };
 
 describe("parseCli", () => {
   test("naive and greedy need only a key", () => {
-    for (const s of ["naive", "greedy"]) expect(parseCli(["--strategy", s], env)).toEqual({ strategy: s, key: KEY, apiUrl: "http://localhost:8787", image: "pcbx-pipeline:dev", workDir: undefined, pollMs: 5000 });
+    for (const s of ["naive", "greedy"]) expect(parseCli(["--strategy", s], env)).toEqual({ strategy: s, key: KEY, apiUrl: "http://localhost:8787", image: "fabswarm-pipeline:dev", workDir: undefined, pollMs: 5000 });
   });
 
   test("llm takes its endpoint from the environment, and the api key is optional", () => {

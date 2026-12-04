@@ -1,5 +1,5 @@
 // Connects a machine driver whose progress callback is fixed when the driver is built (a constructor option, as in
-// @pcbx/machine's GrblMachine) to the per-print context the manufacturer passes to Machine.print. Machine-agnostic: it knows
+// @fabswarm/machine's GrblMachine) to the per-print context the manufacturer passes to Machine.print. Machine-agnostic: it knows
 // nothing about the protocol the driver speaks.
 //
 //   const bridge = progressBridge();

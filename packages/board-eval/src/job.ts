@@ -1,6 +1,6 @@
 // Evaluate every layout revealed on one job: fetch each from the market API by its hash, re-hash the bytes (the API is
 // never trusted), read the board and rank the designers. Names come from the registry's designer list when it has one.
-import { hashBytes } from "@pcbx/core";
+import { hashBytes } from "@fabswarm/core";
 import { evaluateFile, rank, type Entry } from "./evaluate.ts";
 
 type Fetch = (url: string) => Promise<Response>;
@@ -44,7 +44,7 @@ export async function evaluateJob(api: string, jobId: number, opts: { fetch?: Fe
   const base = api.replace(/\/+$/, "");
   const job = await getJson<JobJson>(f, `${base}/jobs/${jobId}`);
   if (!job) throw new Error(`there is no job ${jobId} at ${base}`);
-  const names = await designerNames(f, base, opts.root ?? "pcbx.eth");
+  const names = await designerNames(f, base, opts.root ?? "fabswarm.eth");
 
   const entries = await Promise.all(
     job.reveals.map(async (r) => {

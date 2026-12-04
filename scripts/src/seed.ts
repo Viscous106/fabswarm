@@ -1,5 +1,5 @@
 // `pnpm seed`: make a running phase-1 API ready for the demo, from the keys in the env file.
-//   1. every named actor gets its address (the `addr` record), the payees also eth.pcbx.hedera-account;
+//   1. every named actor gets its address (the `addr` record), the payees also eth.fabswarm.hedera-account;
 //   2. the manufacturers' rate cards and rules are brought up to the seed file's version (registry.seed.json, which a test
 //      keeps equal to core's cards). The API seeds only an empty registry, so a database kept between runs (chain mode
 //      keeps one per chain and contract) would otherwise quote with an old card forever. A changed card is written as a new
@@ -26,7 +26,7 @@ export interface SeedOptions {
 }
 
 // The records `seed` keeps current: every manufacturer's rate card and rules from the seed file.
-export const CARD_KEYS = ["eth.pcbx.pcb.ratecard", "eth.pcbx.pcb.rules"];
+export const CARD_KEYS = ["eth.fabswarm.pcb.ratecard", "eth.fabswarm.pcb.rules"];
 export const cardsOf = (records: { name: string; key: string; value: string }[]) => records.filter((r) => CARD_KEYS.includes(r.key));
 
 export async function seed(o: SeedOptions): Promise<{ name: string; address: string }[]> {
@@ -60,13 +60,13 @@ export async function seed(o: SeedOptions): Promise<{ name: string; address: str
 
   let written = 0;
   const rows: { name: string; address: string }[] = [];
-  // The verifier goes last: the API's chain indexer starts as soon as the verifier's eth.pcbx.hedera-account exists (it
+  // The verifier goes last: the API's chain indexer starts as soon as the verifier's eth.fabswarm.hedera-account exists (it
   // labels payments by payee), so the mill's and the simulated mill's records must already be there.
   const ordered = [...o.actors.filter((a) => a.id !== "verifier"), ...o.actors.filter((a) => a.id === "verifier")];
   for (const a of ordered) {
     if (!a.name) continue;
     if (await put(a.name, "addr", a.address)) written++;
-    if (PAYEES.includes(a.id) && (await put(a.name, "eth.pcbx.hedera-account", a.address))) written++;
+    if (PAYEES.includes(a.id) && (await put(a.name, "eth.fabswarm.hedera-account", a.address))) written++;
     rows.push({ name: a.name, address: a.address });
   }
   log(`registry: ${written} record(s) written, ${rows.length} names have addresses`);
@@ -110,7 +110,7 @@ if (import.meta.main) {
   const env = { ...parseEnv(text), ...(process.env as Record<string, string>) };
   try {
     await seed({
-      apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", token: env.PCBX_OPERATOR_TOKEN ?? "", actors: parseActors(env, env.PCBX_ROOT_NAME ?? "pcbx.eth"),
+      apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", token: env.PCBX_OPERATOR_TOKEN ?? "", actors: parseActors(env, env.PCBX_ROOT_NAME ?? "fabswarm.eth"),
       faucet: !env.PCBX_CHAIN_RPC_URL?.trim(), // chain mode has no faucet: chain-setup.ts funded the actors on the chain
       cards: cardsOf((JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "services", "api", "registry.seed.json"), "utf8")) as { records: { name: string; key: string; value: string }[] }).records),
     });

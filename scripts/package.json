@@ -1,5 +1,5 @@
 {
-  "name": "@pcbx/scripts",
+  "name": "@fabswarm/scripts",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -21,14 +21,14 @@
     "sync": "node src/agent-sync.ts"
   },
   "dependencies": {
-    "@pcbx/adapter-ens": "workspace:*",
-    "@pcbx/agent-kit": "workspace:*",
-    "@pcbx/adapter-evm": "workspace:*",
-    "@pcbx/core": "workspace:*",
+    "@fabswarm/adapter-ens": "workspace:*",
+    "@fabswarm/agent-kit": "workspace:*",
+    "@fabswarm/adapter-evm": "workspace:*",
+    "@fabswarm/core": "workspace:*",
     "viem": "^2.58.8"
   },
   "devDependencies": {
-    "@pcbx/api": "workspace:*",
+    "@fabswarm/api": "workspace:*",
     "@types/node": "^24.19.4",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

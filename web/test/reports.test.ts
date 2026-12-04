@@ -1,11 +1,11 @@
-import { canonicalBytes, hashBytes } from "@pcbx/core";
+import { canonicalBytes, hashBytes } from "@fabswarm/core";
 import { describe, expect, it } from "vitest";
 import { parseReportFile } from "../lib/reports.ts";
 import { D3, DRAFT_HASH, LAYOUT_D3, RULES_HASH } from "./fixtures/addresses.ts";
 import { WINNER_FEATURES } from "./fixtures/registry.ts";
 
 const report = {
-  v: 1, jobId: 1, designer: D3, layoutHash: LAYOUT_D3, draftHash: DRAFT_HASH, rulesHash: RULES_HASH, image: "pcbx-pipeline:dev",
+  v: 1, jobId: 1, designer: D3, layoutHash: LAYOUT_D3, draftHash: DRAFT_HASH, rulesHash: RULES_HASH, image: "fabswarm-pipeline:dev",
   checks: { parts: true, geometry: true, nets: true, drcErrors: 0, unconnected: 0, outline: true, layers: true },
   features: WINNER_FEATURES, pass: true,
 };
@@ -17,7 +17,7 @@ describe("parseReportFile", () => {
     const r = parseReportFile(bytes, hash);
     expect(r?.verified).toBe(true);
     expect(r?.report.features.areaMm2).toBe(812);
-    expect(r?.report.image).toBe("pcbx-pipeline:dev");
+    expect(r?.report.image).toBe("fabswarm-pipeline:dev");
   });
 
   it("flags bytes that do not hash to the hash they were fetched by", () => {

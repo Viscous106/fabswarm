@@ -34,9 +34,9 @@ get /health
 expect '{"ok":true}'
 
 step "1. The registry was seeded (stand-in for ENS)"
-get "/registry/sim.pcbx.eth/text/agent-context"
+get "/registry/sim.fabswarm.eth/text/agent-context"
 expect "SIMULATED manufacturer …, block 1"
-get "/registry/mill.pcbx.eth/text/eth.pcbx.pcb.ratecard"
+get "/registry/mill.fabswarm.eth/text/eth.fabswarm.pcb.ratecard"
 expect 'the mill rate card {"base":50000000,…} as canonical JSON'
 
 step "2. Fund the client (dev faucet) and store a file"

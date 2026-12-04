@@ -2,8 +2,8 @@
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { decodeHeader, encodeHeader, hashJson, HEADERS, type PaymentRequirements } from "@pcbx/core";
-import { requirePayment, type PaidEnv, type StoredResponse } from "@pcbx/core/server";
+import { decodeHeader, encodeHeader, hashJson, HEADERS, type PaymentRequirements } from "@fabswarm/core";
+import { requirePayment, type PaidEnv, type StoredResponse } from "@fabswarm/core/server";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { openVerifierState, StateFileError } from "../src/state.ts";
@@ -11,7 +11,7 @@ import { D1, setup } from "./harness.ts";
 
 let dir: string;
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), "pcbx-state-test-"));
+  dir = await mkdtemp(join(tmpdir(), "fabswarm-state-test-"));
 });
 afterEach(async () => {
   await chmod(dir, 0o700).catch(() => {});

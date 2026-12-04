@@ -1,7 +1,7 @@
 // The quote comparison: what each manufacturer quoted next to what its own rate card says, who may be paid, and the
 // autopilot's choice. Built from the signed QuoteLog receipts (lib/quotes.ts), so it is the same record /jobs/[id] shows.
-import type { QuoteEntry } from "@pcbx/agent-kit";
-import type { JobState } from "@pcbx/core";
+import type { QuoteEntry } from "@fabswarm/agent-kit";
+import type { JobState } from "@fabswarm/core";
 import { formatHbar } from "../money.ts";
 import type { Party } from "../names.ts";
 import type { Receipt, Verdict } from "../quotes.ts";

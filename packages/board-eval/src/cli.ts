@@ -5,7 +5,7 @@
 //   node packages/board-eval/src/cli.ts --job 1 [--api http://localhost:8787]  evaluate every layout revealed on a job
 //   add --json for machine-readable output
 //
-// Env: PCBX_API_URL (default http://localhost:8787), PCBX_ROOT_NAME (default pcbx.eth).
+// Env: PCBX_API_URL (default http://localhost:8787), PCBX_ROOT_NAME (default fabswarm.eth).
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { evaluateFile, rank, type Entry, type Evaluation } from "./evaluate.ts";
@@ -49,7 +49,7 @@ async function main(argv: string[]): Promise<number> {
       console.error("--job needs a job number, e.g. --job 1");
       return 2;
     }
-    const r = await evaluateJob(api!, jobId, { root: process.env.PCBX_ROOT_NAME ?? "pcbx.eth" });
+    const r = await evaluateJob(api!, jobId, { root: process.env.PCBX_ROOT_NAME ?? "fabswarm.eth" });
     if (json) console.log(JSON.stringify(r, null, 2));
     else console.log(`Job ${r.jobId}: ${r.ranked.length} revealed layout(s)\n\n${table(r.ranked, r.winner)}\n\n${LEGEND}`);
     return 0;

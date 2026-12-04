@@ -30,11 +30,11 @@ SSE, and signed quote logs.
   - `POST /logs/quote`: signed with EIP-191, `401 BAD_SIGNATURE` otherwise.
 
 ## Provides
-The HTTP surface used by the `@pcbx/core` local adapters. Keep the route and payload shapes stable: phase 2 replaces
+The HTTP surface used by the `@fabswarm/core` local adapters. Keep the route and payload shapes stable: phase 2 replaces
 only the internals behind the ports.
 
 ## Done when
-- `pnpm -F @pcbx/api test` passes, including the equal-area tie (the earlier reveal wins) and the signed-log
+- `pnpm -F @fabswarm/api test` passes, including the equal-area tie (the earlier reveal wins) and the signed-log
   tamper test.
 - **Milestone M1:** post → commit → reveal → score → finalize works by hand with `curl`.
 

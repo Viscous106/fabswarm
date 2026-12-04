@@ -19,8 +19,8 @@
 //                            defaults entirely (native gas allowance included); 0 accepts any non-empty balance
 // Exit status: 0 ready, 1 not ready (the reasons on stderr, the funding table on stdout).
 import { readFileSync, writeFileSync } from "node:fs";
-import { assertNotMainnet, checkUnitsForChain, HEDERA_CHAIN_IDS, jobBoardAbi, LOCAL_DEV_CHAIN_IDS, unitsByName, UnitsMismatchError, type Units } from "@pcbx/adapter-evm";
-import type { Address } from "@pcbx/core";
+import { assertNotMainnet, checkUnitsForChain, HEDERA_CHAIN_IDS, jobBoardAbi, LOCAL_DEV_CHAIN_IDS, unitsByName, UnitsMismatchError, type Units } from "@fabswarm/adapter-evm";
+import type { Address } from "@fabswarm/core";
 import { createPublicClient, formatEther, http } from "viem";
 import { refuseChainVarsInKeysFile } from "./chain-env.ts";
 import { FUNDING } from "./chain-setup.ts";
@@ -293,7 +293,7 @@ if (import.meta.main) {
   if (process.argv.includes("--config-only")) process.exit(0);
   let actors: Actor[];
   try {
-    actors = parseActors(env, env.PCBX_ROOT_NAME ?? "pcbx.eth");
+    actors = parseActors(env, env.PCBX_ROOT_NAME ?? "fabswarm.eth");
   } catch (e) {
     fail([(e as Error).message]);
     process.exit(1);

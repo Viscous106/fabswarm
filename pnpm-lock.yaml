@@ -10,19 +10,19 @@ importers:
 
   agents/designers:
     dependencies:
-      '@pcbx/adapter-ens':
+      '@fabswarm/adapter-ens':
         specifier: workspace:*
         version: link:../../packages/adapter-ens
-      '@pcbx/adapter-evm':
+      '@fabswarm/adapter-evm':
         specifier: workspace:*
         version: link:../../packages/adapter-evm
-      '@pcbx/agent-kit':
+      '@fabswarm/agent-kit':
         specifier: workspace:*
         version: link:../../packages/agent-kit
-      '@pcbx/core':
+      '@fabswarm/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@pcbx/pipeline-client':
+      '@fabswarm/pipeline-client':
         specifier: workspace:*
         version: link:../../packages/pipeline-client
       viem:
@@ -32,7 +32,7 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@pcbx/api':
+      '@fabswarm/api':
         specifier: workspace:*
         version: link:../../services/api
       '@types/node':
@@ -47,24 +47,24 @@ importers:
 
   agents/manufacturer:
     dependencies:
+      '@fabswarm/adapter-ens':
+        specifier: workspace:*
+        version: link:../../packages/adapter-ens
+      '@fabswarm/adapter-evm':
+        specifier: workspace:*
+        version: link:../../packages/adapter-evm
+      '@fabswarm/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@fabswarm/machine':
+        specifier: workspace:*
+        version: link:../../packages/machine
+      '@fabswarm/pipeline-client':
+        specifier: workspace:*
+        version: link:../../packages/pipeline-client
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
-      '@pcbx/adapter-ens':
-        specifier: workspace:*
-        version: link:../../packages/adapter-ens
-      '@pcbx/adapter-evm':
-        specifier: workspace:*
-        version: link:../../packages/adapter-evm
-      '@pcbx/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@pcbx/machine':
-        specifier: workspace:*
-        version: link:../../packages/machine
-      '@pcbx/pipeline-client':
-        specifier: workspace:*
-        version: link:../../packages/pipeline-client
       hono:
         specifier: ^4.13.23
         version: 4.13.23
@@ -75,7 +75,7 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@pcbx/api':
+      '@fabswarm/api':
         specifier: workspace:*
         version: link:../../services/api
       '@types/node':
@@ -92,7 +92,7 @@ importers:
 
   packages/adapter-ens:
     dependencies:
-      '@pcbx/core':
+      '@fabswarm/core':
         specifier: workspace:*
         version: link:../core
       viem:
@@ -111,7 +111,7 @@ importers:
 
   packages/adapter-evm:
     dependencies:
-      '@pcbx/core':
+      '@fabswarm/core':
         specifier: workspace:*
         version: link:../core
       viem:
@@ -130,7 +130,7 @@ importers:
 
   packages/adapter-x402:
     dependencies:
-      '@pcbx/core':
+      '@fabswarm/core':
         specifier: workspace:*
         version: link:../core
       '@x402/core':
@@ -161,18 +161,18 @@ importers:
 
   packages/agent-kit:
     dependencies:
+      '@fabswarm/adapter-ens':
+        specifier: workspace:*
+        version: link:../adapter-ens
+      '@fabswarm/adapter-evm':
+        specifier: workspace:*
+        version: link:../adapter-evm
+      '@fabswarm/core':
+        specifier: workspace:*
+        version: link:../core
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.0
         version: 1.32.2(zod@4.6.7)
-      '@pcbx/adapter-ens':
-        specifier: workspace:*
-        version: link:../adapter-ens
-      '@pcbx/adapter-evm':
-        specifier: workspace:*
-        version: link:../adapter-evm
-      '@pcbx/core':
-        specifier: workspace:*
-        version: link:../core
       viem:
         specifier: ^2.58.8
         version: 2.58.8(typescript@7.0.2)(zod@4.6.7)
@@ -180,16 +180,16 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@pcbx/api':
+      '@fabswarm/api':
         specifier: workspace:*
         version: link:../../services/api
-      '@pcbx/manufacturer':
+      '@fabswarm/manufacturer':
         specifier: workspace:*
         version: link:../../agents/manufacturer
-      '@pcbx/pipeline-client':
+      '@fabswarm/pipeline-client':
         specifier: workspace:*
         version: link:../pipeline-client
-      '@pcbx/verifier':
+      '@fabswarm/verifier':
         specifier: workspace:*
         version: link:../../services/verifier
       '@types/node':
@@ -207,7 +207,7 @@ importers:
 
   packages/board-eval:
     dependencies:
-      '@pcbx/core':
+      '@fabswarm/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -245,7 +245,7 @@ importers:
 
   packages/machine:
     dependencies:
-      '@pcbx/core':
+      '@fabswarm/core':
         specifier: workspace:*
         version: link:../core
       serialport:
@@ -279,23 +279,23 @@ importers:
 
   scripts:
     dependencies:
-      '@pcbx/adapter-ens':
+      '@fabswarm/adapter-ens':
         specifier: workspace:*
         version: link:../packages/adapter-ens
-      '@pcbx/adapter-evm':
+      '@fabswarm/adapter-evm':
         specifier: workspace:*
         version: link:../packages/adapter-evm
-      '@pcbx/agent-kit':
+      '@fabswarm/agent-kit':
         specifier: workspace:*
         version: link:../packages/agent-kit
-      '@pcbx/core':
+      '@fabswarm/core':
         specifier: workspace:*
         version: link:../packages/core
       viem:
         specifier: ^2.58.8
         version: 2.58.8(typescript@7.0.2)(zod@4.6.7)
     devDependencies:
-      '@pcbx/api':
+      '@fabswarm/api':
         specifier: workspace:*
         version: link:../services/api
       '@types/node':
@@ -310,15 +310,15 @@ importers:
 
   services/api:
     dependencies:
+      '@fabswarm/adapter-evm':
+        specifier: workspace:*
+        version: link:../../packages/adapter-evm
+      '@fabswarm/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
-      '@pcbx/adapter-evm':
-        specifier: workspace:*
-        version: link:../../packages/adapter-evm
-      '@pcbx/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       hono:
         specifier: ^4.13.23
         version: 4.13.23
@@ -341,21 +341,21 @@ importers:
 
   services/verifier:
     dependencies:
+      '@fabswarm/adapter-ens':
+        specifier: workspace:*
+        version: link:../../packages/adapter-ens
+      '@fabswarm/adapter-evm':
+        specifier: workspace:*
+        version: link:../../packages/adapter-evm
+      '@fabswarm/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@fabswarm/pipeline-client':
+        specifier: workspace:*
+        version: link:../../packages/pipeline-client
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
-      '@pcbx/adapter-ens':
-        specifier: workspace:*
-        version: link:../../packages/adapter-ens
-      '@pcbx/adapter-evm':
-        specifier: workspace:*
-        version: link:../../packages/adapter-evm
-      '@pcbx/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@pcbx/pipeline-client':
-        specifier: workspace:*
-        version: link:../../packages/pipeline-client
       hono:
         specifier: ^4.13.23
         version: 4.13.23
@@ -366,7 +366,7 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@pcbx/api':
+      '@fabswarm/api':
         specifier: workspace:*
         version: link:../api
       '@types/node':
@@ -381,31 +381,31 @@ importers:
 
   tests/e2e:
     dependencies:
-      '@pcbx/adapter-evm':
+      '@fabswarm/adapter-evm':
         specifier: workspace:*
         version: link:../../packages/adapter-evm
-      '@pcbx/agent-kit':
+      '@fabswarm/agent-kit':
         specifier: workspace:*
         version: link:../../packages/agent-kit
-      '@pcbx/api':
+      '@fabswarm/api':
         specifier: workspace:*
         version: link:../../services/api
-      '@pcbx/core':
+      '@fabswarm/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@pcbx/designers':
+      '@fabswarm/designers':
         specifier: workspace:*
         version: link:../../agents/designers
-      '@pcbx/manufacturer':
+      '@fabswarm/manufacturer':
         specifier: workspace:*
         version: link:../../agents/manufacturer
-      '@pcbx/pipeline-client':
+      '@fabswarm/pipeline-client':
         specifier: workspace:*
         version: link:../../packages/pipeline-client
-      '@pcbx/scripts':
+      '@fabswarm/scripts':
         specifier: workspace:*
         version: link:../../scripts
-      '@pcbx/verifier':
+      '@fabswarm/verifier':
         specifier: workspace:*
         version: link:../../services/verifier
       viem:
@@ -424,6 +424,18 @@ importers:
 
   web:
     dependencies:
+      '@fabswarm/adapter-ens':
+        specifier: workspace:*
+        version: link:../packages/adapter-ens
+      '@fabswarm/adapter-evm':
+        specifier: workspace:*
+        version: link:../packages/adapter-evm
+      '@fabswarm/agent-kit':
+        specifier: workspace:*
+        version: link:../packages/agent-kit
+      '@fabswarm/core':
+        specifier: workspace:*
+        version: link:../packages/core
       '@fontsource-variable/archivo':
         specifier: ^5.3.0
         version: 5.3.0
@@ -436,18 +448,6 @@ importers:
       '@fontsource/amatic-sc':
         specifier: ^5.3.0
         version: 5.3.0
-      '@pcbx/adapter-ens':
-        specifier: workspace:*
-        version: link:../packages/adapter-ens
-      '@pcbx/adapter-evm':
-        specifier: workspace:*
-        version: link:../packages/adapter-evm
-      '@pcbx/agent-kit':
-        specifier: workspace:*
-        version: link:../packages/agent-kit
-      '@pcbx/core':
-        specifier: workspace:*
-        version: link:../packages/core
       next:
         specifier: ^16.4.6
         version: 16.4.6(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

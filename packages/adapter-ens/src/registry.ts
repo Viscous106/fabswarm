@@ -1,7 +1,7 @@
 // RegistryPort over ENSv2. Values come through the Universal Resolver, exactly what any ENS client resolves. History
 // and the "block" of a record come from the resolver's TextUpdated logs, so a quote's rateCardBlock is a Sepolia block
 // number anyone can look up. No value is cached: a rate card changed on chain is what the next quote check sees.
-import type { Address, RegistryPort } from "@pcbx/core";
+import type { Address, RegistryPort } from "@fabswarm/core";
 import { COIN_TYPE_ETH, COIN_TYPE_HEDERA_TESTNET } from "./abi.ts";
 import { type Alias, mapKey, mapName, unmapNameList } from "./names.ts";
 import type { EnsReader } from "./reader.ts";

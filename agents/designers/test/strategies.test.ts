@@ -2,14 +2,14 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { canonicalBytes, hashBytes, hashJson } from "@pcbx/core";
+import { canonicalBytes, hashBytes, hashJson } from "@fabswarm/core";
 import { draft, rules } from "./fixtures.ts";
 import { designOnce } from "../src/strategies.ts";
 import { argOf, fail, fakePipeline, ok } from "./fake.ts";
 
 const D1 = "0x00000000000000000000000000000000000000d1";
-const dir = () => mkdtempSync(join(tmpdir(), "pcbx-design-"));
-const base = (p: ReturnType<typeof fakePipeline>, extra = {}) => ({ runPipeline: p.run, image: "pcbx-pipeline:test", jobId: 7, designer: D1 as `0x${string}`, ...extra });
+const dir = () => mkdtempSync(join(tmpdir(), "fabswarm-design-"));
+const base = (p: ReturnType<typeof fakePipeline>, extra = {}) => ({ runPipeline: p.run, image: "fabswarm-pipeline:test", jobId: 7, designer: D1 as `0x${string}`, ...extra });
 const gaps = (p: ReturnType<typeof fakePipeline>) => p.of("place").map((c) => Number(argOf(c.args, "--gap")));
 
 describe("designOnce: naive", () => {
@@ -25,7 +25,7 @@ describe("designOnce: naive", () => {
     expect(r?.report.pass).toBe(true);
     for (const c of p.calls) {
       expect(c.opts.network).toBe("none");
-      expect(c.opts.image).toBe("pcbx-pipeline:test");
+      expect(c.opts.image).toBe("fabswarm-pipeline:test");
       expect(c.opts.mounts).toEqual([{ host: w, container: "/work" }]);
     }
   });
@@ -46,7 +46,7 @@ describe("designOnce: naive", () => {
     expect(argOf(v, "--layout-hash")).toBe(hashBytes(new Uint8Array(readFileSync(r!.layoutPath))));
     expect(argOf(v, "--draft-hash")).toBe(hashJson(draft));
     expect(argOf(v, "--rules-hash")).toBe(hashJson(rules));
-    expect([argOf(v, "--job"), argOf(v, "--designer"), argOf(v, "--image")]).toEqual(["7", D1, "pcbx-pipeline:test"]);
+    expect([argOf(v, "--job"), argOf(v, "--designer"), argOf(v, "--image")]).toEqual(["7", D1, "fabswarm-pipeline:test"]);
   });
 
   test("a board that does not route, or fails its checks, is not a result", async () => {

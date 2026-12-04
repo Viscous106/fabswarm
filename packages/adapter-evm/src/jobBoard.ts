@@ -10,7 +10,7 @@
 //   - event cursors are block-based (see events.ts), not 1, 2, 3...;
 //   - "now" for the job state is the latest block's timestamp; a transaction runs in a later block, so its
 //     time is at least one block after the one you read.
-import type { Address, BoardEvent, Hex, JobBoardPort, JobState, JobView, TxRef } from "@pcbx/core";
+import type { Address, BoardEvent, Hex, JobBoardPort, JobState, JobView, TxRef } from "@fabswarm/core";
 import { parseEventLogs, type Account, type TransactionReceipt } from "viem";
 import { jobBoardAbi } from "./abi.ts";
 import { makeClients, type ChainConfig, type Clients } from "./clients.ts";

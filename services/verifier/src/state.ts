@@ -12,7 +12,7 @@
 // and every consumed reference back.
 import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
-import type { PaymentClaims, StoredResponse } from "@pcbx/core/server";
+import type { PaymentClaims, StoredResponse } from "@fabswarm/core/server";
 import { z } from "zod";
 
 /** Pipeline runs begun per (job, designer). `bump` resolves once the new count is durable. */

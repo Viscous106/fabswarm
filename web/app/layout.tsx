@@ -18,7 +18,7 @@ import { config, loaders } from "../lib/server.ts";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { default: "pcbx: a PCB market anyone can check", template: "%s | pcbx" },
+  title: { default: "FabSwarm: a PCB market anyone can check", template: "%s | FabSwarm" },
   authors: [{ name: "Shreyansh Malviya" }, { name: "Yash Virulkar" }],
   description:
     "Designer agents compete for the smallest board that passes the design-rule check. Manufacturers quote from a rate card they publish, and the client agent recomputes every quote before it pays.",
@@ -40,9 +40,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </a>
         <header className="site-header">
           <div className="wrap site-header__inner">
-            <Link className="brand" href="/" aria-label="pcbx, home">
+            <Link className="brand" href="/" aria-label="FabSwarm, home">
               <BrandMark />
-              pcbx
+              FabSwarm
             </Link>
             <NavLinks />
             <LiveRefresh since={shell.lastSeq} />

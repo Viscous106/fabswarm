@@ -1,5 +1,5 @@
 // The job board's rows: what a visitor needs to see about each job without opening it.
-import type { BoardEvent, JobView } from "@pcbx/core";
+import type { BoardEvent, JobView } from "@fabswarm/core";
 import { asPayment, asQuote } from "./events.ts";
 import { classifyPayment } from "./money.ts";
 import { describeAddress, normalizeAccount, type NameBook, type Party } from "./names.ts";

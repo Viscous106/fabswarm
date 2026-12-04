@@ -1,4 +1,4 @@
-// The kit's persistent state: $PCBX_KIT_HOME/state.json (default ~/.pcbx-kit) = { paidJobs, spentByDay, salts } plus
+// The kit's persistent state: $PCBX_KIT_HOME/state.json (default ~/.fabswarm-kit) = { paidJobs, spentByDay, salts } plus
 // `layouts` (the hash of the layout each salt commits to; the layout bytes themselves are copied to
 // layouts/<hash>.kicad_pcb so a reveal after a crash still has exactly what was committed).
 //
@@ -13,7 +13,7 @@ import { randomBytes } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { hashBytes, Hex32, type Hex } from "@pcbx/core";
+import { hashBytes, Hex32, type Hex } from "@fabswarm/core";
 import { z } from "zod";
 
 const uint = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -59,7 +59,7 @@ export function emptyState(): KitState {
 }
 
 export function kitHome(env: Record<string, string | undefined> = process.env): string {
-  return env.PCBX_KIT_HOME || join(homedir(), ".pcbx-kit");
+  return env.PCBX_KIT_HOME || join(homedir(), ".fabswarm-kit");
 }
 
 const stateFile = (home: string) => join(home, "state.json");

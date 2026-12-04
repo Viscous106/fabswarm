@@ -1,4 +1,4 @@
-# @pcbx/adapter-x402
+# @fabswarm/adapter-x402
 
 x402 v2 payments on Hedera testnet, both halves: a seller middleware that settles through a facilitator **after** the
 handler succeeds, and a buyer `PaymentsPort` that **signs** a payment and never submits it. Built against the installed
@@ -12,7 +12,7 @@ from where this was built. Every test talks to a local **MOCK facilitator** and 
 
 ### Seller: `requireX402Payment(options)` (`src/seller.ts`)
 
-A Hono middleware with the same shape and behaviour as `requirePayment` in `@pcbx/core/server`, and the same `PaidEnv`
+A Hono middleware with the same shape and behaviour as `requirePayment` in `@fabswarm/core/server`, and the same `PaidEnv`
 (`c.get("payment") = { paymentRef, requirements }`).
 
 | Option | |
@@ -263,7 +263,7 @@ The reviewer's wiring checklist, verbatim:
 
 Files and settings (`PCBX_PAYMENTS=x402`):
 
-- add `"@pcbx/adapter-x402": "workspace:*"` to `services/verifier`, `agents/manufacturer` and `packages/agent-kit`;
+- add `"@fabswarm/adapter-x402": "workspace:*"` to `services/verifier`, `agents/manufacturer` and `packages/agent-kit`;
 - the sellers use `x402SellerFromEnv(process.env)` and `openX402FileClaims(<state dir>/x402-claims.json)`. A
   `maxTimeoutSeconds` above 110 from `getRequirements` (the verifier uses 120 today) is clamped to the route's
   `maxTimeoutSeconds`;
@@ -278,7 +278,7 @@ Files and settings (`PCBX_PAYMENTS=x402`):
 3. The kit's Hedera account must be the ECDSA account of **the same key as `PCBX_AGENT_KEY`** (the payer check).
 4. The **fee payer** is the facilitator's (from `/supported`). Put it in `PCBX_X402_FEE_PAYERS`. It must not be anyone's
    payTo. A self-hosted facilitator needs its own funded fee payer, distinct from every payTo.
-5. Publish each seller's `0.0.x` as its `eth.pcbx.hedera-account` record.
+5. Publish each seller's `0.0.x` as its `eth.fabswarm.hedera-account` record.
 6. Smoke test: `GET <facilitator>/supported` lists `{ x402Version: 2, scheme: "exact", network: "hedera:testnet",
    extra: { feePayer } }`.
 
@@ -387,6 +387,6 @@ There is no option to pass a node list (`nodeUrl` replaces it with node `0.0.3`)
 ## Commands
 
 ```sh
-pnpm -F @pcbx/adapter-x402 test
-pnpm -F @pcbx/adapter-x402 typecheck
+pnpm -F @fabswarm/adapter-x402 test
+pnpm -F @fabswarm/adapter-x402 typecheck
 ```

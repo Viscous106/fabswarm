@@ -5,7 +5,7 @@
 //   JSON-RPC (eth_getLogs):  seq = blockNumber * 10^7 + logIndex (block-wide log index)
 //   mirror node (Hedera):    seq = blockNumber * 10^7 + transactionIndex * 10^3 + index (log index in the tx)
 // Both stay below 2^53 up to block 9 * 10^8.
-import type { BoardEvent, BoardEventType } from "@pcbx/core";
+import type { BoardEvent, BoardEventType } from "@fabswarm/core";
 import { decodeEventLog, encodeEventTopics, numberToHex, pad, type Address, type Hex, type PublicClient } from "viem";
 import { jobBoardAbi } from "./abi.ts";
 import { ChainError, toRemoteError } from "./errors.ts";

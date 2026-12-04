@@ -2,7 +2,7 @@
 // that do not depend on each other run together (Promise.all); the second wave (reports, rate-card history)
 // starts as soon as the first says which ones. `memo` is React's cache() on the server, so the layout and the
 // page share one events fetch per request; tests pass the default, which does not cache.
-import { Draft, hashBytes, orderOf, RemoteError, Rules, type JobView, type Order, type RateCard } from "@pcbx/core";
+import { Draft, hashBytes, orderOf, RemoteError, Rules, type JobView, type Order, type RateCard } from "@fabswarm/core";
 import { ApiUnavailable, type Api, type ChainInfo } from "./api.ts";
 import type { ChainBalances } from "./chainBalances.ts";
 import { boardRows, type BoardRow } from "./board.ts";
@@ -19,7 +19,7 @@ import {
 
 export interface LoaderConfig {
   publicApiUrl: string; // what a person's browser or shell can reach (links, copyable commands)
-  rootName: string; // pcbx.eth
+  rootName: string; // fabswarm.eth
   chainBalances?: ChainBalances | null; // chain mode: balances read from the node (lib/chainBalances.ts); null = not configured
 }
 

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { hashJson, type Hex } from "./canonical.ts";
 import { EvmAddress } from "./schemas.ts";
 
-export const QUOTE_LOG_TYPE = "pcbx.quoteLog.v1";
+export const QUOTE_LOG_TYPE = "fabswarm.quoteLog.v1";
 
 const uint = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 

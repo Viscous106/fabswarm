@@ -1,7 +1,7 @@
 // A kit stand-in for the control service: records every call, so a test can prove a refused request never reached it.
-import type { PrintPurchase, QuoteEntry } from "@pcbx/agent-kit";
-import { DEFAULT_POLICY } from "@pcbx/agent-kit";
-import type { Draft, Hex, JobView } from "@pcbx/core";
+import type { PrintPurchase, QuoteEntry } from "@fabswarm/agent-kit";
+import { DEFAULT_POLICY } from "@fabswarm/agent-kit";
+import type { Draft, Hex, JobView } from "@fabswarm/core";
 import type { Kit } from "../../lib/control/service.ts";
 import { FRESH_JOB, T0 } from "./jobs.ts";
 
@@ -34,8 +34,8 @@ export function fakeKit(over: Partial<Kit> = {}, job: JobView = { ...FRESH_JOB, 
     async getQuotes(jobId): Promise<QuoteEntry[]> {
       calls.push(`quotes:${jobId}`);
       return [
-        { manufacturer: "sim.pcbx.eth", amount: "54348000", req: null, verdict: { ok: false, expected: 38820000, reasons: ["AMOUNT"], issues: [] } as QuoteEntry["verdict"] },
-        { manufacturer: "mill.pcbx.eth", amount: "67640000", req: null, verdict: { ok: true, expected: 67640000, reasons: [], issues: [] } as QuoteEntry["verdict"] },
+        { manufacturer: "sim.fabswarm.eth", amount: "54348000", req: null, verdict: { ok: false, expected: 38820000, reasons: ["AMOUNT"], issues: [] } as QuoteEntry["verdict"] },
+        { manufacturer: "mill.fabswarm.eth", amount: "67640000", req: null, verdict: { ok: true, expected: 67640000, reasons: [], issues: [] } as QuoteEntry["verdict"] },
       ];
     },
     async payAndPrint(jobId, manufacturer): Promise<PrintPurchase> {

@@ -2,8 +2,8 @@
 //  - @x402/fetch's wrapFetchWithPayment, configured by buildX402Client, buys from requireX402Payment over real HTTP;
 //  - @x402/hono's own paymentMiddleware accepts a payload made by X402Payments.
 // This shows the adapter and the upstream code agree on the wire format; it says nothing about live facilitators.
-import { HEADERS, type PaymentRequirements } from "@pcbx/core";
-import type { PaidEnv } from "@pcbx/core/server";
+import { HEADERS, type PaymentRequirements } from "@fabswarm/core";
+import type { PaidEnv } from "@fabswarm/core/server";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader } from "@x402/core/http";
 import { wrapFetchWithPayment } from "@x402/fetch";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";

@@ -33,7 +33,7 @@ describe("secretsFromEnvText: everything in the file that must never leave the s
     for (const v of [KEY, KEY.slice(2), OTHER, OTHER.slice(2), TOKEN]) expect(s).toContain(v);
   });
   it("does not collect public values", () => {
-    expect(secretsFromEnvText("PCBX_API_URL=http://localhost:8787\nPCBX_ROOT_NAME=pcbx.eth\n")).toEqual([]);
+    expect(secretsFromEnvText("PCBX_API_URL=http://localhost:8787\nPCBX_ROOT_NAME=fabswarm.eth\n")).toEqual([]);
   });
 });
 

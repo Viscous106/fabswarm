@@ -32,7 +32,7 @@ function filesUnder(dir: string): string[] {
 describe("contracts/script/deploy.sh", () => {
   test("deploys JobBoard with the verifier from env and never prints or writes the key", async () => {
     const key = ANVIL_KEYS[3]!;
-    const out = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "pcbx-deploy-"));
+    const out = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "fabswarm-deploy-"));
     const { stdout, stderr } = await run("bash", [SCRIPT], {
       env: { ...process.env, RPC_URL: anvil.rpcUrl, DEPLOYER_PRIVATE_KEY: key, VERIFIER_ADDRESS: VERIFIER, FOUNDRY_BROADCAST: join(out, "broadcast") },
       cwd: CONTRACTS,

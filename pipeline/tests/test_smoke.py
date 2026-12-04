@@ -32,8 +32,8 @@ def test_manifest_names_match_the_typescript_library_exactly():
     assert set(MANIFEST) == EXPECTED
 
 
-def test_every_manifest_entry_resolves_to_a_footprint_in_pcbx_pretty():
-    pretty = ROOT / "library" / "pcbx.pretty"
+def test_every_manifest_entry_resolves_to_a_footprint_in_fabswarm_pretty():
+    pretty = ROOT / "library" / "fabswarm.pretty"
     for name in MANIFEST:
         assert (pretty / f"{name}.kicad_mod").is_file(), name
 
@@ -44,7 +44,7 @@ def test_library_footprints_load_with_the_expected_pad_counts():
     pads = {"R_1206": 2, "C_1206": 2, "LED_1206": 2, "TO92": 3, "DIP8": 8, "Terminal_1x02_P5.00": 2,
             "PinHeader_1x02_P2.54": 2, "PinHeader_1x08_P2.54": 8}
     for name, n in pads.items():
-        fp = pcbnew.FootprintLoad(str(ROOT / "library" / "pcbx.pretty"), name)
+        fp = pcbnew.FootprintLoad(str(ROOT / "library" / "fabswarm.pretty"), name)
         assert fp is not None, name
         assert len(list(fp.Pads())) == n, name
 
@@ -64,9 +64,9 @@ def test_version_command_prints_the_pinned_versions():
 
 
 def test_the_registry_seed_names_exactly_this_librarys_hash():
-    # The agent kit reads Draft.library from the registry record eth.pcbx.library; it must be this image's hash.
+    # The agent kit reads Draft.library from the registry record eth.fabswarm.library; it must be this image's hash.
     from pcbpipe.library import library_hash
 
     seed = json.loads(Path(os.environ.get("PCBX_REGISTRY_SEED", "/registry.seed.json")).read_text())
     records = {(r["name"], r["key"]): r["value"] for r in seed["records"]}
-    assert records[("pcbx.eth", "eth.pcbx.library")] == library_hash(ROOT / "library")
+    assert records[("fabswarm.eth", "eth.fabswarm.library")] == library_hash(ROOT / "library")

@@ -15,8 +15,8 @@ import { generateEnv, parseActors, parseEnv } from "../src/keys.ts";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const bashTest = process.platform === "win32" ? test.skip : test; // demo.sh is a bash script
 const envText = generateEnv();
-const keys = () => parseActors(parseEnv(envText), "pcbx.eth");
-const dir = mkdtempSync(join(tmpdir(), "pcbx-chain-env-"));
+const keys = () => parseActors(parseEnv(envText), "fabswarm.eth");
+const dir = mkdtempSync(join(tmpdir(), "fabswarm-chain-env-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const file = (name: string, extra: string) => {
   const f = join(dir, name);

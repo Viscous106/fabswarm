@@ -1,6 +1,6 @@
-# @pcbx/core
+# @fabswarm/core
 
-The shared library every pcbx service, agent and the website use (HLD §9, issue #1):
+The shared library every fabswarm service, agent and the website use (HLD §9, issue #1):
 - **Canonical JSON and keccak hashing** (`canonicalize`, `canonicalBytes`, `hashJson`, `hashBytes`), pinned by
   `test-vectors.json` (17 inputs both sides must encode identically) and `test-vectors-reject.json` (6 inputs both
   sides must refuse). The Python pipeline also checks both files.
@@ -18,8 +18,8 @@ No chain library is imported. viem is used only for keccak256, ABI encoding and 
 
 ```
 pnpm install
-pnpm -F @pcbx/core test        # vitest: 115 tests
-pnpm -F @pcbx/core typecheck   # tsc on the library, the tests and scripts/
+pnpm -F @fabswarm/core test        # vitest: 115 tests
+pnpm -F @fabswarm/core typecheck   # tsc on the library, the tests and scripts/
 ```
 
 ## Manual check

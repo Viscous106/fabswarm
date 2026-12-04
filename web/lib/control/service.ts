@@ -7,8 +7,8 @@
 //     kit's refusals (BudgetError, "does not verify") are returned word for word
 //   - nothing from the env file (the client key and every other secret) leaves in a result, the log or the run state:
 //     all text is redacted, and only messages are returned, never stacks
-import { BudgetError, type PrintPurchase, type Policy, type QuoteEntry } from "@pcbx/agent-kit";
-import type { Draft, Hex, JobView } from "@pcbx/core";
+import { BudgetError, type PrintPurchase, type Policy, type QuoteEntry } from "@fabswarm/agent-kit";
+import type { Draft, Hex, JobView } from "@fabswarm/core";
 import { formatHbar } from "../money.ts";
 import { describeOrder } from "../order.ts";
 import { AutopilotBusy, AutopilotRunner, type AutopilotParams, type RunState } from "./autopilot.ts";
@@ -115,7 +115,7 @@ export function createControlService(deps: ControlDeps) {
     const snap = await kit.snapshot();
     const form = parsePostForm(fields, { policy: snap.policy, spentToday: snap.spentToday });
     if (!form.ok) return fail("INVALID", "Fix the highlighted fields.", form.errors);
-    if (snap.library === null) return fail("NOT_SEEDED", "The registry has no eth.pcbx.library record: is the API seeded? Run `pnpm seed` with the API up.");
+    if (snap.library === null) return fail("NOT_SEEDED", "The registry has no eth.fabswarm.library record: is the API seeded? Run `pnpm seed` with the API up.");
     try {
       const draft = buildDraft(form.value.preset, snap.library, form.value.order);
       const posted = await kit.postJob(draft, form.value.bountyTinybar, form.value.windowMinutes);

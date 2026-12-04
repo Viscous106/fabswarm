@@ -1,5 +1,5 @@
 // Hand-made addresses and hashes for the fixtures. Readable on purpose: ...d1 is designer 1, ...a1 is the mill.
-import type { Address, Hex } from "@pcbx/core";
+import type { Address, Hex } from "@fabswarm/core";
 
 export const CLIENT: Address = "0x00000000000000000000000000000000000000c1";
 export const D1: Address = "0x00000000000000000000000000000000000000d1";

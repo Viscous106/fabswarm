@@ -1,11 +1,11 @@
 // When the chain indexer may start. Payee labelling is a snapshot at index time (indexer.ts): a memo payment read BEFORE its
 // recipient is in the registry is counted in ignoredMemoTransfers and never shown. On a fresh database against a chain that
-// already has payments, `pnpm seed` (which writes the payees' `eth.pcbx.hedera-account` over HTTP) can only run once the API
+// already has payments, `pnpm seed` (which writes the payees' `eth.fabswarm.hedera-account` over HTTP) can only run once the API
 // listens, so main.ts listens first and starts the indexer here: as soon as the verifier's record is in the registry, or after
 // a bounded wait with ONE warning. While it waits, /health answers 503 with the reason (ChainMode.setWaiting) and the same
 // indexedBlock as at start, so a script waiting for the 200 keeps waiting; the first seed ends the wait within a second.
 // A persistent database that was seeded earlier starts immediately.
-import type { RegistryPort } from "@pcbx/core";
+import type { RegistryPort } from "@fabswarm/core";
 import type { ChainMode } from "./mode.ts";
 import { DEFAULT_PAYEE_NAMES, verifierRegistered, type PayeeNames } from "./payees.ts";
 
@@ -48,7 +48,7 @@ export function startIndexerWhenReady(o: StartOptions): { started: Promise<Start
     const deadline = now() + o.waitMs;
     if (o.waitMs > 0) {
       o.mode.setWaiting(WAITING_FOR_PAYEES);
-      o.log(`chain indexer: ${WAITING_FOR_PAYEES}: ${names.verifier} has no eth.pcbx.hedera-account yet; waiting up to ${Math.round(o.waitMs / 1000)} s before indexing`);
+      o.log(`chain indexer: ${WAITING_FOR_PAYEES}: ${names.verifier} has no eth.fabswarm.hedera-account yet; waiting up to ${Math.round(o.waitMs / 1000)} s before indexing`);
       while (!cancelled && now() < deadline) {
         await new Promise<void>((resolve) => {
           const t = setTimeout(resolve, Math.min(checkMs, Math.max(1, deadline - now())));
@@ -66,7 +66,7 @@ export function startIndexerWhenReady(o: StartOptions): { started: Promise<Start
       if (cancelled) return "cancelled";
     }
     o.log(
-      `chain indexer: starting WITHOUT payee records after ${Math.round(o.waitMs / 1000)} s: ${names.verifier} has no eth.pcbx.hedera-account in the registry. ` +
+      `chain indexer: starting WITHOUT payee records after ${Math.round(o.waitMs / 1000)} s: ${names.verifier} has no eth.fabswarm.hedera-account in the registry. ` +
         "Payments to payees that are not registered yet will be labelled ignored for good (see /health ignoredMemoTransfers); seed the registry and use a fresh database to relabel them.",
     );
     begin();

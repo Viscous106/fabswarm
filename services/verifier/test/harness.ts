@@ -1,15 +1,15 @@
 // Shared by the verifier tests: the real API in-process, a client with funds, and a fake pipeline runner that
 // builds the report from the arguments it is called with (so hashes in the report always match the request).
-import { makeApi } from "@pcbx/api/testing";
+import { makeApi } from "@fabswarm/api/testing";
 import {
   canonicalBytes, commitment, decodeHeader, encodeHeader, hashBytes, hashJson, HEADERS, HttpFiles, HttpJobBoard, HttpRegistry,
   LedgerPayments, LedgerVerifier, type Address, type Hex, type PaymentRequired, type Report,
-} from "@pcbx/core";
-import { MemoryClaims } from "@pcbx/core/server";
-import type { RunOptions, RunResult } from "@pcbx/pipeline-client";
+} from "@fabswarm/core";
+import { MemoryClaims } from "@fabswarm/core/server";
+import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
 import { createVerifierApp, type VerifierDeps } from "../src/app.ts";
 
-export const VERIFIER_NAME = "verifier.pcbx.eth";
+export const VERIFIER_NAME = "verifier.fabswarm.eth";
 export const VERIFIER_ADDR: Address = "0x00000000000000000000000000000000000000fe";
 export const FEE_RECIPIENT: Address = "0x00000000000000000000000000000000000000fa";
 export const CLIENT: Address = "0x00000000000000000000000000000000000000c1";
@@ -22,8 +22,8 @@ export interface PipelineCall { args: string[]; opts: RunOptions; files: Record<
 
 export async function setup(over: { runPipeline?: VerifierDeps["runPipeline"]; maxConcurrent?: number; maxQueue?: number; scoreMarginSeconds?: number; files?: VerifierDeps["files"]; claims?: VerifierDeps["claims"]; runCounts?: VerifierDeps["runCounts"] } = {}) {
   const api = makeApi({ t0: 1000, verifier: VERIFIER_ADDR });
-  api.registry.setText(VERIFIER_NAME, "eth.pcbx.verifier.price", String(FEE));
-  api.registry.setText(VERIFIER_NAME, "eth.pcbx.hedera-account", FEE_RECIPIENT);
+  api.registry.setText(VERIFIER_NAME, "eth.fabswarm.verifier.price", String(FEE));
+  api.registry.setText(VERIFIER_NAME, "eth.fabswarm.hedera-account", FEE_RECIPIENT);
   const files = new HttpFiles("http://api.test", api.fetch);
   const board = new HttpJobBoard("http://api.test", api.fetch);
   const registry = new HttpRegistry("http://api.test", api.fetch);
@@ -54,7 +54,7 @@ export async function setup(over: { runPipeline?: VerifierDeps["runPipeline"]; m
 
   const deps: VerifierDeps = {
     board, registry, files: over.files ?? files, paymentVerifier: new LedgerVerifier("http://api.test", api.fetch), claims: over.claims ?? new MemoryClaims(),
-    address: VERIFIER_ADDR, name: VERIFIER_NAME, image: "pcbx-pipeline:test", runPipeline: over.runPipeline ?? fakePipeline,
+    address: VERIFIER_ADDR, name: VERIFIER_NAME, image: "fabswarm-pipeline:test", runPipeline: over.runPipeline ?? fakePipeline,
     now: () => api.clock.t, maxConcurrent: over.maxConcurrent ?? 2, ...(over.maxQueue !== undefined ? { maxQueue: over.maxQueue } : {}), ...(over.scoreMarginSeconds !== undefined ? { scoreMarginSeconds: over.scoreMarginSeconds } : {}), timeoutMs: 5000,
     ...(over.runCounts ? { runCounts: over.runCounts } : {}),
   };

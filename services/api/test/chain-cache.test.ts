@@ -1,8 +1,8 @@
 // The GET /jobs cache of chain mode (ChainBoardView): a short TTL, invalidated by the indexer, never caching a failure and
 // never letting a load that started before an invalidation repopulate the cache. Pure unit tests with a stub board; the
 // counting-RPC test against a real chain is in chain.test.ts.
-import type { EvmJobBoard } from "@pcbx/adapter-evm";
-import type { JobView } from "@pcbx/core";
+import type { EvmJobBoard } from "@fabswarm/adapter-evm";
+import type { JobView } from "@fabswarm/core";
 import { describe, expect, test } from "vitest";
 import { ChainBoardView, DEFAULT_JOBS_CACHE_MS } from "../src/chain/mode.ts";
 

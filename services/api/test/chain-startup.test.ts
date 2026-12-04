@@ -1,10 +1,10 @@
 // The API's chain indexer must not read payments before the payees are in the registry: labelling is a snapshot at index
 // time, so a fee or print payment indexed first would be counted in ignoredMemoTransfers and never shown (final-review I2).
-// startIndexerWhenReady starts the indexer once the verifier's `eth.pcbx.hedera-account` is registered, or after a bounded
+// startIndexerWhenReady starts the indexer once the verifier's `eth.fabswarm.hedera-account` is registered, or after a bounded
 // wait with one warning. Real contract on a spawned anvil, real indexer, real registry.
-import { EvmJobBoard, paymentMemo, type Units } from "@pcbx/adapter-evm";
-import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, testClients, type Anvil } from "@pcbx/adapter-evm/testing";
-import type { Address, BoardEvent, PaymentRequirements } from "@pcbx/core";
+import { EvmJobBoard, paymentMemo, type Units } from "@fabswarm/adapter-evm";
+import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, testClients, type Anvil } from "@fabswarm/adapter-evm/testing";
+import type { Address, BoardEvent, PaymentRequirements } from "@fabswarm/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createApp } from "../src/app.ts";
@@ -42,10 +42,10 @@ afterAll(async () => {
   await anvil?.stop();
 });
 
-const seedPayees = (registry: LocalRegistry, root = "pcbx.eth", verifierName = `verifier.${root}`) => {
-  registry.setText(root, "eth.pcbx.manufacturers", JSON.stringify([`mill.${root}`]));
-  registry.setText(`mill.${root}`, "eth.pcbx.hedera-account", mfr.address);
-  registry.setText(verifierName, "eth.pcbx.hedera-account", verifier!.address);
+const seedPayees = (registry: LocalRegistry, root = "fabswarm.eth", verifierName = `verifier.${root}`) => {
+  registry.setText(root, "eth.fabswarm.manufacturers", JSON.stringify([`mill.${root}`]));
+  registry.setText(`mill.${root}`, "eth.fabswarm.hedera-account", mfr.address);
+  registry.setText(verifierName, "eth.fabswarm.hedera-account", verifier!.address);
 };
 
 // A fresh contract with a posted job and two memo payments (to the manufacturer and to the verifier) already on the chain.
@@ -82,15 +82,15 @@ function rig(m: { address: Address; blockNumber: bigint }, o: { root?: string } 
 }
 
 describe("verifierRegistered", () => {
-  test("true only when the configured verifier name has a parseable eth.pcbx.hedera-account", async () => {
+  test("true only when the configured verifier name has a parseable eth.fabswarm.hedera-account", async () => {
     const r = new LocalRegistry(openDb(":memory:"));
     const names = payeeNamesFromEnv({ PCBX_ROOT_NAME: "acme.eth" });
     expect(await verifierRegistered(r, names)).toBe(false);
-    r.setText("verifier.pcbx.eth", "eth.pcbx.hedera-account", verifier!.address); // the old name does not count
+    r.setText("verifier.fabswarm.eth", "eth.fabswarm.hedera-account", verifier!.address); // the old name does not count
     expect(await verifierRegistered(r, names)).toBe(false);
-    r.setText("verifier.acme.eth", "eth.pcbx.hedera-account", "not an account");
+    r.setText("verifier.acme.eth", "eth.fabswarm.hedera-account", "not an account");
     expect(await verifierRegistered(r, names)).toBe(false);
-    r.setText("verifier.acme.eth", "eth.pcbx.hedera-account", "0.0.4660");
+    r.setText("verifier.acme.eth", "eth.fabswarm.hedera-account", "0.0.4660");
     expect(await verifierRegistered(r, names)).toBe(true);
   });
 });
@@ -132,8 +132,8 @@ describe("startIndexerWhenReady", () => {
     await new Promise((r) => setTimeout(r, 200));
     const warnings = x.lines.filter((l) => /without payee records/i.test(l));
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain("verifier.pcbx.eth");
-    expect(warnings[0]).toContain("eth.pcbx.hedera-account");
+    expect(warnings[0]).toContain("verifier.fabswarm.eth");
+    expect(warnings[0]).toContain("eth.fabswarm.hedera-account");
     expect(warnings[0]).toMatch(/ignored/);
     expect(warnings[0]).not.toContain(anvil.rpcUrl);
   });
@@ -158,7 +158,7 @@ describe("startIndexerWhenReady", () => {
   test("a renamed root: the verifier is looked up under verifier.<root>", async () => {
     const m = await marketWithPayments();
     const x = rig(m, { root: "acme.eth" });
-    x.registry.setText("verifier.pcbx.eth", "eth.pcbx.hedera-account", verifier!.address); // the old name: not enough
+    x.registry.setText("verifier.fabswarm.eth", "eth.fabswarm.hedera-account", verifier!.address); // the old name: not enough
     const run = x.start(60_000);
     await new Promise((r) => setTimeout(r, 150));
     expect((await x.health()).status).toBe(503);

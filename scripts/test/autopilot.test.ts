@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import type { QuoteEntry } from "@pcbx/agent-kit";
-import { RemoteError } from "@pcbx/core";
+import type { QuoteEntry } from "@fabswarm/agent-kit";
+import { RemoteError } from "@fabswarm/core";
 import { chooseQuote, demoDraft, finalizeWithRetry } from "../src/autopilot.ts";
 
 const entry = (manufacturer: string, amount: string | null, ok: boolean | null): QuoteEntry =>

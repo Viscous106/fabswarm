@@ -1,7 +1,7 @@
 // The quote check, as a receipt per quote (HLD 6.6, diagram 03): what the manufacturer asked, what its own rate
 // card times the measured board comes to, and the verdict the client agent signed. The arithmetic is core's
 // price(), the same function the client agent and the manufacturer call, so the page recomputes rather than repeats.
-import { checkOrder, price, priceLines, type BoardEvent, type Features, type Order, type OrderIssue, type RateCard, type Rules } from "@pcbx/core";
+import { checkOrder, price, priceLines, type BoardEvent, type Features, type Order, type OrderIssue, type RateCard, type Rules } from "@fabswarm/core";
 import { asQuote, type PaymentData, type QuoteEvent } from "./events.ts";
 import { formatHbar, parseTinybars } from "./money.ts";
 import { describeName, normalizeAccount, type NameBook, type Party } from "./names.ts";

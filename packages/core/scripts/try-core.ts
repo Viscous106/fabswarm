@@ -1,4 +1,4 @@
-// Manual check of @pcbx/core on the HLD demo numbers. Run from the repo root:
+// Manual check of @fabswarm/core on the HLD demo numbers. Run from the repo root:
 //   node packages/core/scripts/try-core.ts
 // Change any value below and run it again to see how the results move.
 import {
@@ -65,7 +65,7 @@ line("5. Quote check: the cheapest quote is caught, the honest one passes");
 const H = (b: string) => `0x${b.repeat(32)}` as const;
 const report: Report = {
   v: 1, jobId: 7, designer: "0x000000000000000000000000000000000000dead",
-  layoutHash: H("11"), draftHash: hashJson(draft), rulesHash: hashJson(a1), image: "pcbx-pipeline:dev",
+  layoutHash: H("11"), draftHash: hashJson(draft), rulesHash: hashJson(a1), image: "fabswarm-pipeline:dev",
   checks: { parts: true, geometry: true, nets: true, drcErrors: 0, unconnected: 0, outline: true, layers: true },
   features, pass: true,
 };

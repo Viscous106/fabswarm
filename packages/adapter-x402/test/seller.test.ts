@@ -1,7 +1,7 @@
 // requireX402Payment against the LOCAL MOCK facilitator and MOCK mirror node (test/mockFacilitator.ts). Nothing here
 // touches Hedera or a real facilitator: these tests show the adapter's own rules, not live behaviour.
-import { decodeHeader, HEADERS, type PaymentRequirements } from "@pcbx/core";
-import type { PaidEnv } from "@pcbx/core/server";
+import { decodeHeader, HEADERS, type PaymentRequirements } from "@fabswarm/core";
+import type { PaidEnv } from "@fabswarm/core/server";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, decodePaymentSignatureHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import type { PaymentPayload } from "@x402/core/types";
@@ -516,7 +516,7 @@ describe("refusals", () => {
   });
 });
 
-test("the 402 body and headers use the same names as @pcbx/core's requirePayment", async () => {
+test("the 402 body and headers use the same names as @fabswarm/core's requirePayment", async () => {
   w = await world();
   const res = await post(shop(w));
   expect(await res.json()).toEqual({ code: "PAYMENT_REQUIRED" });

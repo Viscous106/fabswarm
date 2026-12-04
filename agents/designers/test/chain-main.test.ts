@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@pcbx/adapter-evm/testing";
+import { ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@fabswarm/adapter-evm/testing";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
@@ -23,7 +23,7 @@ afterAll(async () => {
   rmSync(KIT_HOME, { recursive: true, force: true });
 });
 
-const KIT_HOME = mkdtempSync(join(tmpdir(), "pcbx-designer-chain-"));
+const KIT_HOME = mkdtempSync(join(tmpdir(), "fabswarm-designer-chain-"));
 const ARGS = ["--strategy", "greedy"];
 const baseEnv = (over: Record<string, string | undefined>) => ({ PATH: process.env.PATH ?? "", SystemRoot: process.env.SystemRoot, TMPDIR: tmpdir(), PCBX_AGENT_KEY: KEY, PCBX_API_URL: "http://127.0.0.1:1", PCBX_POLL_SECONDS: "0.2", PCBX_KIT_HOME: KIT_HOME, ...over }) as Record<string, string>;
 

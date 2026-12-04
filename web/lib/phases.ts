@@ -1,5 +1,5 @@
 // The job's states (HLD 6.9) as a strip: where the job is, and when each window closes.
-import type { JobView } from "@pcbx/core";
+import type { JobView } from "@fabswarm/core";
 
 export interface Phase {
   name: string;

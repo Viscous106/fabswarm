@@ -36,7 +36,7 @@ Hedera, x402, ENS or a mirror node (this build environment cannot reach them).
   `PCBX_CHAIN_START_BLOCK`, `PCBX_CHAIN_UNITS`) and per-actor keys, deploys nothing, spawns no anvil; it is tested against an
   anvil the TEST starts itself, standing in for a remote chain.
 - Payment labelling by payee: a transfer with a well-formed memo is labelled a ②/③ payment only when its recipient is a
-  registered payee (the registry's `eth.pcbx.hedera-account` of a listed manufacturer or the verifier).
+  registered payee (the registry's `eth.fabswarm.hedera-account` of a listed manufacturer or the verifier).
 
 ### Task 1: External-chain mode for the demo stack and the Hedera runbook (`scripts/`, `docs/`)
 
@@ -89,12 +89,12 @@ the simulated flow is unchanged (the 76 existing tests pass).
 - [ ] Add `logsInRange(fromBlock, toBlock)` to adapter-evm's `JsonRpcEventSource` (it must return transaction index and the
       deferred-payout/withdrawal events the indexer needs) and use it in the API indexer instead of its own `eth_getLogs`.
       Keep behaviour identical (the 35+ chain tests pass unchanged).
-- [ ] Break the pnpm dependency cycle `adapter-evm` (devDependency `@pcbx/api` for `conformance.local.test.ts`) <-> `api`:
+- [ ] Break the pnpm dependency cycle `adapter-evm` (devDependency `@fabswarm/api` for `conformance.local.test.ts`) <-> `api`:
       move the local conformance run into `services/api/test` (it already depends on adapter-evm) sharing the
       `boardConformance` helper through an exported test entry, and drop the devDependency; `pnpm install` must show no
       cycle warning.
 - [ ] Derived `402-payment` events: label a transfer with a well-formed memo as a ②/③ payment only when its recipient is a
-      registered payee (registry `eth.pcbx.hedera-account` of a listed manufacturer or the verifier); other memo transfers
+      registered payee (registry `eth.fabswarm.hedera-account` of a listed manufacturer or the verifier); other memo transfers
       are ignored (and counted in a metric visible on `/health` as `ignoredMemoTransfers`). Tests: spoofed memo to a stranger
       is not labelled; to the real payee it is; payee changes in the registry are honoured.
 - [ ] `/health` tests for `head: null` (node down) and the confirmations offset in the lag arithmetic; a `main.ts`-level test

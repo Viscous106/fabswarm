@@ -3,13 +3,13 @@ import { hashJson } from "../src/canonical.ts";
 import { QUOTE_LOG_TYPE, QuoteLogEntry, quoteLogDigest } from "../src/quoteLog.ts";
 
 const entry: QuoteLogEntry = {
-  jobId: 7, manufacturer: "sim.pcbx.eth", ok: false, amount: "54348000", expected: 38820000, reasons: ["AMOUNT"],
+  jobId: 7, manufacturer: "sim.fabswarm.eth", ok: false, amount: "54348000", expected: 38820000, reasons: ["AMOUNT"],
   signer: "0x00000000000000000000000000000000000000c1", ts: 1700000000,
 };
 
 describe("quote log (the client agent's signed refusal or acceptance)", () => {
   test("the digest covers a type tag, so the signature can't be reused as anything else", () => {
-    expect(QUOTE_LOG_TYPE).toBe("pcbx.quoteLog.v1");
+    expect(QUOTE_LOG_TYPE).toBe("fabswarm.quoteLog.v1");
     expect(quoteLogDigest(entry)).toBe(hashJson({ type: QUOTE_LOG_TYPE, ...entry }));
     expect(quoteLogDigest(entry)).not.toBe(hashJson(entry));
   });

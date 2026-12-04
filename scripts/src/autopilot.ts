@@ -3,16 +3,16 @@
 //   each, refuse what does not verify → pay the cheapest quote that does → wait for the print.
 // It prints every step. Needs the stack from `pnpm demo` (or equivalent) and the keys from `pnpm keys` + `pnpm seed`.
 // Env: PCBX_ENV_FILE (.env.local), PCBX_API_URL, PCBX_KIT_HOME (default: a fresh temp dir per run), PCBX_STEP_MINUTES (1: whole minutes, the length of each of the commit, reveal and score windows).
-import { registryFromEnv } from "@pcbx/adapter-ens";
+import { registryFromEnv } from "@fabswarm/adapter-ens";
 // Chain mode: with PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS set (as `make demo-chain` does, and PCBX_CHAIN_UNITS) the client's
 // board and payments are the chain's, signed with the client key; files and the registry stay on the API.
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chainModeFromEnv, chainPortsFromEnv } from "@pcbx/adapter-evm";
-import { HttpFiles, HttpRegistry } from "@pcbx/core";
-import { getQuotes, createCtx, payAndPrint, postJob, type KitCtx, type QuoteEntry } from "@pcbx/agent-kit";
-import { Draft, type Address, type Hex, type JobBoardPort } from "@pcbx/core";
+import { chainModeFromEnv, chainPortsFromEnv } from "@fabswarm/adapter-evm";
+import { HttpFiles, HttpRegistry } from "@fabswarm/core";
+import { getQuotes, createCtx, payAndPrint, postJob, type KitCtx, type QuoteEntry } from "@fabswarm/agent-kit";
+import { Draft, type Address, type Hex, type JobBoardPort } from "@fabswarm/core";
 import { refuseChainVarsInKeysFile } from "./chain-env.ts";
 import { parseActors, parseEnv } from "./keys.ts";
 
@@ -72,8 +72,8 @@ const say = (m: string) => console.log(`[autopilot ${new Date().toISOString().sl
 const hbar = (tinybars: number | string) => `${Number(tinybars) / 1e8} HBAR`;
 
 async function run(ctx: KitCtx, stepMinutes: number): Promise<void> {
-  const library = (await ctx.ports.registry.getText("pcbx.eth", "eth.pcbx.library")) as Hex | null;
-  if (!library) throw new Error("the registry has no eth.pcbx.library record: is the API seeded?");
+  const library = (await ctx.ports.registry.getText("fabswarm.eth", "eth.fabswarm.library")) as Hex | null;
+  if (!library) throw new Error("the registry has no eth.fabswarm.library record: is the API seeded?");
   const posted = await postJob(ctx, demoDraft(library), 300_000_000, { commitMin: stepMinutes, revealMin: stepMinutes, scoreMin: stepMinutes });
   say(`posted job ${posted.jobId} with a bounty of ${hbar(300_000_000)}; designers have ${stepMinutes} min to commit`);
 
@@ -115,10 +115,10 @@ if (import.meta.main) {
     process.exit(1);
   }
   const env = { ...parseEnv(text), ...(process.env as Record<string, string>) };
-  const client = parseActors(env, env.PCBX_ROOT_NAME ?? "pcbx.eth").find((a) => a.id === "client")!;
+  const client = parseActors(env, env.PCBX_ROOT_NAME ?? "fabswarm.eth").find((a) => a.id === "client")!;
   // A fresh budget file per run unless PCBX_KIT_HOME says otherwise: the demo ledger is fake money, and a new demo database
   // restarts job ids at 1, which an old budget file would mistake for jobs that were already paid.
-  clientCtx(env, client.key, env.PCBX_KIT_HOME ?? mkdtempSync(join(tmpdir(), "pcbx-autopilot-"))).then((ctx) => run(ctx, Number(env.PCBX_STEP_MINUTES ?? 1))).catch((e: Error) => {
+  clientCtx(env, client.key, env.PCBX_KIT_HOME ?? mkdtempSync(join(tmpdir(), "fabswarm-autopilot-"))).then((ctx) => run(ctx, Number(env.PCBX_STEP_MINUTES ?? 1))).catch((e: Error) => {
     console.error(`autopilot stopped: ${e.message}`);
     process.exit(1);
   });

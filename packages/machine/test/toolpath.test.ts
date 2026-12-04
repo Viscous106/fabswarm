@@ -188,7 +188,7 @@ describe("pcb2gcode command line", () => {
 
 describe("runPcb2gcode (injected runner)", () => {
   async function withDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
-    const dir = await mkdtemp(join(tmpdir(), "pcbx-tp-test-"));
+    const dir = await mkdtemp(join(tmpdir(), "fabswarm-tp-test-"));
     try {
       return await fn(dir);
     } finally {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { commitment, type Address, type Hex } from "@pcbx/core";
+import { commitment, type Address, type Hex } from "@fabswarm/core";
 import { eventsSince } from "../src/events.ts";
 import { BoardError } from "../src/jobBoard.ts";
 import { makeApi, VERIFIER } from "./helpers.ts";

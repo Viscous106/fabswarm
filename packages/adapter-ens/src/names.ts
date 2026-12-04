@@ -1,11 +1,11 @@
-// The app still calls its names *.pcbx.eth and its keys eth.pcbx.* (the rename to FabSwarm is one later commit). On
-// ENS the records live under the real root, e.g. fabswarm.eth with keys eth.fabswarm.*. An alias maps one onto the
-// other at the adapter boundary, so nothing else changes and, after the rename, the alias is simply dropped.
+// The app calls its names *.fabswarm.eth and its keys eth.fabswarm.*. If the records live under another ENS root (a test
+// root, or a different registered name), e.g. other.eth with keys eth.other.*, an alias maps one onto the other at the
+// adapter boundary, so nothing else changes. With the same root on both sides there is no alias.
 
 export interface Alias {
-  fromRoot: string; // e.g. "pcbx.eth"
+  fromRoot: string; // e.g. "fabswarm.eth"
   toRoot: string; // e.g. "fabswarm.eth"
-  fromKeyPrefix?: string; // e.g. "eth.pcbx."
+  fromKeyPrefix?: string; // e.g. "eth.fabswarm."
   toKeyPrefix?: string; // e.g. "eth.fabswarm."
 }
 
@@ -35,7 +35,7 @@ export function mapNameList(value: string, a: Alias | undefined): string {
   return JSON.stringify(v.map((n: string) => mapName(n, a)));
 }
 
-// Values that list names (eth.pcbx.manufacturers, eth.pcbx.designers) are JSON arrays of names; mapping them back keeps
+// Values that list names (eth.fabswarm.manufacturers, eth.fabswarm.designers) are JSON arrays of names; mapping them back keeps
 // the app's lookups on its own names. Anything that is not such an array is returned unchanged.
 export function unmapNameList(value: string, a: Alias | undefined): string {
   if (!a) return value;

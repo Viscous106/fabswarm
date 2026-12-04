@@ -25,9 +25,9 @@ import { join } from "node:path";
 import {
   canMake, canonicalBytes, checkOrder, Draft, orderOf, rejects, decodeHeader, hashBytes, HEADERS, RateCard, RemoteError, Report, Rules,
   type Address, type FilesPort, type Hex, type JobBoardPort, type JobView, type PaymentRequirements, type PaymentVerifierPort, type RegistryPort,
-} from "@pcbx/core";
-import { requirePayment, type PaidEnv, type PaymentClaims } from "@pcbx/core/server";
-import type { RunOptions, RunResult } from "@pcbx/pipeline-client";
+} from "@fabswarm/core";
+import { requirePayment, type PaidEnv, type PaymentClaims } from "@fabswarm/core/server";
+import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -35,7 +35,7 @@ import { PrintJournal } from "./journal.ts";
 import { buildQuote } from "./quote.ts";
 
 export interface ManufacturerConfig {
-  name: string; // registry name, e.g. "mill.pcbx.eth"
+  name: string; // registry name, e.g. "mill.fabswarm.eth"
   address: Address; // the identity the job board records print events under
   cheat: number; // 1 = honest. The SIMULATED demo manufacturer charges 1.4x its own rate card.
   simulate: boolean; // no real machine: "print" by waiting printSeconds
@@ -104,11 +104,11 @@ class HttpError extends Error {
   }
 }
 
-const ROOT = "pcbx.eth";
-const LISTED = "eth.pcbx.manufacturers";
-const RATECARD = "eth.pcbx.pcb.ratecard";
-const RULES = "eth.pcbx.pcb.rules";
-const PAYEE = "eth.pcbx.hedera-account";
+const ROOT = "fabswarm.eth";
+const LISTED = "eth.fabswarm.manufacturers";
+const RATECARD = "eth.fabswarm.pcb.ratecard";
+const RULES = "eth.fabswarm.pcb.rules";
+const PAYEE = "eth.fabswarm.hedera-account";
 const sameAddr = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps) {
@@ -268,7 +268,7 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
     const layout = await fetchChecked(layoutHash);
     const base = d.workDir ?? tmpdir();
     await mkdir(base, { recursive: true });
-    const dir = await mkdtemp(join(base, "pcbx-print-"));
+    const dir = await mkdtemp(join(base, "fabswarm-print-"));
     try {
       await Promise.all([mkdir(join(dir, "in")), mkdir(join(dir, "out"))]);
       await writeFile(join(dir, "in", "layout.kicad_pcb"), layout);
@@ -356,7 +356,7 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
     }
     if (e.state === "started") return { kind: "refuse", reason: "the print journal says the machine had started it" };
     if (e.state === "failed-before-motion") {
-      return { kind: "refuse", reason: `the print failed before any motion (${e.error}): check the bed, then release it with \`pnpm -F @pcbx/manufacturer journal release ${jobId} --bed-checked\`` };
+      return { kind: "refuse", reason: `the print failed before any motion (${e.error}): check the bed, then release it with \`pnpm -F @fabswarm/manufacturer journal release ${jobId} --bed-checked\`` };
     }
     if (d.machine?.takePhoto) return { kind: "photo" };
     return { kind: "refuse", reason: "the print journal says it was milled (the cut finished) but not photographed, and this machine cannot take the photo on its own" };
@@ -442,7 +442,7 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
             if ((e as { motion?: unknown } | null)?.motion === "none") {
               try {
                 journal.failedBeforeMotion(jobId, code);
-                console.error(`job ${jobId}: the print failed before any motion (${code}); the board is untouched. Check the bed, then: pnpm -F @pcbx/manufacturer journal release ${jobId} --bed-checked`);
+                console.error(`job ${jobId}: the print failed before any motion (${code}); the board is untouched. Check the bed, then: pnpm -F @fabswarm/manufacturer journal release ${jobId} --bed-checked`);
               } catch (je) {
                 console.error(`job ${jobId}: could not record 'failed-before-motion' in the print journal: ${je instanceof Error ? je.message : String(je)}`);
               }

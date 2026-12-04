@@ -12,8 +12,8 @@
 //
 // A node whose log index lags its head (some relays) is covered by `confirmations`: a block is read only once
 // that many newer blocks exist. There is no reorg handling: on anvil and Hedera blocks are final.
-import { JsonRpcEventSource, toRemoteError, type Units } from "@pcbx/adapter-evm";
-import { RemoteError, type BoardEvent } from "@pcbx/core";
+import { JsonRpcEventSource, toRemoteError, type Units } from "@fabswarm/adapter-evm";
+import { RemoteError, type BoardEvent } from "@fabswarm/core";
 import type { Address, PublicClient } from "viem";
 import { tx, type Db } from "../db.ts";
 import { insertEvent, notify } from "../events.ts";

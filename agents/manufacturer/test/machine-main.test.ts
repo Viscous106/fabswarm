@@ -9,7 +9,7 @@ const main = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const KEY = `0x${"ab".repeat(32)}`;
 let dir: string;
 beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), "pcbx-mfr-main-"));
+  dir = await mkdtemp(join(tmpdir(), "fabswarm-mfr-main-"));
 });
 afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
@@ -21,7 +21,7 @@ async function config(name: string, content: unknown): Promise<string> {
   return p;
 }
 const run = (configPath: string, extra: Record<string, string> = {}) =>
-  spawnSync(process.execPath, [main, "--name", "mill.pcbx.eth", "--machine", "grbl"], {
+  spawnSync(process.execPath, [main, "--name", "mill.fabswarm.eth", "--machine", "grbl"], {
     env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, PCBX_AGENT_KEY: KEY, PCBX_MACHINE_CONFIG: configPath, ...extra }, encoding: "utf8", timeout: 20_000,
   });
 
@@ -53,8 +53,8 @@ describe("main.ts --machine grbl with a good config", () => {
   test("starts with the machine unplugged: announces the real machine, the bed and the arm file, and listens", async () => {
     const p = await config("good.json", { serial: { device: "/dev/ttyUSB0" }, arm: { file: "./ARMED" } });
     const port = String(20000 + Math.floor(Math.random() * 30000));
-    const child = spawn(process.execPath, [main, "--name", "mill.pcbx.eth", "--machine", "grbl", "--port", port], {
-      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, PCBX_AGENT_KEY: KEY, PCBX_MACHINE_CONFIG: p, PCBX_ARMED_FILE: "/run/pcbx/ARMED", PCBX_API_URL: "http://127.0.0.1:9", PCBX_DATA_DIR: join(dir, "data") }, // the journal goes in the temp dir, not the user's state dir
+    const child = spawn(process.execPath, [main, "--name", "mill.fabswarm.eth", "--machine", "grbl", "--port", port], {
+      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, PCBX_AGENT_KEY: KEY, PCBX_MACHINE_CONFIG: p, PCBX_ARMED_FILE: "/run/fabswarm/ARMED", PCBX_API_URL: "http://127.0.0.1:9", PCBX_DATA_DIR: join(dir, "data") }, // the journal goes in the temp dir, not the user's state dir
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";
@@ -71,16 +71,16 @@ describe("main.ts --machine grbl with a good config", () => {
     } finally {
       child.kill();
     }
-    expect(out).toMatch(/REAL MACHINE \(grbl driver\) on \/dev\/ttyUSB0 @ 115200, operations back, bed X 0\.\.100 Y 0\.\.75 mm, arm file \/run\/pcbx\/ARMED/);
+    expect(out).toMatch(/REAL MACHINE \(grbl driver\) on \/dev\/ttyUSB0 @ 115200, operations back, bed X 0\.\.100 Y 0\.\.75 mm, arm file \/run\/fabswarm\/ARMED/);
     expect(out).not.toMatch(/CHEATING/);
     expect(out).not.toMatch(/REAL MACHINE: GRBL/); // the real machine is not assumed to be a GRBL mill
-    expect(out).toContain(`print journal: ${join(dir, "data", "mill.pcbx.eth.journal.json")}`);
+    expect(out).toContain(`print journal: ${join(dir, "data", "mill.fabswarm.eth.journal.json")}`);
   }, 30_000);
 });
 
 describe("main.ts --machine marlin (the Ender 3)", () => {
   const runAs = (kind: string, configPath: string) =>
-    spawnSync(process.execPath, [main, "--name", "mill.pcbx.eth", "--machine", kind], {
+    spawnSync(process.execPath, [main, "--name", "mill.fabswarm.eth", "--machine", kind], {
       env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, PCBX_AGENT_KEY: KEY, PCBX_MACHINE_CONFIG: configPath, PCBX_DATA_DIR: join(dir, "data-marlin") }, encoding: "utf8", timeout: 20_000,
     });
   test("the flag and the config's firmware must agree, both ways", async () => {

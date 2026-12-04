@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { decodeHeader, encodeHeader, hashBytes, HEADERS, Report, type PaymentRequired } from "@pcbx/core";
+import { decodeHeader, encodeHeader, hashBytes, HEADERS, Report, type PaymentRequired } from "@fabswarm/core";
 import { CLIENT, D1, D2, D3, FEE, FEE_RECIPIENT, setup, VERIFIER_ADDR } from "./harness.ts";
 
 describe("POST /verify: asking for the fee", () => {
@@ -48,7 +48,7 @@ describe("POST /verify: asking for the fee", () => {
 
   test("with no price or payee in the registry it cannot quote", async () => {
     const s = await setup();
-    s.api.db.exec("DELETE FROM registry WHERE key = 'eth.pcbx.verifier.price'");
+    s.api.db.exec("DELETE FROM registry WHERE key = 'eth.fabswarm.verifier.price'");
     await s.reveal(D1);
     const res = await s.app.request("/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId: s.jobId, designer: D1 }) });
     expect(res.status).toBe(409);
@@ -69,7 +69,7 @@ describe("POST /verify: after payment", () => {
     expect(arg("--layout")).toBe("/work/layout.kicad_pcb");
     expect(arg("--draft")).toBe("/work/draft.json");
     expect(arg("--rules")).toBe("/work/rules.json");
-    expect([arg("--job"), arg("--designer"), arg("--image")]).toEqual([String(s.jobId), D1, "pcbx-pipeline:test"]);
+    expect([arg("--job"), arg("--designer"), arg("--image")]).toEqual([String(s.jobId), D1, "fabswarm-pipeline:test"]);
     expect([arg("--layout-hash"), arg("--draft-hash"), arg("--rules-hash")]).toEqual([layoutHash, s.draftHash, s.rulesHash]);
     expect(opts.network ?? "none").toBe("none");
     expect(opts.mounts).toEqual([expect.objectContaining({ container: "/work", readOnly: true })]);
@@ -188,11 +188,11 @@ describe("POST /verify: when something breaks after payment", () => {
     // reuse the real API for the job, but serve the verifier tampered bytes: build deps over the real setup instead
     void s;
     const { createVerifierApp } = await import("../src/app.ts");
-    const { LedgerVerifier } = await import("@pcbx/core");
-    const { MemoryClaims } = await import("@pcbx/core/server");
+    const { LedgerVerifier } = await import("@fabswarm/core");
+    const { MemoryClaims } = await import("@fabswarm/core/server");
     const app = createVerifierApp({
       board: real.board, registry: real.registry, files: lying, paymentVerifier: new LedgerVerifier("http://api.test", real.api.fetch), claims: new MemoryClaims(),
-      address: VERIFIER_ADDR, name: "verifier.pcbx.eth", image: "i", runPipeline: async () => { throw new Error("must not run"); }, now: () => real.api.clock.t, maxConcurrent: 1, timeoutMs: 1000,
+      address: VERIFIER_ADDR, name: "verifier.fabswarm.eth", image: "i", runPipeline: async () => { throw new Error("must not run"); }, now: () => real.api.clock.t, maxConcurrent: 1, timeoutMs: 1000,
     });
     const body = JSON.stringify({ jobId: real.jobId, designer: D1 });
     const first = await app.request("/verify", { method: "POST", headers: { "content-type": "application/json" }, body });

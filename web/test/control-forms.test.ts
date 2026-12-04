@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { DEFAULT_ORDER, Draft, LIBRARY_FOOTPRINTS, LIBRARY_PADS, type Hex } from "@pcbx/core";
+import { DEFAULT_ORDER, Draft, LIBRARY_FOOTPRINTS, LIBRARY_PADS, type Hex } from "@fabswarm/core";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_POLICY } from "@pcbx/agent-kit";
+import { DEFAULT_POLICY } from "@fabswarm/agent-kit";
 import { buildDraft, DEFAULT_PRESET, PRESETS } from "../lib/control/presets.ts";
 import { hbarToTinybars, parsePostForm } from "../lib/control/forms.ts";
 

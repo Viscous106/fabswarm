@@ -1,4 +1,4 @@
-# @pcbx/machine: the real mill
+# @fabswarm/machine: the real mill
 
 Drives a desktop CNC mill (GRBL over USB serial, or the Ender 3 with Marlin and a relay spindle: see "Marlin (Ender 3)") for the manufacturer agent (issue #13, assumptions A1/A2/A3 in `docs/HLD.md`
 section 2.3, section 6.7 "Make", section 11.5). It implements the manufacturer's `Machine` interface:
@@ -21,9 +21,9 @@ fab files (Gerber + Excellon from `pipeline export`)
 
 ```sh
 export PCBX_AGENT_KEY=0x...                       # the manufacturer's key, as for --simulate
-export PCBX_MACHINE_CONFIG=/etc/pcbx/machine.json # the file described below
-export PCBX_ARMED_FILE=/run/pcbx/ARMED            # optional: overrides arm.file in the config
-pnpm -F @pcbx/manufacturer start -- --name mill.pcbx.eth --machine grbl
+export PCBX_MACHINE_CONFIG=/etc/fabswarm/machine.json # the file described below
+export PCBX_ARMED_FILE=/run/fabswarm/ARMED            # optional: overrides arm.file in the config
+pnpm -F @fabswarm/manufacturer start -- --name mill.fabswarm.eth --machine grbl
 ```
 
 `--machine grbl` replaces `--simulate` (passing both, or neither, is an error; `--cheat` is refused with a real machine). The
@@ -221,7 +221,7 @@ machine is **never homed** (the head carries a cutting bit) and **nothing is eve
 approach and retract **5 mm above the work** (`toolpath.zsafe >= 5` is enforced for this firmware).
 
 ```sh
-pnpm -F @pcbx/manufacturer start -- --name mill.pcbx.eth --machine marlin    # natively on Windows: Docker cannot open COM ports
+pnpm -F @fabswarm/manufacturer start -- --name mill.fabswarm.eth --machine marlin    # natively on Windows: Docker cannot open COM ports
 ```
 
 ```json
@@ -330,7 +330,7 @@ Still open:
 * **A failed print stays `Printing` until an operator acts.** A failure is tagged with whether the machine could have moved
   (`motionOf`). When nothing was sent (`motion: "none"`: an unsafe toolpath, a port that did not open, no arm), the journal
   records `failed-before-motion`. The operator releases it after a look at the bed, with the agent stopped:
-  `pnpm -F @pcbx/manufacturer journal release <jobId> --bed-checked`. The next start prints it. After any motion, the job
+  `pnpm -F @fabswarm/manufacturer journal release <jobId> --bed-checked`. The next start prints it. After any motion, the job
   stays `started`: the board may be half cut, so the operator decides. Nothing is refunded automatically.
 * The GRBL streamer does not read GRBL settings (`$$`) and does not require soft limits. The Marlin one does not change
   `M211` (software endstops).
@@ -338,12 +338,12 @@ Still open:
 ## Development
 
 ```sh
-pnpm -F @pcbx/machine test
-pnpm -F @pcbx/machine typecheck
+pnpm -F @fabswarm/machine test
+pnpm -F @fabswarm/machine typecheck
 ```
 
 * `safety.test.ts` covers every violation class and each limit at its boundary and one step past it; `safety.property.test.ts`
   generates thousands of random and hostile programs and checks every accepted output against a separate strict interpreter
   that shares no code with `safety.ts` (it samples arcs at 4000 points). Each limit check was mutation-tested.
-* `@pcbx/machine/testing` exports `FakeGrbl`, a scripted GRBL on the far side of a `Transport`.
+* `@fabswarm/machine/testing` exports `FakeGrbl`, a scripted GRBL on the far side of a `Transport`.
 * `serial.test.ts` opens a pseudo-terminal (needs `python3`; skipped without) and runs the real adapter and the streamer through it.

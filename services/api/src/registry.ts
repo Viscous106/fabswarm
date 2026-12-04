@@ -1,6 +1,6 @@
 // The phase-1 stand-in for ENS: text records per (name, key) with a version history. `block` counts changes
 // to one record (1, 2, …), the way the quote check uses the Sepolia block of a TextUpdated log in phase 3.
-import type { Address, RegistryPort } from "@pcbx/core";
+import type { Address, RegistryPort } from "@fabswarm/core";
 import { tx, type Db } from "./db.ts";
 
 export interface SeedRecord {

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
-import { canonicalize, commitment, decodeHeader, encodeHeader, hashBytes, hashJson, HEADERS, mergeRules, Rules, type PaymentRequired } from "@pcbx/core";
+import { canonicalize, commitment, decodeHeader, encodeHeader, hashBytes, hashJson, HEADERS, mergeRules, Rules, type PaymentRequired } from "@fabswarm/core";
 import { jobFingerprint } from "../src/budget.ts";
 import { postJob } from "../src/client.ts";
 import { commitLayout, getJob, listOpenJobs, requestVerification, revealLayout } from "../src/designer.ts";
@@ -34,7 +34,7 @@ describe("getJob", () => {
     const { job, draft, rules } = await getJob(s.designer, id);
     expect(job.jobId).toBe(id);
     expect(draft).toEqual(DRAFT);
-    const mfr = await Promise.all(["mill.pcbx.eth", "sim.pcbx.eth"].map(async (n) => Rules.parse(JSON.parse((await s.registry.getText(n, RULES))!))));
+    const mfr = await Promise.all(["mill.fabswarm.eth", "sim.fabswarm.eth"].map(async (n) => Rules.parse(JSON.parse((await s.registry.getText(n, RULES))!))));
     expect(rules).toEqual(mergeRules(mfr, DRAFT.limits));
     expect(hashJson(rules)).toBe(job.rulesHash);
   });

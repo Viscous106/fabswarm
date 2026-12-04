@@ -1,4 +1,4 @@
-import { Draft, Rules } from "@pcbx/core";
+import { Draft, Rules } from "@fabswarm/core";
 
 const LIB = "0x7e45f8ec0dccad64f6decf24d121ca18aeb424e80566da33081f50b71e507234";
 export const draft = Draft.parse({

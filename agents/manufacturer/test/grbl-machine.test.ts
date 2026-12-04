@@ -3,10 +3,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { decodeHeader, encodeHeader, hashBytes, HEADERS, LedgerVerifier, type PaymentRequired } from "@pcbx/core";
-import { MemoryClaims } from "@pcbx/core/server";
-import { GrblMachine, parseMachineConfig, type ArmPort, type CommandRunner } from "@pcbx/machine";
-import { FakeGrbl } from "@pcbx/machine/testing";
+import { decodeHeader, encodeHeader, hashBytes, HEADERS, LedgerVerifier, type PaymentRequired } from "@fabswarm/core";
+import { MemoryClaims } from "@fabswarm/core/server";
+import { GrblMachine, parseMachineConfig, type ArmPort, type CommandRunner } from "@fabswarm/machine";
+import { FakeGrbl } from "@fabswarm/machine/testing";
 import { createManufacturer, type Machine } from "../src/app.ts";
 import { CLIENT, setup } from "./harness.ts";
 

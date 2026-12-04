@@ -15,7 +15,7 @@ shapes now, so Hedera (phase 2) and ENS (phase 3) are adapter swaps later.
       `PAY_TO`, `RULES`); ports `JobBoardPort`, `PaymentsPort`, `PaymentVerifierPort`, `RegistryPort`; the 402 header
       codec (`PAYMENT-REQUIRED`, `PAYMENT-SIGNATURE`, `PAYMENT-RESPONSE`).
 - [ ] **W6:** local adapters `HttpJobBoard`, `HttpRegistry`, `LedgerPayments`, `LedgerVerifier`; the
-      `@pcbx/pipeline-client` `runPipeline()`.
+      `@fabswarm/pipeline-client` `runPipeline()`.
 - [ ] **W7 (the shared part):** the `requirePayment` Hono middleware (`pay402Server.ts`), used by the verifier and the
       manufacturers.
 
@@ -24,7 +24,7 @@ Every exact signature is in the plan's Interfaces blocks for W1–W3 and W6. **O
 ports and functions.**
 
 ## Done when
-- `pnpm -F @pcbx/core test` passes.
+- `pnpm -F @fabswarm/core test` passes.
 - **Demo numbers hold:**
   - mill price `67640000`;
   - sim honest price `38820000`;

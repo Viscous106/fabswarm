@@ -1,7 +1,7 @@
 // Reading the registry's JSON records (rules, rate cards) and describing them for the manufacturer page.
 // Every record is untrusted text: it is parsed with core's strict schemas, and what does not parse is kept as
 // raw text, never dropped, so a malformed card is visible.
-import { hashJson, optionLabel, RateCard, Rules, type Hex, type RateCardV1, type RateCardV2 } from "@pcbx/core";
+import { hashJson, optionLabel, RateCard, Rules, type Hex, type RateCardV1, type RateCardV2 } from "@fabswarm/core";
 import { formatLength } from "./format.ts";
 import { formatHbar, formatTinybars } from "./money.ts";
 

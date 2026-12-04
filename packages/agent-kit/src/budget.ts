@@ -25,7 +25,7 @@
 // A reservation that is never settled (the process died mid-payment) means "maybe paid": it blocks, it never frees.
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
-import { hashJson, type Hex, type JobView } from "@pcbx/core";
+import { hashJson, type Hex, type JobView } from "@fabswarm/core";
 import { acquireHomeLock } from "./lock.ts";
 import { emptyState, loadState, saveState, type KitState, type PaidEntry } from "./state.ts";
 

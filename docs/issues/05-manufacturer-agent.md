@@ -4,8 +4,8 @@ Labels: area:agents, phase:1, track:W
 ---
 
 **Goal:** the seller side of the market:
-- `mill.pcbx.eth` (`:8791`) quotes honestly;
-- `sim.pcbx.eth` (`:8792`, **SIMULATED**) publishes a cheaper rate card but charges ×1.4.
+- `mill.fabswarm.eth` (`:8791`) quotes honestly;
+- `sim.fabswarm.eth` (`:8792`, **SIMULATED**) publishes a cheaper rate card but charges ×1.4.
 
 Each answers `POST /print` with a 402 quote computed from its own rate card and the winner's report. After payment it
 exports the Gerbers and marks the job printing, then done. In phase 1 the print itself is simulated.
@@ -27,7 +27,7 @@ exports the Gerbers and marks the job printing, then done. In phase 1 the print 
 - [ ] **Flags:** `--simulate` and `--cheat <factor>`. `SIMULATED` is shown in its `agent-context`.
 
 ## Done when
-`pnpm -F @pcbx/manufacturer test` passes:
+`pnpm -F @fabswarm/manufacturer test` passes:
 - the mill quotes `67640000`;
 - the sim quotes `54348000`, with breakdown total `38820000`;
 - a rate-card change between the 402 and the paid retry gets a fresh 402 and no print starts;

@@ -1,6 +1,6 @@
 // The verifier's report for a layout (HLD 9.3), fetched by its hash. The API is not trusted, so the bytes are
 // hashed here and compared with the hash they were asked for.
-import { hashBytes, Report } from "@pcbx/core";
+import { hashBytes, Report } from "@fabswarm/core";
 
 export interface LoadedReport {
   report: Report;

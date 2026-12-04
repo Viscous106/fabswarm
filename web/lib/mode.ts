@@ -5,7 +5,7 @@
 // The unit of an amount is not always HBAR. It follows the chain's units: `hedera` (Hedera chain ids; HBAR, integer tinybars),
 // `scaled` (the local demo chain, scaled so a tinybar is 10^10 wei; HBAR-sized) and `native` (ETH, integer wei). The units come
 // from /health when the API reports them, else from the website's own PCBX_CHAIN_UNITS, else from the chain id (Hedera ids only).
-import { HEDERA_CHAIN_IDS, LOCAL_DEV_CHAIN_IDS } from "@pcbx/adapter-evm";
+import { HEDERA_CHAIN_IDS, LOCAL_DEV_CHAIN_IDS } from "@fabswarm/adapter-evm";
 import type { ChainInfo } from "./api.ts";
 
 export type ChainUnits = "native" | "hedera" | "scaled";

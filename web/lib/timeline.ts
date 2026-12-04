@@ -2,7 +2,7 @@
 // Refunded, PrintStarted, PrintDone), plus the money that moved (Payment events) and the client agent's verdicts
 // on quotes (QuoteLog events). Every step carries its proof: a content hash (a file anyone can fetch and
 // re-hash), a ledger transaction, or a command that reproduces a result. Pure: pages fetch, this arranges.
-import type { Address, BoardEvent, JobView } from "@pcbx/core";
+import type { Address, BoardEvent, JobView } from "@fabswarm/core";
 import { asPayment, asQuote, bool, int, str } from "./events.ts";
 import { DEFAULT_PIPELINE_IMAGE } from "./keys.ts";
 import { classifyPayment, formatHbar } from "./money.ts";

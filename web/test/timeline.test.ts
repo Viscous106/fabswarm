@@ -1,4 +1,4 @@
-import type { BoardEvent } from "@pcbx/core";
+import type { BoardEvent } from "@fabswarm/core";
 import { describe, expect, it } from "vitest";
 import { buildNameBook } from "../lib/names.ts";
 import { buildTimeline, type TimelineStep } from "../lib/timeline.ts";
@@ -8,7 +8,7 @@ import { FRESH_JOB, FULL_JOB, REFUNDED_JOB, T0 } from "./fixtures/jobs.ts";
 import { NAME_RECORDS } from "./fixtures/registry.ts";
 
 const book = buildNameBook(NAME_RECORDS);
-const opts = { names: book, apiUrl: "http://localhost:8787", image: "pcbx-pipeline:dev" };
+const opts = { names: book, apiUrl: "http://localhost:8787", image: "fabswarm-pipeline:dev" };
 const stateSteps = (steps: TimelineStep[]) => steps.filter((s) => s.kind !== "payment" && s.kind !== "quote");
 
 describe("buildTimeline on a job that went through the whole cycle", () => {
@@ -72,7 +72,7 @@ describe("buildTimeline on a job that went through the whole cycle", () => {
   it("proves Committed with the commitment, which is not a stored file", () => {
     const c = steps.find((s) => s.label === "Committed")!;
     expect(c.proof).toMatchObject({ kind: "hash", file: false, label: "commitment" });
-    expect(c.actor?.name).toBe("d1.pcbx.eth");
+    expect(c.actor?.name).toBe("d1.fabswarm.eth");
   });
 
   it("proves Revealed with the layout hash, a stored file", () => {
@@ -89,7 +89,7 @@ describe("buildTimeline on a job that went through the whole cycle", () => {
     const cmd = d3.also.find((p) => p.kind === "command");
     expect(cmd).toBeDefined();
     expect(cmd!.value).toContain("docker run --rm");
-    expect(cmd!.value).toContain("pcbx-pipeline:dev verify");
+    expect(cmd!.value).toContain("fabswarm-pipeline:dev verify");
     expect(cmd!.value).toContain(`--layout-hash ${LAYOUT_D3}`);
     expect(cmd!.value).toContain(`--draft-hash ${DRAFT_HASH}`);
     expect(cmd!.value).toContain(`--rules-hash ${RULES_HASH}`);
@@ -113,19 +113,19 @@ describe("buildTimeline on a job that went through the whole cycle", () => {
 
   it("proves Finalized by the winner and the amount; the payment step carries the ledger proof", () => {
     const f = steps.find((s) => s.label === "Finalized")!;
-    expect(f.actor?.name).toBe("d3.pcbx.eth");
+    expect(f.actor?.name).toBe("d3.fabswarm.eth");
     expect(f.amount).toBe(500_000_000);
     expect(f.detail).toBe("smallest passing board, 812 mm² of 3 scored");
     const award = steps.find((s) => s.mark === "④")!;
     expect(award.proof).toEqual({ kind: "ledgerTx", value: "L-6" });
     expect(award.actor?.label).toBe("escrow, job 1");
-    expect(award.to?.name).toBe("d3.pcbx.eth");
+    expect(award.to?.name).toBe("d3.fabswarm.eth");
   });
 
   it("proves PrintStarted with the payment's ledger tx and PrintDone with the photo hash", () => {
     const started = steps.find((s) => s.label === "PrintStarted")!;
     expect(started.proof).toEqual({ kind: "ledgerTx", value: "L-7" });
-    expect(started.actor?.name).toBe("mill.pcbx.eth");
+    expect(started.actor?.name).toBe("mill.fabswarm.eth");
     const done = steps.find((s) => s.label === "PrintDone")!;
     expect(done.proof).toEqual({ kind: "hash", value: PHOTO_HASH, file: true, label: "photo" });
   });
@@ -136,7 +136,7 @@ describe("buildTimeline on a job that went through the whole cycle", () => {
     const [refused, accepted] = quotes as [TimelineStep, TimelineStep];
     expect(refused.tone).toBe("bad");
     expect(refused.refused).toBe(true);
-    expect(refused.actor).toMatchObject({ name: "sim.pcbx.eth", simulated: true });
+    expect(refused.actor).toMatchObject({ name: "sim.fabswarm.eth", simulated: true });
     expect(refused.detail).toBe("quoted 0.54348 HBAR, rate card says 0.3882 (AMOUNT)");
     expect(accepted.tone).toBe("plain");
     expect(accepted.refused).toBe(false);
@@ -186,18 +186,18 @@ describe("buildTimeline edge cases", () => {
   it("turns a quote with ok:false into a refused step even if the reason is unknown", () => {
     const odd: BoardEvent = {
       seq: 999, type: "QuoteLog", jobId: 1, ts: T0 + 50,
-      data: { jobId: 1, manufacturer: "ghost.pcbx.eth", ok: false, amount: "12", expected: 7, reasons: ["SOMETHING_NEW"], signer: CLIENT, ts: T0 + 50, signature: `0x${"ab".repeat(65)}` },
+      data: { jobId: 1, manufacturer: "ghost.fabswarm.eth", ok: false, amount: "12", expected: 7, reasons: ["SOMETHING_NEW"], signer: CLIENT, ts: T0 + 50, signature: `0x${"ab".repeat(65)}` },
     };
     const step = buildTimeline(FULL_JOB, [...EVENTS, odd], opts).at(-1)!;
     expect(step).toMatchObject({ label: "Quote refused", refused: true, tone: "bad" });
     expect(step.detail).toContain("SOMETHING_NEW");
-    expect(step.actor).toMatchObject({ name: "ghost.pcbx.eth", listed: false });
+    expect(step.actor).toMatchObject({ name: "ghost.fabswarm.eth", listed: false });
   });
 
   it("shows a malformed quote amount as it was sent", () => {
     const odd: BoardEvent = {
       seq: 999, type: "QuoteLog", jobId: 1, ts: T0 + 50,
-      data: { jobId: 1, manufacturer: "sim.pcbx.eth", ok: false, amount: "not-a-number", expected: 0, reasons: ["MALFORMED"], signer: CLIENT, ts: T0 + 50, signature: `0x${"ab".repeat(65)}` },
+      data: { jobId: 1, manufacturer: "sim.fabswarm.eth", ok: false, amount: "not-a-number", expected: 0, reasons: ["MALFORMED"], signer: CLIENT, ts: T0 + 50, signature: `0x${"ab".repeat(65)}` },
     };
     const step = buildTimeline(FULL_JOB, [odd], opts)[0]!;
     expect(step.detail).toBe("quoted not-a-number HBAR, rate card says 0 (MALFORMED)");

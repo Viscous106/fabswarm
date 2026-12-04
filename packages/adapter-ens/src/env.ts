@@ -2,8 +2,8 @@
 //   PCBX_REGISTRY=ens   read names, rules, rate cards and addresses from ENS on Sepolia, directly from the chain;
 //   anything else       null, and the caller keeps the phase-1 API registry.
 // With ens: PCBX_ENS_FROM_BLOCK (required: the block `pnpm ens:setup -- --send` printed), PCBX_ENS_ROOT (fabswarm.eth),
-// PCBX_ENS_RPC_URL (a public Sepolia endpoint), PCBX_ROOT_NAME (the app's own root, pcbx.eth until the rename).
-import type { RegistryPort } from "@pcbx/core";
+// PCBX_ENS_RPC_URL (a public Sepolia endpoint), PCBX_ROOT_NAME (the app's own root, fabswarm.eth).
+import type { RegistryPort } from "@fabswarm/core";
 import { createPublicClient, http } from "viem";
 import { sepolia } from "viem/chains";
 import { viemReader } from "./reader.ts";
@@ -17,7 +17,7 @@ export function registryFromEnv(env: Record<string, string | undefined>, o: { fe
   if ((env.PCBX_REGISTRY ?? "api") !== "ens") return null;
   const from = env.PCBX_ENS_FROM_BLOCK ?? "";
   if (!/^\d+$/.test(from)) throw new EnsConfigError("PCBX_REGISTRY=ens needs PCBX_ENS_FROM_BLOCK (the first block of our ENS records, printed by `pnpm ens:setup -- --send`)");
-  const appRoot = (env.PCBX_ROOT_NAME ?? "pcbx.eth").toLowerCase();
+  const appRoot = (env.PCBX_ROOT_NAME ?? "fabswarm.eth").toLowerCase();
   const ensRoot = (env.PCBX_ENS_ROOT ?? "fabswarm.eth").toLowerCase();
   const appPrefix = `eth.${appRoot.split(".")[0]}.`;
   const ensPrefix = `eth.${ensRoot.split(".")[0]}.`;

@@ -8,8 +8,8 @@ Labels: area:backend, phase:1, track:W
 
 ## Scope (plan task W7)
 - [ ] **`POST /verify {jobId, designer}` behind `requirePayment`:**
-  - price from the registry key `eth.pcbx.verifier.price` (`10000000` = 0.1 HBAR);
-  - `payTo` = the verifier's `eth.pcbx.hedera-account`;
+  - price from the registry key `eth.fabswarm.verifier.price` (`10000000` = 0.1 HBAR);
+  - `payTo` = the verifier's `eth.fabswarm.hedera-account`;
   - `extra = {jobId, designer}`.
 - [ ] **After payment:**
   - load the reveal (`409 NOT_REVEALED` if there is none);
@@ -22,7 +22,7 @@ Labels: area:backend, phase:1, track:W
       trusts.
 
 ## Done when
-`pnpm -F @pcbx/verifier test` passes:
+`pnpm -F @fabswarm/verifier test` passes:
 - no payment → `402` with amount `10000000`;
 - a valid payment → the pipeline is called with the right hashes and `postScore` is called;
 - a `paymentRef` replayed for another designer → `402`;

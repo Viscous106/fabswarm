@@ -1,11 +1,11 @@
 {
-  "name": "@pcbx/agent-kit",
+  "name": "@fabswarm/agent-kit",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "MCP server and library that lets an AI agent post PCB jobs, design boards and buy prints on the pcbx market, with a budget it cannot overspend.",
+  "description": "MCP server and library that lets an AI agent post PCB jobs, design boards and buy prints on the fabswarm market, with a budget it cannot overspend.",
   "bin": {
-    "pcbx-kit": "dist/main.js"
+    "fabswarm-kit": "dist/main.js"
   },
   "exports": {
     ".": "./src/index.ts"
@@ -23,17 +23,17 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.0",
-    "@pcbx/adapter-ens": "workspace:*",
-    "@pcbx/adapter-evm": "workspace:*",
-    "@pcbx/core": "workspace:*",
+    "@fabswarm/adapter-ens": "workspace:*",
+    "@fabswarm/adapter-evm": "workspace:*",
+    "@fabswarm/core": "workspace:*",
     "viem": "^2.58.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@pcbx/api": "workspace:*",
-    "@pcbx/manufacturer": "workspace:*",
-    "@pcbx/pipeline-client": "workspace:*",
-    "@pcbx/verifier": "workspace:*",
+    "@fabswarm/api": "workspace:*",
+    "@fabswarm/manufacturer": "workspace:*",
+    "@fabswarm/pipeline-client": "workspace:*",
+    "@fabswarm/verifier": "workspace:*",
     "@types/node": "^24.19.4",
     "hono": "^4.13.23",
     "typescript": "^7.0.2",

@@ -4,8 +4,8 @@ import { CLIENT, D3, DRAFT_HASH, LAYOUT_D3, REPORT_D3, RULES_HASH } from "./fixt
 
 const input = {
   apiUrl: "http://localhost:8787",
-  dockerImage: "pcbx-pipeline:dev",
-  reportImage: "pcbx-pipeline:dev",
+  dockerImage: "fabswarm-pipeline:dev",
+  reportImage: "fabswarm-pipeline:dev",
   jobId: 1,
   designer: D3,
   layoutHash: LAYOUT_D3,
@@ -24,12 +24,12 @@ describe("verifyCommand", () => {
   });
 
   it("runs the pinned image's verify with every flag and the real values", () => {
-    expect(cmd).toContain("docker run --rm --network none -v \"$PWD\":/work -w /work pcbx-pipeline:dev verify");
+    expect(cmd).toContain("docker run --rm --network none -v \"$PWD\":/work -w /work fabswarm-pipeline:dev verify");
     for (const part of [
       "--layout layout.kicad_pcb",
       "--draft draft.json",
       "--rules rules.json",
-      "--image pcbx-pipeline:dev",
+      "--image fabswarm-pipeline:dev",
       "--job 1",
       `--designer ${D3}`,
       `--layout-hash ${LAYOUT_D3}`,
@@ -65,7 +65,7 @@ describe("verifyCommand", () => {
 
 describe("shellQuote: values from the API are untrusted, and this text is pasted into a shell", () => {
   it("leaves plain tokens alone", () => {
-    expect(shellQuote("pcbx-pipeline:dev")).toBe("pcbx-pipeline:dev");
+    expect(shellQuote("fabswarm-pipeline:dev")).toBe("fabswarm-pipeline:dev");
     expect(shellQuote(LAYOUT_D3)).toBe(LAYOUT_D3);
     expect(shellQuote("ghcr.io/x/y@sha256:abc")).toBe("ghcr.io/x/y@sha256:abc");
   });

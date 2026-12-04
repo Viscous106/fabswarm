@@ -1,4 +1,4 @@
-# @pcbx/api: the phase-1 market (issue #2)
+# @fabswarm/api: the phase-1 market (issue #2)
 
 One service (`:8787`) that is the whole market in phase 1, with no chain (with a chain, see [Chain mode](#chain-mode)):
 
@@ -23,13 +23,13 @@ One service (`:8787`) that is the whole market in phase 1, with no chain (with a
 - over HTTP, money moves only between EVM addresses, so nobody can touch a job's escrow or the faucet account;
 - only the configured verifier address can post scores, and the server refuses to start without one;
 - a quote log is accepted once per signature, only for an existing job, and is stored with its signature so
-  anyone can re-verify it (`quoteLogDigest` in `@pcbx/core` is what gets signed).
+  anyone can re-verify it (`quoteLogDigest` in `@fabswarm/core` is what gets signed).
 
 ## Run it
 
 ```
 pnpm install
-PCBX_DEV_FAUCET=1 PCBX_VERIFIER_ADDRESS=0x00000000000000000000000000000000000000fe pnpm -F @pcbx/api start
+PCBX_DEV_FAUCET=1 PCBX_VERIFIER_ADDRESS=0x00000000000000000000000000000000000000fe pnpm -F @fabswarm/api start
 ```
 
 | Env | Default | Meaning |
@@ -44,7 +44,7 @@ PCBX_DEV_FAUCET=1 PCBX_VERIFIER_ADDRESS=0x00000000000000000000000000000000000000
 
 Set **both** `PCBX_CHAIN_RPC_URL` and `PCBX_JOBBOARD_ADDRESS` and the API serves a market whose job board is the
 `JobBoard` contract (`contracts/`) and whose money is native transfers on that chain. Each agent signs its own
-transactions with its own key (`chainPortsFromEnv` in `@pcbx/adapter-evm`); the API never sends one.
+transactions with its own key (`chainPortsFromEnv` in `@fabswarm/adapter-evm`); the API never sends one.
 
 | | Phase-1 (local) | Chain mode |
 |---|---|---|
@@ -65,8 +65,8 @@ with the quote logs:
   tinybars / port units): `bounty` client → contract (JobPosted), `award` contract → winner (Finalized), `refund`
   contract → client (Refunded), and `402-payment` for every **successful** native transfer whose calldata is exactly
   the quote memo `ChainPayments` sends (canonical `{ jobId, quoteHash }`; `memo` holds it) **and whose recipient is a
-  registered payee**: the registry's `eth.pcbx.hedera-account` of a manufacturer listed under `pcbx.eth`
-  (`eth.pcbx.manufacturers`) or of `verifier.pcbx.eth` (`PCBX_ROOT_NAME` / `PCBX_VERIFIER_NAME` rename them), read when the batch is indexed (a payee changed in the registry
+  registered payee**: the registry's `eth.fabswarm.hedera-account` of a manufacturer listed under `fabswarm.eth`
+  (`eth.fabswarm.manufacturers`) or of `verifier.fabswarm.eth` (`PCBX_ROOT_NAME` / `PCBX_VERIFIER_NAME` rename them), read when the batch is indexed (a payee changed in the registry
   applies from the next batch; an event already written is not relabelled). Anyone can send a memo to anyone, so a memo
   transfer to anybody else is not a ②/③ payment: it is skipped and counted in `/health` `ignoredMemoTransfers`.
   Labelling is a snapshot at index time: a memo transfer to an address that is not a registered payee when it is indexed
@@ -92,8 +92,8 @@ for another contract or holding phase-1 events, and phase-1 mode refuses one wri
 | `PCBX_CHAIN_ID` | asked of the node | Must match the node |
 | `PCBX_CHAIN_UNITS` | by chain id | `native` (1 wei per port unit), `hedera` (tinybars) or `scaled` (**demo / anvil only**, 10^10 wei per unit on the wire and in the contract; does not model Hedera's split); required for other chains. Refused when it does not fit the chain (the same `checkUnitsForChain` rule as the services): only `hedera` on chain ids 295-298, never `hedera` on 31337 |
 | `PCBX_ALLOW_MAINNET` | unset | `1` lets Hedera mainnet (chain 295) through; without it the node's chain id 295 is refused (the same `assertNotMainnet` guard as the agents' `chainPortsFromEnv`: real HBAR would move) |
-| `PCBX_ROOT_NAME`, `PCBX_VERIFIER_NAME` | `pcbx.eth`, `verifier.<root>` | The registry names the payees are read under (as `scripts/src/seed.ts` and the verifier read them) |
-| `PCBX_CHAIN_INDEX_WAIT_SECONDS` | `120` | The API listens first, then starts the indexer only once the registry has the verifier's `eth.pcbx.hedera-account` (`pnpm seed` writes it over HTTP) or this many seconds have passed (then it starts anyway with one warning: payments to payees not yet registered are labelled ignored for good). While it waits, `/health` is `503` with `lagging` and `waiting` = `waiting for payee records (seed the registry)` and a fixed `indexedBlock`. `0` does not wait. A restart on a seeded database starts at once |
+| `PCBX_ROOT_NAME`, `PCBX_VERIFIER_NAME` | `fabswarm.eth`, `verifier.<root>` | The registry names the payees are read under (as `scripts/src/seed.ts` and the verifier read them) |
+| `PCBX_CHAIN_INDEX_WAIT_SECONDS` | `120` | The API listens first, then starts the indexer only once the registry has the verifier's `eth.fabswarm.hedera-account` (`pnpm seed` writes it over HTTP) or this many seconds have passed (then it starts anyway with one warning: payments to payees not yet registered are labelled ignored for good). While it waits, `/health` is `503` with `lagging` and `waiting` = `waiting for payee records (seed the registry)` and a fixed `indexedBlock`. `0` does not wait. A restart on a seeded database starts at once |
 | `PCBX_CHAIN_CONFIRMATIONS` | `0` | Read a block once this many newer ones exist |
 | `PCBX_CHAIN_POLL_MS` | `1000` | Indexer poll interval |
 | `PCBX_CHAIN_MAX_LAG` | `100` | `/health` turns `ok: false` when the indexer is more blocks than this behind the head |
@@ -104,9 +104,9 @@ for another contract or holding phase-1 events, and phase-1 mode refuses one wri
 
 **Automated:**
 ```
-pnpm -F @pcbx/api test          # files, ledger, registry, job board, routes, SSE paging, signed logs, adapters, plain-Node load,
+pnpm -F @fabswarm/api test          # files, ledger, registry, job board, routes, SSE paging, signed logs, adapters, plain-Node load,
                                 # and chain mode against a spawned anvil (needs forge, anvil and solc 0.8.33 on PATH)
-pnpm -F @pcbx/api typecheck
+pnpm -F @fabswarm/api typecheck
 ```
 
 **Manually.** One command starts a real server on a throwaway database and runs a whole job with curl. For each
@@ -131,8 +131,8 @@ curl -N localhost:8787/events/stream
 ```
 
 **Things to try by hand** with the server running:
-- `curl -s localhost:8787/registry/mill.pcbx.eth/history/eth.pcbx.pcb.ratecard`
+- `curl -s localhost:8787/registry/mill.fabswarm.eth/history/eth.fabswarm.pcb.ratecard`
 - change the mill's rate card, then read the history again; a new block appears:
-  `curl -s -X PUT localhost:8787/registry/mill.pcbx.eth/text/eth.pcbx.pcb.ratecard -H 'authorization: Bearer <PCBX_OPERATOR_TOKEN>' -H 'content-type: application/json' -d '{"value":"{\"base\":1,\"perCm2\":1,\"perExtraLayer\":1,\"perHole\":1,\"v\":1}"}'`
+  `curl -s -X PUT localhost:8787/registry/mill.fabswarm.eth/text/eth.fabswarm.pcb.ratecard -H 'authorization: Bearer <PCBX_OPERATOR_TOKEN>' -H 'content-type: application/json' -d '{"value":"{\"base\":1,\"perCm2\":1,\"perExtraLayer\":1,\"perHole\":1,\"v\":1}"}'`
 - `curl -s -X POST --data-binary @README.md localhost:8787/files`, then
   `curl -s localhost:8787/files/<hash> | diff - README.md` shows no difference.

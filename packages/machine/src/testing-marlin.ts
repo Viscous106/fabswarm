@@ -1,4 +1,4 @@
-// Test support for the Marlin path (exported from @pcbx/machine/testing): a scripted fake Marlin 2.1 on the far end of a
+// Test support for the Marlin path (exported from @fabswarm/machine/testing): a scripted fake Marlin 2.1 on the far end of a
 // Transport, and a fake spindle relay. It models the line-number/checksum protocol with resends, ok/echo/busy lines,
 // "Unknown command", Error:, kill, host actions, the boot "start" banner, M400 (waits for queued moves) and M410.
 import type { Transport } from "./transport.ts";

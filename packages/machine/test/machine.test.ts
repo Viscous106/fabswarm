@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { hashBytes, type FilesPort, type Hex } from "@pcbx/core";
+import { hashBytes, type FilesPort, type Hex } from "@fabswarm/core";
 import { ArmError, type ArmPort, type ArmState } from "../src/arm.ts";
 import { parseMachineConfig } from "../src/config.ts";
 import { GrblError, type GrblOptions } from "../src/grbl.ts";

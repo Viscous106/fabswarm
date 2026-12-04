@@ -1,4 +1,4 @@
-"""The pinned footprint library: library/manifest.json plus the .kicad_mod files in library/pcbx.pretty.
+"""The pinned footprint library: library/manifest.json plus the .kicad_mod files in library/fabswarm.pretty.
 Draft.library (HLD 9.1) is library_hash(), so a draft names exactly the footprints the verifier checks against."""
 import hashlib
 import json
@@ -16,7 +16,7 @@ def library_hash_input(root: Path) -> bytes:
     """Canonical JSON of {manifest, files: {name: sha256 of its .kicad_mod}}."""
     root = Path(root)
     manifest = load_manifest(root)
-    files = {name: hashlib.sha256((root / "pcbx.pretty" / f"{name}.kicad_mod").read_bytes()).hexdigest() for name in sorted(manifest)}
+    files = {name: hashlib.sha256((root / "fabswarm.pretty" / f"{name}.kicad_mod").read_bytes()).hexdigest() for name in sorted(manifest)}
     return dumps({"manifest": manifest, "files": files})
 
 

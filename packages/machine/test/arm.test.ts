@@ -108,7 +108,7 @@ describe("waitUntilArmed", () => {
 
 describe("against the real filesystem", () => {
   test("a file touched now is armed; the same file back-dated is not; a missing one is not", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "pcbx-arm-"));
+    const dir = await mkdtemp(join(tmpdir(), "fabswarm-arm-"));
     try {
       const path = join(dir, "ARMED");
       const a = new ArmSwitch({ path, maxAgeMs: 30_000 });

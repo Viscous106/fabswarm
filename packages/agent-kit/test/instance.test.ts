@@ -12,7 +12,7 @@ import { cleanup, DRAFT, DURATIONS, KEY_CLIENT, KEY_DESIGNER, MILL_PRICE, setup,
 import { postJob } from "../src/client.ts";
 
 afterAll(cleanup);
-const MILL_NAME = "mill.pcbx.eth";
+const MILL_NAME = "mill.fabswarm.eth";
 const paidKeys = (s: Harness, c: Harness["client"]) => Object.keys(s.stateOf(c).paidJobs);
 
 // "make demo" twice: a fresh API (job ids start at 1 again, a later clock) and the SAME kit home.

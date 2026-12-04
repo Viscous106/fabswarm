@@ -1,6 +1,6 @@
 // X402Payments: builds the signed x402 payload offline and never submits anything. Spend controls are tested layer by
 // layer (the adapter's own check, then the x402Client it configures), so a mutation of either one is caught.
-import { RemoteError, type PaymentRequirements } from "@pcbx/core";
+import { RemoteError, type PaymentRequirements } from "@fabswarm/core";
 import { x402Client } from "@x402/core/client";
 import { decodePaymentSignatureHeader } from "@x402/core/http";
 import type { PaymentRequired, PaymentRequirements as X402Requirements } from "@x402/core/types";

@@ -1,4 +1,4 @@
-# web: the pcbx website (issue #8, plan task W11)
+# web: the fabswarm website (issue #8, plan task W11)
 
 A Next.js (App Router, TypeScript) site that lets a stranger watch a PCB job happen and check every claim.
 Everything is read live from the market API (`services/api`); nothing is stored or hard-coded here except the
@@ -24,7 +24,7 @@ tables, the navigation, receipts, the page title).
 pnpm install
 # the API (services/api), in another terminal:
 PCBX_DEV_FAUCET=1 PCBX_OPERATOR_TOKEN=demo-token PCBX_VERIFIER_ADDRESS=0x00000000000000000000000000000000000000fe \
-  pnpm -F @pcbx/api start
+  pnpm -F @fabswarm/api start
 pnpm -F web dev            # http://localhost:3000 (read-only site)
 pnpm -F web dev:local      # the same, bound to 127.0.0.1 only (use this with the control panel)
 pnpm -F web build && pnpm -F web start
@@ -34,12 +34,12 @@ pnpm -F web build && pnpm -F web start
 |---|---|---|
 | `PCBX_API_URL` | `http://localhost:8787` | Where this server reads the market from |
 | `PCBX_PUBLIC_API_URL` | `PCBX_API_URL` | What a visitor's browser/shell can reach: file links and the copyable commands. Set it when the site reaches the API on a private address |
-| `PCBX_ROOT_NAME` | `pcbx.eth` | The registry's parent name (the lists live on it, the verifier is `verifier.<root>`) |
+| `PCBX_ROOT_NAME` | `fabswarm.eth` | The registry's parent name (the lists live on it, the verifier is `verifier.<root>`) |
 | `PCBX_EXPLORER_TX_URL` | unset | A block-explorer template with `{tx}`, e.g. `https://hashscan.io/testnet/transaction/{tx}`. Set: every chain transaction reference (EVM or Hedera hash, Hedera transaction id) on `/jobs/[id]` and `/flow` is a link; local ledger and event ids (`L-7`, `E-3`) never are. Unset (phase 1): nothing is linked. |
 | `PCBX_WEB_CONTROLS` | unset | `1` turns the control panel on. Anything else, or unset: `/control` only says how to enable it |
 | `PCBX_CHAIN_RPC_URL`, `PCBX_JOBBOARD_ADDRESS` (+ optional `PCBX_CHAIN_ID`, `PCBX_CHAIN_UNITS`) | unset | Chain mode for the control panel only: with both set, its client signs on that chain (adapter-evm's `chainPortsFromEnv`) instead of using the API's board and ledger. One of the two alone is refused. The pages themselves read the API's `/health` to learn the mode and the escrow contract (`make demo-chain` sets all of it) |
 | `PCBX_ENV_FILE` | `.env.local` here, then `../.env.local` | The env file with `PCBX_KEY_CLIENT` (what `pnpm keys` writes). Read on the server only |
-| `PCBX_KIT_HOME` | a new directory under the OS temp dir per run | The control panel's own kit home (budget file, lock). It never uses `~/.pcbx-kit` |
+| `PCBX_KIT_HOME` | a new directory under the OS temp dir per run | The control panel's own kit home (budget file, lock). It never uses `~/.fabswarm-kit` |
 
 Other port: `pnpm -F web exec next dev -p 3100`.
 
@@ -55,7 +55,7 @@ PCBX_API_URL=http://localhost:8790 PCBX_WEB_CONTROLS=1 pnpm -F web dev:local   #
 ```
 
 If another program already uses port 8787, the site does not crash: every page says "Something else is answering at
-http://localhost:8787: it is not the pcbx API", with the request it made, the status it got and these commands. The
+http://localhost:8787: it is not the fabswarm API", with the request it made, the status it got and these commands. The
 layout checks `GET <PCBX_API_URL>/health` on every render and shows one line when it is not the market API (nothing
 listening, another program, or a chain-mode API whose indexer is behind: 503 `{ ok: false, lagging, mode: "chain" }`).
 `lib/apiProblem.ts` tells these apart.
@@ -127,8 +127,8 @@ SIMULATED detection), `quotes.ts` (receipts, headline), `flow.ts`, `board.ts`, `
 
 Start the API and the site, run the demo-data script, then:
 
-1. **`/`** shows jobs 3 (Commit), 2 (Refunded), 1 (Done). Job 1 has a winner `d3.pcbx.eth`, "1 refused 1 accepted" and
-   "paid mill.pcbx.eth 0.6764 HBAR". The pink band names `sim.pcbx.eth` with a red SIMULATED badge. The nav shows the
+1. **`/`** shows jobs 3 (Commit), 2 (Refunded), 1 (Done). Job 1 has a winner `d3.fabswarm.eth`, "1 refused 1 accepted" and
+   "paid mill.fabswarm.eth 0.6764 HBAR". The pink band names `sim.fabswarm.eth` with a red SIMULATED badge. The nav shows the
    same badge. Top right says **live** within a second.
 2. **`/jobs/1`**: the sim's receipt has a red frame and a stamp "REFUSED, no payment", the quoted 0.54348 struck
    through, "0.15528 HBAR over its own card (×1.4)", and above it the arithmetic (0.3 + 0.0812 + 0.007 = 0.3882).
@@ -137,15 +137,15 @@ Start the API and the site, run the demo-data script, then:
    The timeline runs Posted, Bounty escrowed ①, Committed ×3, Revealed ×3 with Verification fee ③ and Scored after each,
    Bounty to the winner ④, Finalized, the two quote verdicts, Print payment ②, PrintStarted, PrintDone. Open
    "Verify it yourself" under a Scored step and press **Copy**: the script fetches the three inputs by hash, runs
-   `docker run --rm --network none … pcbx-pipeline:dev verify …` with that job's real hashes, and says which
+   `docker run --rm --network none … fabswarm-pipeline:dev verify …` with that job's real hashes, and says which
    hash the output must have. "open file" on a hash opens `GET /files/<hash>` on the API.
 3. **`/flow`**: ledger rows per job (job 1: ①, ③×3, ④, the red refusal row, ②), job 2 ends with ↺, funding last,
    balances at the bottom. Click "See the arithmetic" on the red row: it jumps to the receipt.
-4. **`/m/sim.pcbx.eth`** and **`/m/mill.pcbx.eth`**: rules, rate card in HBAR and tinybars, the card hash, history.
+4. **`/m/sim.fabswarm.eth`** and **`/m/mill.fabswarm.eth`**: rules, rate card in HBAR and tinybars, the card hash, history.
    Change the mill's card and reload: a new block appears with what changed, and job 1's receipt still uses the
    version that was in force when the quote was checked.
    ```
-   curl -X PUT localhost:8787/registry/mill.pcbx.eth/text/eth.pcbx.pcb.ratecard -H 'authorization: Bearer demo-token' \
+   curl -X PUT localhost:8787/registry/mill.fabswarm.eth/text/eth.fabswarm.pcb.ratecard -H 'authorization: Bearer demo-token' \
      -H 'content-type: application/json' -d '{"value":"{\"base\":50000000,\"perCm2\":2500000,\"perExtraLayer\":30000000,\"perHole\":100000,\"v\":1}"}'
    ```
 5. **`/kit`**: the three install blocks with Copy buttons; ChatGPT says it needs the hosted HTTP endpoint (later).
@@ -218,7 +218,7 @@ Either way:
   match. Everything pasted into a shell is quoted (`lib/verifyCommand.ts`).
 - **Timeline order.** Events are shown in the order the API logged them, except that a job's bounty payment (which the API logs
   before `JobPosted`) is shown right after Posted.
-- **Names.** Resolved through `eth.pcbx.manufacturers`, `eth.pcbx.designers` and `verifier.<root>`. The client agent has no
+- **Names.** Resolved through `eth.fabswarm.manufacturers`, `eth.fabswarm.designers` and `verifier.<root>`. The client agent has no
   registry name in phase 1, so it is shown as its raw address marked "unlisted".
 - `compress: false` in `next.config.ts` keeps `next start` from buffering the event stream; on Vercel the platform handles it.
-- `@pcbx/core` ships TypeScript source: `transpilePackages: ["@pcbx/core"]`. Only the browser-safe main entry is imported.
+- `@fabswarm/core` ships TypeScript source: `transpilePackages: ["@fabswarm/core"]`. Only the browser-safe main entry is imported.

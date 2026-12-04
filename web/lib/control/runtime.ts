@@ -18,7 +18,7 @@ interface Holder {
   service: ControlService;
   kit: Kit | null;
 }
-const g = globalThis as typeof globalThis & { __pcbxControl?: Holder };
+const g = globalThis as typeof globalThis & { __fabswarmControl?: Holder };
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -36,11 +36,11 @@ function readEnvFile(): { text: string; path: string } | { error: string } {
 // One service per process. Next may load this module more than once (dev reloads, separate bundles), so the holder
 // lives on globalThis: a second kit context on the same home would supersede the first.
 export function controlService(): ControlService {
-  if (g.__pcbxControl) return g.__pcbxControl.service;
+  if (g.__fabswarmControl) return g.__fabswarmControl.service;
   const secrets: string[] = [];
   // anything secret that reached this process through its own environment is redacted too
   secrets.push(...secretsFromEnvText(Object.entries(process.env).map(([k, v]) => `${k}=${v ?? ""}`).join("\n")));
-  const home = kitHomeFor(process.env, () => mkdtempSync(join(tmpdir(), "pcbx-web-control-")));
+  const home = kitHomeFor(process.env, () => mkdtempSync(join(tmpdir(), "fabswarm-web-control-")));
   const holder: Holder = { kit: null, service: undefined as unknown as ControlService };
   holder.service = createControlService({
     env: process.env,
@@ -62,7 +62,7 @@ export function controlService(): ControlService {
       return holder.kit;
     },
   });
-  g.__pcbxControl = holder;
+  g.__fabswarmControl = holder;
   return holder.service;
 }
 

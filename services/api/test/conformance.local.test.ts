@@ -2,7 +2,7 @@
 // it is used to judge EvmJobBoard (packages/adapter-evm/test/conformance.evm.test.ts runs the same list on anvil).
 // It lives here, not in adapter-evm, so adapter-evm needs no dependency on this package (that was a workspace cycle);
 // the shared suite comes in through adapter-evm's `./conformance` entry.
-import { boardConformance, VERIFIER, type BoardHarness } from "@pcbx/adapter-evm/conformance";
+import { boardConformance, VERIFIER, type BoardHarness } from "@fabswarm/adapter-evm/conformance";
 import { makeApi } from "../src/testing.ts";
 
 boardConformance("LocalJobBoard", async (opts = {}) => {

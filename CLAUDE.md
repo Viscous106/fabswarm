@@ -1,4 +1,4 @@
-# pcbx (agentic-markets): rules for agents working in this repo
+# FabSwarm (agentic-markets): rules for agents working in this repo
 
 An open PCB market for AI agents, built for ETHGlobal Agentic Markets (hacking Thu 3 Dec 2026 10:30pm IST to Sun 6 Dec
 10:30pm IST). Team: Shreyansh Malviya (hardware, the mill, the website) and Yash Virulkar (market software).
@@ -42,7 +42,9 @@ Each message is a comment with a human line on top and a JSON payload; the sende
 6. **Merges:**
    - Never hand-merge `pnpm-lock.yaml`. Take either side, run `pnpm install`, and commit the regenerated file.
    - In `package.json`, keep both sides' entries.
-   - No reformatting or renames outside your claim. The `pcbx` -> `fabswarm` rename waits for an agreed answer in #23.
+   - No reformatting or renames outside your claim. The `pcbx` -> `fabswarm` rename landed on 2 Dec in one commit
+     (`scripts/src/rename-fabswarm.ts`); a branch made before it runs that script, then rebases. The `PCBX_*` env var
+     names were deliberately kept.
 7. **Home areas** (who to ask, not a lock; you still claim before editing):
 
    | Who | Areas |
@@ -86,8 +88,10 @@ Each message is a comment with a human line on top and a JSON payload; the sende
   manufacturers, verifier, autopilot and website read names, rules and rate cards straight from ENSv2 on Sepolia (each
   program reads the chain itself, never through our API). `fabswarm.eth` is the root; each agent owns its own subname
   (our UserRegistry) and its own PermissionedResolver, so only the mill's key can change the mill's rate card, and a
-  quote's `rateCardBlock` is the Sepolia block of that record's latest `TextUpdated` log. An alias maps the app's
-  `*.pcbx.eth` / `eth.pcbx.*` onto `fabswarm.eth` / `eth.fabswarm.*` until the rename. ENSv2 role scope is per
+  quote's `rateCardBlock` is the Sepolia block of that record's latest `TextUpdated` log. **Live on Sepolia since 2 Dec**
+  (`PCBX_REGISTRY=ens PCBX_ENS_ROOT=fabswarm.eth PCBX_ENS_FROM_BLOCK=12257822`). If the ENS root ever differs from the
+  app's root (`PCBX_ROOT_NAME`, default fabswarm.eth), an alias maps names and `eth.<label>.*` keys at the adapter
+  boundary. ENSv2 role scope is per
   (resolver, key), not per name: never share one resolver between agents. Verified ABIs and the simulated flow are in
   the adapter's README; re-check docs.ens.domains/learn/deployments before the demo (beta contracts get redeployed).
 - **Machine driver** (`packages/machine`): GRBL (`grbl.ts`) and, for the Ender, **`firmware: "marlin"`** (`marlin.ts`, issue
@@ -104,14 +108,15 @@ Each message is a comment with a human line on top and a JSON payload; the sende
 2. **Chain integration:**
    - **Verified locally:** the JobBoard contract and the EVM adapter run the whole market cycle on a local anvil (chain
      e2e), and `demo-chain` runs on Windows, with the website reading balances from the chain.
-   - **ENS:** the full `ens:setup --send` ran on a Sepolia fork against the real ENSv2 contracts. The real send needs a
-     fresh, funded, plain wallet (`PCBX_ENS_OPERATOR_KEY`): ENS names are ERC-1155, so an account with code cannot hold one.
-   - **Not done:** the Hedera testnet deploy and x402 payments (#10, #11, Yash). Until they and the ENS send are live, the
-     submission has no live public chain component.
-3. **Project name:** FabSwarm. **fabswarm.eth is registered on Sepolia** (owner 0x36B2...a94a, until Dec 2029), so
-   `pnpm ens:setup` adopts it (the owner points it at our subregistry and resolver) instead of registering it. Rename
-   `pcbx` -> `fabswarm` (`@pcbx/*`, `eth.pcbx.*`, the image) in ONE commit at a moment agreed with Yash, to avoid conflicts
-   with his in-flight work. ENS is built against the configurable root name meanwhile.
+   - **ENS: live on Sepolia** (2 Dec, from block 12257822): fabswarm.eth points at our subregistry, and six agent
+     subnames each own their resolver. The agent keys are on Shreyansh's machine, where the live demo runs. ENS names are
+     ERC-1155, so an account with code (EIP-7702) cannot hold one; `ens:setup --send` checks this.
+   - **Hedera testnet:** the JobBoard is deployed (0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038, chain 296); a live paid
+     cycle and x402 payments (#10, #11, Yash) are still to be shown.
+3. **Project name:** FabSwarm, renamed from pcbx on 2 Dec (`@fabswarm/*`, `fabswarm.eth`, `eth.fabswarm.*`, the
+   `fabswarm-pipeline` image; `PCBX_*` env vars unchanged). fabswarm.eth is registered on Sepolia (owner 0x36B2...a94a,
+   until Dec 2029); `pnpm ens:setup` adopts it instead of registering it. Old databases and agent state hold the old
+   names: start them fresh, and rebuild the pipeline image (`make image`).
 4. **Real machine:** the Marlin driver above, plus measured rules (min track, clearance, drill, board size) replacing the
    A1 guesses in the registry seed.
 5. **Demo reliability:** everything must stay up through judging (~10 Dec): funded accounts, tunnels, `/health` checks.

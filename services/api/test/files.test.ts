@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { hashBytes } from "@pcbx/core";
+import { hashBytes } from "@fabswarm/core";
 import { makeApi } from "./helpers.ts";
 
 const bytes = new Uint8Array([123, 34, 97, 34, 58, 49, 125]); // {"a":1}

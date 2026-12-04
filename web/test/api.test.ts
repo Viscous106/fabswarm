@@ -50,16 +50,16 @@ describe("createApi", () => {
     const api = createApi(
       { apiUrl: "http://api.test" },
       fakeFetch({
-        "/registry/mill.pcbx.eth/text/agent-context": json({ value: "Honest", block: 1 }),
-        "/registry/mill.pcbx.eth/address": json({ address: "0xabc" }),
-        "/registry/mill.pcbx.eth/history/eth.pcbx.pcb.ratecard": json([{ block: 1, value: "{}" }]),
+        "/registry/mill.fabswarm.eth/text/agent-context": json({ value: "Honest", block: 1 }),
+        "/registry/mill.fabswarm.eth/address": json({ address: "0xabc" }),
+        "/registry/mill.fabswarm.eth/history/eth.fabswarm.pcb.ratecard": json([{ block: 1, value: "{}" }]),
       }),
     );
-    expect(await api.text("mill.pcbx.eth", "agent-context")).toBe("Honest");
-    expect(await api.text("mill.pcbx.eth", "nope")).toBeNull();
-    expect(await api.address("mill.pcbx.eth")).toBe("0xabc");
-    expect(await api.address("nobody.pcbx.eth")).toBeNull();
-    expect(await api.history("mill.pcbx.eth", "eth.pcbx.pcb.ratecard")).toEqual([{ block: 1, value: "{}" }]);
+    expect(await api.text("mill.fabswarm.eth", "agent-context")).toBe("Honest");
+    expect(await api.text("mill.fabswarm.eth", "nope")).toBeNull();
+    expect(await api.address("mill.fabswarm.eth")).toBe("0xabc");
+    expect(await api.address("nobody.fabswarm.eth")).toBeNull();
+    expect(await api.history("mill.fabswarm.eth", "eth.fabswarm.pcb.ratecard")).toEqual([{ block: 1, value: "{}" }]);
   });
 
   it("escapes a name that is not a plain path segment", async () => {
@@ -122,14 +122,14 @@ describe("createApi, when the answer is not the market API's", () => {
     await expect(api.listJobs()).rejects.toBeInstanceOf(ApiUnavailable);
     await expect(api.getJob(1)).rejects.toBeInstanceOf(ApiUnavailable);
     // a registry miss must not be read as "no record" when it was not the registry that answered
-    await expect(api.text("mill.pcbx.eth", "agent-context")).rejects.toBeInstanceOf(ApiUnavailable);
+    await expect(api.text("mill.fabswarm.eth", "agent-context")).rejects.toBeInstanceOf(ApiUnavailable);
     await expect(api.file("0xaa")).rejects.toBeInstanceOf(ApiUnavailable);
   });
 
   it("still reads the API's own 404 { code } as 'not there'", async () => {
     const api = createApi({ apiUrl: "http://api.test" }, fakeFetch({ "/jobs/9": json({ code: "NO_JOB" }, 404) }));
     expect(await api.getJob(9)).toBeNull();
-    expect(await api.text("x.pcbx.eth", "k")).toBeNull();
+    expect(await api.text("x.fabswarm.eth", "k")).toBeNull();
   });
 
   it("turns any other non-2xx answer into ApiUnavailable carrying the API's code", async () => {

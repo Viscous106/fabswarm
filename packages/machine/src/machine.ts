@@ -9,7 +9,7 @@
 // A print that fails part-way leaves the spindle off (see grbl.ts) and rejects; the manufacturer logs it and the job stays "Printing".
 // Prints are serialized: one machine, one board at a time. `print` structurally matches `Machine` from the manufacturer package
 // (a test in agents/manufacturer checks the assignment at compile time).
-import type { FilesPort, Hex } from "@pcbx/core";
+import type { FilesPort, Hex } from "@fabswarm/core";
 import { ArmSwitch, type ArmPort } from "./arm.ts";
 import type { MachineConfig } from "./config.ts";
 import { GrblController, GrblError, type GrblOptions } from "./grbl.ts";
@@ -165,7 +165,7 @@ export class GrblMachine {
 
   private async run(fab: readonly FabFile[], ctx: MachinePrintContext): Promise<Hex> {
     const c = this.cfg;
-    // The context's progress callback is used only when the machine was built without one (with @pcbx/manufacturer's
+    // The context's progress callback is used only when the machine was built without one (with @fabswarm/manufacturer's
     // progressBridge the built-in callback already forwards to the same context: calling both would report twice).
     this.ctxProgress = this.d.onProgress ? undefined : ctx.onProgress;
     let motion: Motion = "none";

@@ -1,6 +1,6 @@
-import { BudgetError } from "@pcbx/agent-kit";
-import { RemoteError, type JobView } from "@pcbx/core";
-import { ChainConfigError } from "@pcbx/adapter-evm";
+import { BudgetError } from "@fabswarm/agent-kit";
+import { RemoteError, type JobView } from "@fabswarm/core";
+import { ChainConfigError } from "@fabswarm/adapter-evm";
 import { generatePrivateKey } from "viem/accounts";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -36,7 +36,7 @@ describe("every action is guarded: a refused request never reaches the kit", () 
     { type: "finalize", jobId: "7" },
     { type: "refund", jobId: "7" },
     { type: "quotes", jobId: "7" },
-    { type: "pay", jobId: "7", manufacturer: "mill.pcbx.eth" },
+    { type: "pay", jobId: "7", manufacturer: "mill.fabswarm.eth" },
     { type: "autopilotStart", fields: post },
     { type: "autopilotStop" },
   ] as const;
@@ -145,24 +145,24 @@ describe("quotes and pay", () => {
     const r = await service.handle(req(), { type: "quotes", jobId: "7" });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.lines).toEqual([
-      "sim.pcbx.eth quoted 0.54348 HBAR, its rate card says 0.3882: REFUSED (AMOUNT)",
-      "mill.pcbx.eth quoted 0.6764 HBAR, its rate card says 0.6764: verified",
+      "sim.fabswarm.eth quoted 0.54348 HBAR, its rate card says 0.3882: REFUSED (AMOUNT)",
+      "mill.fabswarm.eth quoted 0.6764 HBAR, its rate card says 0.6764: verified",
     ]);
     expect(service.log()[0]).toMatchObject({ action: "Asked for quotes", jobId: 7 });
   });
 
   it("pay calls payAndPrint (which re-verifies) and logs the payment reference", async () => {
     const { service, kit } = setup();
-    const r = await service.handle(req(), { type: "pay", jobId: "7", manufacturer: "mill.pcbx.eth" });
+    const r = await service.handle(req(), { type: "pay", jobId: "7", manufacturer: "mill.fabswarm.eth" });
     expect(r).toMatchObject({ ok: true, jobId: 7 });
-    expect(kit.calls).toEqual(["pay:7:mill.pcbx.eth"]);
-    expect(service.log()[0]).toMatchObject({ action: "Paid mill.pcbx.eth", refs: [{ label: "payment", value: "L-42" }] });
+    expect(kit.calls).toEqual(["pay:7:mill.fabswarm.eth"]);
+    expect(service.log()[0]).toMatchObject({ action: "Paid mill.fabswarm.eth", refs: [{ label: "payment", value: "L-42" }] });
   });
 
   it("an unverified quote refused by the kit is shown word for word, and nothing is retried or worked around", async () => {
-    const msg = "sim.pcbx.eth: quote for job 7 does not verify (AMOUNT) (quoted 54348000, recomputed from its own published rate card: 38820000). Nothing was paid.";
+    const msg = "sim.fabswarm.eth: quote for job 7 does not verify (AMOUNT) (quoted 54348000, recomputed from its own published rate card: 38820000). Nothing was paid.";
     const { service, kit } = setup(fakeKit({ async payAndPrint() { throw new Error(msg); } }));
-    const r = await service.handle(req(), { type: "pay", jobId: "7", manufacturer: "sim.pcbx.eth" });
+    const r = await service.handle(req(), { type: "pay", jobId: "7", manufacturer: "sim.fabswarm.eth" });
     expect(r).toMatchObject({ ok: false, message: msg });
     expect(kit.calls).toEqual([]);
   });
@@ -170,7 +170,7 @@ describe("quotes and pay", () => {
   it("a budget refusal on pay is shown word for word", async () => {
     const msg = "Budget refused the print of job 7: ... Do not pay. Stop and ask the human.";
     const { service } = setup(fakeKit({ async payAndPrint() { throw new BudgetError("ALREADY_PAID", msg); } }));
-    expect(await service.handle(req(), { type: "pay", jobId: "7", manufacturer: "mill.pcbx.eth" })).toMatchObject({ ok: false, code: "BUDGET_ALREADY_PAID", message: msg });
+    expect(await service.handle(req(), { type: "pay", jobId: "7", manufacturer: "mill.fabswarm.eth" })).toMatchObject({ ok: false, code: "BUDGET_ALREADY_PAID", message: msg });
   });
 
   it("requires a manufacturer name", async () => {
@@ -219,7 +219,7 @@ describe("secrets never leave the server", () => {
     out.push(await service.handle(req(), { type: "postJob", fields: { ...post, bountyHbar: "99" } }));
     out.push(await service.handle(req(), { type: "finalize", jobId: "7" }));
     out.push(await service.handle(req(), { type: "quotes", jobId: "7" }));
-    out.push(await service.handle(req(), { type: "pay", jobId: "7", manufacturer: "mill.pcbx.eth" }));
+    out.push(await service.handle(req(), { type: "pay", jobId: "7", manufacturer: "mill.fabswarm.eth" }));
     out.push(await service.handle(req({ origin: "http://evil.example" }), { type: "quotes", jobId: "7" }));
     out.push(service.log(), service.autopilot(), await service.snapshot());
     expect(findLeaks(JSON.stringify(out), secrets)).toEqual([]);
@@ -240,7 +240,7 @@ describe("secrets never leave the server", () => {
     const out: unknown[] = [];
     out.push(await service.handle(req(), { type: "postJob", fields: post }));
     out.push(await service.handle(req(), { type: "quotes", jobId: "7" }));
-    out.push(await service.handle(req(), { type: "pay", jobId: "7", manufacturer: "mill.pcbx.eth" }));
+    out.push(await service.handle(req(), { type: "pay", jobId: "7", manufacturer: "mill.fabswarm.eth" }));
     out.push(await service.handle(req(), { type: "refund", jobId: "7" }));
     out.push(await service.handle(req(), { type: "autopilotStart", fields: post }));
     await service.autopilotDone();

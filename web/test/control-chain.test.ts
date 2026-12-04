@@ -3,8 +3,8 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ChainConfigError } from "@pcbx/adapter-evm";
-import { ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@pcbx/adapter-evm/testing";
+import { ChainConfigError } from "@fabswarm/adapter-evm";
+import { ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@fabswarm/adapter-evm/testing";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { clientCtx } from "../lib/control/ctx.ts";
@@ -18,7 +18,7 @@ beforeAll(async () => {
   contract = (await deployJobBoard({ rpcUrl: anvil.rpcUrl, deployer: privateKeyToAccount(ANVIL_KEYS[0]!), verifier: privateKeyToAccount(ANVIL_KEYS[3]!).address })).address;
 });
 afterAll(async () => anvil?.stop());
-const home = () => mkdtempSync(join(tmpdir(), "pcbx-web-ctl-test-"));
+const home = () => mkdtempSync(join(tmpdir(), "fabswarm-web-ctl-test-"));
 const KEY = ANVIL_KEYS[1]!;
 
 describe("clientCtx (the control panel's kit context)", () => {

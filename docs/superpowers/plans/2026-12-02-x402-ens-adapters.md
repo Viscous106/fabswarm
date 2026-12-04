@@ -77,7 +77,7 @@ documented wiring change.
 5. **README** with: what exists, what is MOCK-tested, **Unverified live** (facilitator behaviour, real signatures, fee payer
    alias policy, rate limits), the exact wiring plan for the services and the kit (`PCBX_PAYMENTS=x402`, which files
    change), and the funded-account steps (ECDSA `0.0.x` accounts; fee payer different from `payTo`).
-Acceptance: `pnpm -F @pcbx/adapter-x402 test` and `typecheck` pass; the package is not imported by any other package yet.
+Acceptance: `pnpm -F @fabswarm/adapter-x402 test` and `typecheck` pass; the package is not imported by any other package yet.
 
 ### Task 2: ENS registry adapter (`packages/adapter-ens`)
 
@@ -112,4 +112,4 @@ history from ENS v2 on Sepolia, plus the setup script.
    chain id, with a `--dry-run` that prints what it would do (names, records, no key). It is NEVER run in this plan.
 5. **README:** what exists, what is MOCK-tested, **Unverified live**, the exact steps and env for the live setup, how the
    website's `/m/[name]` would read it, and what needs the project name (issue #15).
-Acceptance: `pnpm -F @pcbx/adapter-ens test` and `typecheck` pass; the package is not imported by any other package yet.
+Acceptance: `pnpm -F @fabswarm/adapter-ens test` and `typecheck` pass; the package is not imported by any other package yet.

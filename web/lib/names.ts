@@ -1,5 +1,5 @@
 // Names for addresses. The ledger and the job board speak in addresses; people need names. The registry is the
-// only source: the lists eth.pcbx.manufacturers and eth.pcbx.designers, plus verifier.<root>, each resolved
+// only source: the lists eth.fabswarm.manufacturers and eth.fabswarm.designers, plus verifier.<root>, each resolved
 // forward (name -> address) and matched back. An address nobody listed stays raw and is shown as "unlisted"
 // (HLD section 8).
 import { RECORD, verifierName } from "./keys.ts";

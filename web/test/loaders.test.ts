@@ -5,22 +5,22 @@ import { MILL, REPORT_D3, SIM } from "./fixtures/addresses.ts";
 import { fakeApi, fakeData } from "./fixtures/fakeApi.ts";
 import { EVENTS } from "./fixtures/events.ts";
 
-const cfg = { publicApiUrl: "http://public.test:8787", rootName: "pcbx.eth" };
+const cfg = { publicApiUrl: "http://public.test:8787", rootName: "fabswarm.eth" };
 const loaders = (calls: string[] = [], data = fakeData()) => createLoaders(fakeApi(data, calls), cfg);
 
 describe("loadBoard", () => {
   it("gives a row per job, the names that resolved, and where the live stream should start", async () => {
     const page = await loaders().loadBoard();
     expect(page.rows.map((r) => r.job.jobId)).toEqual([3, 2, 1]);
-    expect(page.rows.find((r) => r.job.jobId === 1)?.winner?.name).toBe("d3.pcbx.eth");
+    expect(page.rows.find((r) => r.job.jobId === 1)?.winner?.name).toBe("d3.fabswarm.eth");
     expect(page.lastSeq).toBe(EVENTS.at(-1)!.seq);
-    expect(page.manufacturers.map((p) => p.name)).toEqual(["mill.pcbx.eth", "sim.pcbx.eth"]);
-    expect(page.manufacturers.find((p) => p.name === "sim.pcbx.eth")?.simulated).toBe(true);
+    expect(page.manufacturers.map((p) => p.name)).toEqual(["mill.fabswarm.eth", "sim.fabswarm.eth"]);
+    expect(page.manufacturers.find((p) => p.name === "sim.fabswarm.eth")?.simulated).toBe(true);
   });
 
   it("finds the newest refused quote for the front page", async () => {
     const page = await loaders().loadBoard();
-    expect(page.latestRefusal).toMatchObject({ jobId: 1, manufacturer: { name: "sim.pcbx.eth" }, quoted: "54348000", expected: 38820000 });
+    expect(page.latestRefusal).toMatchObject({ jobId: 1, manufacturer: { name: "sim.fabswarm.eth" }, quoted: "54348000", expected: 38820000 });
   });
 });
 
@@ -34,8 +34,8 @@ describe("loadJob", () => {
     expect(page.job.jobId).toBe(1);
     expect(page.steps.length).toBeGreaterThan(10);
     expect(page.receipts.map((r) => [r.manufacturer.name, r.verdict])).toEqual([
-      ["sim.pcbx.eth", "refused"],
-      ["mill.pcbx.eth", "paid"],
+      ["sim.fabswarm.eth", "refused"],
+      ["mill.fabswarm.eth", "paid"],
     ]);
     expect(page.winnerReport?.report.features.areaMm2).toBe(812);
     expect(page.winnerReportHash).toBe(REPORT_D3);
@@ -54,7 +54,7 @@ describe("loadJob", () => {
     const cmd = scored.also.find((p) => p.kind === "command")!.value;
     expect(cmd).toContain("--image sha256:feedface");
     expect(cmd).toContain("http://public.test:8787/files/");
-    expect(cmd).toContain("pcbx-pipeline:dev verify");
+    expect(cmd).toContain("fabswarm-pipeline:dev verify");
   });
 
   it("still renders when a report cannot be fetched: no arithmetic, and a note saying why", async () => {
@@ -88,9 +88,9 @@ describe("loadFlow", () => {
     expect(page.groups.map((g) => g.jobId)).toEqual([2, 1, 0]);
     expect(page.balances.map((b) => b.party.label)).toEqual([
       "0x00000000000000000000000000000000000000c1",
-      "d3.pcbx.eth",
-      "mill.pcbx.eth",
-      "verifier.pcbx.eth",
+      "d3.fabswarm.eth",
+      "mill.fabswarm.eth",
+      "verifier.fabswarm.eth",
     ]);
     expect(page.balances[0]?.party.listed).toBe(false);
     expect(page.balances.every((b) => b.balance > 0)).toBe(true);
@@ -99,12 +99,12 @@ describe("loadFlow", () => {
 
 describe("loadName", () => {
   it("returns null for a name the registry knows nothing about", async () => {
-    expect(await loaders().loadName("ghost.pcbx.eth")).toBeNull();
+    expect(await loaders().loadName("ghost.fabswarm.eth")).toBeNull();
   });
 
   it("gives the SIMULATED manufacturer's records, card, history and what it quoted", async () => {
-    const page = (await loaders().loadName("sim.pcbx.eth"))!;
-    expect(page.party).toMatchObject({ name: "sim.pcbx.eth", simulated: true, role: "manufacturer" });
+    const page = (await loaders().loadName("sim.fabswarm.eth"))!;
+    expect(page.party).toMatchObject({ name: "sim.fabswarm.eth", simulated: true, role: "manufacturer" });
     expect(page.address).toBe(SIM);
     expect(page.card?.v === 1 ? page.card.base : null).toBe(30000000);
     expect(page.rules?.layers).toBe(1);
@@ -113,7 +113,7 @@ describe("loadName", () => {
   });
 
   it("gives the mill's endpoint and class, and its accepted quote", async () => {
-    const page = (await loaders().loadName("mill.pcbx.eth"))!;
+    const page = (await loaders().loadName("mill.fabswarm.eth"))!;
     expect(page.address).toBe(MILL);
     expect(page.endpoint).toBe("http://localhost:8791");
     expect(page.class).toBe("Agent");
@@ -122,15 +122,15 @@ describe("loadName", () => {
   });
 
   it("shows the verifier's price and image", async () => {
-    const page = (await loaders().loadName("verifier.pcbx.eth"))!;
-    expect(page.verifier).toEqual({ price: "10000000", image: "pcbx-pipeline:dev" });
+    const page = (await loaders().loadName("verifier.fabswarm.eth"))!;
+    expect(page.verifier).toEqual({ price: "10000000", image: "fabswarm-pipeline:dev" });
     expect(page.card).toBeNull();
   });
 
   it("keeps an unreadable card as raw text", async () => {
     const data = fakeData();
-    data.text["mill.pcbx.eth|eth.pcbx.pcb.ratecard"] = "{broken";
-    const page = (await loaders(undefined, data).loadName("mill.pcbx.eth"))!;
+    data.text["mill.fabswarm.eth|eth.fabswarm.pcb.ratecard"] = "{broken";
+    const page = (await loaders(undefined, data).loadName("mill.fabswarm.eth"))!;
     expect(page.card).toBeNull();
     expect(page.cardRaw).toBe("{broken");
   });
@@ -143,8 +143,8 @@ describe("loadShell", () => {
 
   it("lists the manufacturers for the navigation, flagging the SIMULATED one", async () => {
     expect((await loaders().loadShell()).manufacturers).toEqual([
-      { name: "mill.pcbx.eth", simulated: false },
-      { name: "sim.pcbx.eth", simulated: true },
+      { name: "mill.fabswarm.eth", simulated: false },
+      { name: "sim.fabswarm.eth", simulated: true },
     ]);
   });
 

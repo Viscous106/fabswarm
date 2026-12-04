@@ -2,7 +2,7 @@
 // testnet.mirrornode.hedera.com, so MirrorNodeEventSource is tested only against a fake fetch that serves the
 // documented response shape of GET /api/v1/contracts/{id}/results/logs. Re-check field meanings (especially
 // `index` and `transaction_index`) against the live API before relying on it.
-import { RemoteError } from "@pcbx/core";
+import { RemoteError } from "@fabswarm/core";
 import { encodeAbiParameters, encodeEventTopics, pad, toHex, type Hex } from "viem";
 import { describe, expect, test } from "vitest";
 import { jobBoardAbi } from "../src/abi.ts";

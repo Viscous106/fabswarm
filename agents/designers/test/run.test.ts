@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import type { Draft, JobView, Report, Rules } from "@pcbx/core";
+import type { Draft, JobView, Report, Rules } from "@fabswarm/core";
 import { createRunner, type Kit, type RunnerOptions } from "../src/run.ts";
 import { draft, rules } from "./fixtures.ts";
 

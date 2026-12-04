@@ -4,7 +4,7 @@ Manufacturers price and validate an order the way JLCPCB does. The client agent,
 run the same functions in `packages/core` (`checkOrder`, `price`, `priceLines`). Anyone can recompute a verdict or a
 price from public, hash-checked inputs:
 
-- the manufacturer's rules and rate card (registry records `eth.pcbx.pcb.rules` and `eth.pcbx.pcb.ratecard`);
+- the manufacturer's rules and rate card (registry records `eth.fabswarm.pcb.rules` and `eth.fabswarm.pcb.ratecard`);
 - the job's rules file (`rulesHash`);
 - the draft's order (`draftHash`);
 - the verifier's measured board (`reportHash`).
@@ -74,7 +74,7 @@ checkable.
 Demo exchange rate: **1 USD = 0.1 HBAR = 10,000,000 tinybars**. Both cards are in `packages/core/src/cards.ts`. The
 registry seed publishes exactly these, and a test checks that.
 
-### `sim.pcbx.eth`: a fab priced like JLCPCB (SIMULATED: it quotes x1.4 of its own card)
+### `sim.fabswarm.eth`: a fab priced like JLCPCB (SIMULATED: it quotes x1.4 of its own card)
 
 Sources:
 
@@ -99,7 +99,7 @@ demo's default order could not be quoted by both manufacturers.
 
 `price.test.ts` checks the card against each observed price.
 
-### `mill.pcbx.eth`: our desktop mill (an Ender 3 with a spindle)
+### `mill.fabswarm.eth`: our desktop mill (an Ender 3 with a spindle)
 
 - No offer.
 - 0.6 HBAR engineering (setup: clamping, touch-off, bit changes).

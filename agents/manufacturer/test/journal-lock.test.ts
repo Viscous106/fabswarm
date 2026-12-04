@@ -13,7 +13,7 @@ const journalUrl = pathToFileURL(join(import.meta.dirname, "..", "src", "journal
 let dir: string;
 const children: ChildProcess[] = [];
 beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), "pcbx-journal-lock-"));
+  dir = await mkdtemp(join(tmpdir(), "fabswarm-journal-lock-"));
 });
 afterEach(() => {
   for (const c of children.splice(0)) c.kill("SIGKILL");

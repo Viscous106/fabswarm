@@ -2,7 +2,7 @@
 // pipeline image; the signed-off report is stored by its hash and its verdict is posted to the job board.
 //
 //   POST /verify {jobId, designer}
-//     no payment → 402 with the registry's price (eth.pcbx.verifier.price) and payee (eth.pcbx.hedera-account)
+//     no payment → 402 with the registry's price (eth.fabswarm.verifier.price) and payee (eth.fabswarm.hedera-account)
 //     paid       → fetch the layout, draft and rules by hash, run `pcbpipe verify` offline in the container,
 //                  store the report, postScore, answer { reportHash, report }
 //
@@ -14,9 +14,9 @@ import { join } from "node:path";
 import {
   canonicalBytes, hashBytes, Report, RemoteError,
   type Address, type FilesPort, type Hex, type JobBoardPort, type JobView, type PaymentRequirements, type PaymentVerifierPort, type RegistryPort,
-} from "@pcbx/core";
-import { requirePayment, type PaidEnv, type PaymentClaims } from "@pcbx/core/server";
-import type { RunOptions, RunResult } from "@pcbx/pipeline-client";
+} from "@fabswarm/core";
+import { requirePayment, type PaidEnv, type PaymentClaims } from "@fabswarm/core/server";
+import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -31,7 +31,7 @@ export interface VerifierDeps {
   claims: PaymentClaims;
   runCounts?: RunCounts; // pipeline runs begun per (job, designer), default in memory; main.ts passes the file-backed one so a restart does not reset the cap
   address: Address; // this verifier's own address: the only one the job board accepts scores from
-  name: string; // registry name, e.g. "verifier.pcbx.eth"
+  name: string; // registry name, e.g. "verifier.fabswarm.eth"
   image: string; // pipeline image reference, recorded in every report
   runPipeline: (args: string[], opts: RunOptions) => Promise<RunResult>;
   now: () => number; // unix seconds
@@ -116,8 +116,8 @@ export function createVerifierApp(d: VerifierDeps): Hono<PaidEnv> {
           if (runsStarted.get(jobId, designer) >= MAX_RUNS) throw new HttpError(409, "TOO_MANY_RUNS");
           if (pool.queued >= (d.maxQueue ?? 16)) throw new HttpError(409, "BUSY");
           scoreDls.set(c.req.raw, job.scoreDl);
-          const price = await d.registry.getText(d.name, "eth.pcbx.verifier.price");
-          const payTo = await d.registry.getText(d.name, "eth.pcbx.hedera-account");
+          const price = await d.registry.getText(d.name, "eth.fabswarm.verifier.price");
+          const payTo = await d.registry.getText(d.name, "eth.fabswarm.hedera-account");
           if (!price || !payTo || !/^(0|[1-9][0-9]*)$/.test(price)) throw new HttpError(409, "NOT_CONFIGURED");
           return {
             scheme: "exact", network: d.network ?? "local", asset: d.asset ?? "HBAR", amount: price, payTo, maxTimeoutSeconds: 120,
@@ -161,7 +161,7 @@ export function createVerifierApp(d: VerifierDeps): Hono<PaidEnv> {
 
     const base = d.workDir ?? tmpdir();
     await mkdir(base, { recursive: true });
-    const dir = await mkdtemp(join(base, "pcbx-verify-"));
+    const dir = await mkdtemp(join(base, "fabswarm-verify-"));
     let result: RunResult;
     try {
       await Promise.all([

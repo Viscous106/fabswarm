@@ -9,7 +9,7 @@ const PATH = "/data/mill.journal.json";
 const PHOTO = `0x${"ab".repeat(32)}` as const;
 let dir: string;
 beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), "pcbx-journal-"));
+  dir = await mkdtemp(join(tmpdir(), "fabswarm-journal-"));
 });
 afterAll(async () => {
   await rm(dir, { recursive: true, force: true });

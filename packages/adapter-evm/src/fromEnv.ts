@@ -16,7 +16,7 @@
 //
 // Anything wrong is refused with a ChainConfigError that names the variable (or `key`). Neither the key nor the RPC URL
 // (hosted endpoints carry an API key in their path) is ever put into an error message.
-import type { Address, JobBoardPort, PaymentsPort, PaymentVerifierPort } from "@pcbx/core";
+import type { Address, JobBoardPort, PaymentsPort, PaymentVerifierPort } from "@fabswarm/core";
 import { createPublicClient, http, isAddress, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { ChainError } from "./errors.ts";

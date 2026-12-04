@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { makeApi, OPERATOR } from "@pcbx/api/testing";
-import seedFile from "@pcbx/api/seed" with { type: "json" };
+import { makeApi, OPERATOR } from "@fabswarm/api/testing";
+import seedFile from "@fabswarm/api/seed" with { type: "json" };
 import { generateEnv, parseActors, parseEnv } from "../src/keys.ts";
 import { cardsOf, seed } from "../src/seed.ts";
 
 const setup = (over: { faucet?: boolean } = {}) => {
   const env = parseEnv(generateEnv());
-  const actors = parseActors(env, "pcbx.eth");
+  const actors = parseActors(env, "fabswarm.eth");
   const verifier = actors.find((a) => a.id === "verifier")!;
   const api = makeApi({ verifier: verifier.address as `0x${string}`, faucet: over.faucet });
   api.registry.seed(seedFile.records);
@@ -20,14 +20,14 @@ describe("seed", () => {
     const s = setup();
     await s.run();
     for (const a of s.actors.filter((x) => x.name)) expect(await s.api.registry.getAddress(a.name!), a.name).toBe(a.address);
-    for (const id of ["mill", "sim", "verifier"]) expect(await s.api.registry.getText(s.by(id).name!, "eth.pcbx.hedera-account"), id).toBe(s.by(id).address);
+    for (const id of ["mill", "sim", "verifier"]) expect(await s.api.registry.getText(s.by(id).name!, "eth.fabswarm.hedera-account"), id).toBe(s.by(id).address);
   });
 
   test("writes the verifier's hedera-account last: the API's indexer starts when it appears, so the mill's and sim's must be there first", async () => {
     const s = setup();
     const puts: string[] = [];
     const spy = (url: RequestInfo | URL, init?: RequestInit) => {
-      if (init?.method === "PUT" && String(url).endsWith("/text/eth.pcbx.hedera-account")) puts.push(decodeURIComponent(String(url).split("/registry/")[1]!.split("/")[0]!));
+      if (init?.method === "PUT" && String(url).endsWith("/text/eth.fabswarm.hedera-account")) puts.push(decodeURIComponent(String(url).split("/registry/")[1]!.split("/")[0]!));
       return s.api.fetch(url, init);
     };
     await seed({ apiUrl: "http://api.test", token: OPERATOR, actors: s.actors, fetch: spy as typeof fetch, log: () => {} });
@@ -37,23 +37,23 @@ describe("seed", () => {
 
   test("brings an old rate card in a kept database up to the seed file's version, as a new version; a current one is left alone", async () => {
     const s = setup();
-    const card = seedFile.records.find((r) => r.name === "mill.pcbx.eth" && r.key === "eth.pcbx.pcb.ratecard")!;
+    const card = seedFile.records.find((r) => r.name === "mill.fabswarm.eth" && r.key === "eth.fabswarm.pcb.ratecard")!;
     // a database from before the change: the mill refused boards under 10 x 10 mm
     const old = card.value.replace('"minHeight":500,"minWidth":500', '"minHeight":1000,"minWidth":1000');
     expect(old).not.toBe(card.value);
-    s.api.registry.setText("mill.pcbx.eth", "eth.pcbx.pcb.ratecard", old);
+    s.api.registry.setText("mill.fabswarm.eth", "eth.fabswarm.pcb.ratecard", old);
     const lines: string[] = [];
     const cards = cardsOf(seedFile.records);
-    expect(cards.map((c) => `${c.name} ${c.key}`).sort()).toEqual(["mill.pcbx.eth eth.pcbx.pcb.ratecard", "mill.pcbx.eth eth.pcbx.pcb.rules", "sim.pcbx.eth eth.pcbx.pcb.ratecard", "sim.pcbx.eth eth.pcbx.pcb.rules"]);
+    expect(cards.map((c) => `${c.name} ${c.key}`).sort()).toEqual(["mill.fabswarm.eth eth.fabswarm.pcb.ratecard", "mill.fabswarm.eth eth.fabswarm.pcb.rules", "sim.fabswarm.eth eth.fabswarm.pcb.ratecard", "sim.fabswarm.eth eth.fabswarm.pcb.rules"]);
     await seed({ apiUrl: "http://api.test", token: OPERATOR, actors: s.actors, fetch: s.api.fetch, log: (l) => lines.push(l), cards });
-    expect(await s.api.registry.getText("mill.pcbx.eth", "eth.pcbx.pcb.ratecard")).toBe(card.value);
-    expect((await s.api.registry.textHistory("mill.pcbx.eth", "eth.pcbx.pcb.ratecard")).map((h) => h.value)).toEqual([card.value, old, card.value]);
-    expect(lines.filter((l) => /updated to the seed file's version/.test(l))).toEqual(["registry: mill.pcbx.eth eth.pcbx.pcb.ratecard updated to the seed file's version (a new version in its history)"]);
-    const block = await s.api.registry.currentBlock("mill.pcbx.eth", "eth.pcbx.pcb.ratecard");
-    const simBlock = await s.api.registry.currentBlock("sim.pcbx.eth", "eth.pcbx.pcb.ratecard");
+    expect(await s.api.registry.getText("mill.fabswarm.eth", "eth.fabswarm.pcb.ratecard")).toBe(card.value);
+    expect((await s.api.registry.textHistory("mill.fabswarm.eth", "eth.fabswarm.pcb.ratecard")).map((h) => h.value)).toEqual([card.value, old, card.value]);
+    expect(lines.filter((l) => /updated to the seed file's version/.test(l))).toEqual(["registry: mill.fabswarm.eth eth.fabswarm.pcb.ratecard updated to the seed file's version (a new version in its history)"]);
+    const block = await s.api.registry.currentBlock("mill.fabswarm.eth", "eth.fabswarm.pcb.ratecard");
+    const simBlock = await s.api.registry.currentBlock("sim.fabswarm.eth", "eth.fabswarm.pcb.ratecard");
     await seed({ apiUrl: "http://api.test", token: OPERATOR, actors: s.actors, fetch: s.api.fetch, log: () => {}, cards });
-    expect(await s.api.registry.currentBlock("mill.pcbx.eth", "eth.pcbx.pcb.ratecard")).toBe(block);
-    expect(await s.api.registry.currentBlock("sim.pcbx.eth", "eth.pcbx.pcb.ratecard")).toBe(simBlock);
+    expect(await s.api.registry.currentBlock("mill.fabswarm.eth", "eth.fabswarm.pcb.ratecard")).toBe(block);
+    expect(await s.api.registry.currentBlock("sim.fabswarm.eth", "eth.fabswarm.pcb.ratecard")).toBe(simBlock);
   });
 
   test("funds the client and the designers, and nobody else", async () => {
@@ -67,11 +67,11 @@ describe("seed", () => {
   test("running it again changes nothing: no new registry blocks, no more money", async () => {
     const s = setup();
     await s.run();
-    const before = await s.api.registry.currentBlock("mill.pcbx.eth", "addr");
-    const hedera = await s.api.registry.currentBlock("mill.pcbx.eth", "eth.pcbx.hedera-account");
+    const before = await s.api.registry.currentBlock("mill.fabswarm.eth", "addr");
+    const hedera = await s.api.registry.currentBlock("mill.fabswarm.eth", "eth.fabswarm.hedera-account");
     await s.run();
-    expect(await s.api.registry.currentBlock("mill.pcbx.eth", "addr")).toBe(before);
-    expect(await s.api.registry.currentBlock("mill.pcbx.eth", "eth.pcbx.hedera-account")).toBe(hedera);
+    expect(await s.api.registry.currentBlock("mill.fabswarm.eth", "addr")).toBe(before);
+    expect(await s.api.registry.currentBlock("mill.fabswarm.eth", "eth.fabswarm.hedera-account")).toBe(hedera);
     expect(s.balance(s.by("client").address)).toBe(10_000_000_000);
   });
 
@@ -86,7 +86,7 @@ describe("seed", () => {
   test("a wrong operator token is reported as such, and nothing is changed", async () => {
     const s = setup();
     await expect(s.run("nope")).rejects.toThrow(/operator token|401/);
-    expect(await s.api.registry.getAddress("mill.pcbx.eth")).toBeNull();
+    expect(await s.api.registry.getAddress("mill.fabswarm.eth")).toBeNull();
   });
 
   test("an API without the dev faucet says so instead of silently skipping the money", async () => {
@@ -97,7 +97,7 @@ describe("seed", () => {
   test("returns the table of names and addresses it printed", async () => {
     const s = setup();
     const rows = await s.run();
-    expect(rows).toContainEqual({ name: "mill.pcbx.eth", address: s.by("mill").address });
+    expect(rows).toContainEqual({ name: "mill.fabswarm.eth", address: s.by("mill").address });
     expect(rows.map((r) => r.name)).not.toContain(undefined);
   });
 

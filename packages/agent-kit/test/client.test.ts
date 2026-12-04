@@ -5,14 +5,14 @@ import { verifyMessage } from "viem";
 import {
   canonicalBytes, canonicalize, decodeHeader, encodeHeader, DEFAULT_ORDER, hashJson, HEADERS, mergeRules, MILL_CARD, MILL_RULES, price, QuoteLogEntry, quoteLogDigest, Rules,
   type Hex, type PaymentRequired, type RateCard,
-} from "@pcbx/core";
+} from "@fabswarm/core";
 import { jobFingerprint } from "../src/budget.ts";
 import { budgetStatus, doctor, getQuotes, jobStatus, payAndPrint, postJob, printStatus } from "../src/client.ts";
 import { ATTACKER, cleanup, D1, DRAFT, DURATIONS, KEY_CLIENT, LIBRARY, MILL, MILL_PRICE, RATECARD, RULES, pick, setup, SIM_HONEST, SIM_QUOTED } from "./harness.ts";
 
 afterAll(cleanup);
-const MILL_NAME = "mill.pcbx.eth";
-const SIM_NAME = "sim.pcbx.eth";
+const MILL_NAME = "mill.fabswarm.eth";
+const SIM_NAME = "sim.fabswarm.eth";
 const isPrint = (url: string, who: 8791 | 8792 = 8791) => url.endsWith(`:${who}/print`);
 
 describe("postJob", () => {
@@ -287,12 +287,12 @@ describe("payAndPrint", () => {
     expect(s.transfers()).toBe(1);
   });
 
-  test("a manufacturer that is not in pcbx.eth's list is refused before any request", async () => {
+  test("a manufacturer that is not in fabswarm.eth's list is refused before any request", async () => {
     const s = await setup();
     const { jobId } = await s.finalizedJob();
     let asked = false;
     s.intercept = async (url, init, next) => ((asked = asked || url.includes("/print")), next(url, init));
-    await expect(payAndPrint(s.client, jobId, "evil.pcbx.eth")).rejects.toThrow(/not a listed manufacturer/);
+    await expect(payAndPrint(s.client, jobId, "evil.fabswarm.eth")).rejects.toThrow(/not a listed manufacturer/);
     expect(asked).toBe(false);
   });
 

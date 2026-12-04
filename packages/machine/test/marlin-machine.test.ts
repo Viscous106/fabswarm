@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { hashBytes, type FilesPort, type Hex } from "@pcbx/core";
+import { hashBytes, type FilesPort, type Hex } from "@fabswarm/core";
 import type { ArmPort } from "../src/arm.ts";
 import { MachineConfigError, parseMachineConfig } from "../src/config.ts";
 import { GrblMachine, motionOf, type PrintProgress } from "../src/machine.ts";

@@ -1,6 +1,6 @@
 // The server-side wiring: environment, one API client, and the page loaders with React's per-request cache.
 // Import this only from server components and route handlers.
-import { describeRegistry, registryFromEnv } from "@pcbx/adapter-ens";
+import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { cache } from "react";
 import { createApi } from "./api.ts";
 import { chainBalancesFromEnv } from "./chainBalances.ts";

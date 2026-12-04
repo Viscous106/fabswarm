@@ -1,5 +1,5 @@
 // An in-memory Api, so the page loaders can be tested without a server.
-import { canonicalBytes } from "@pcbx/core";
+import { canonicalBytes } from "@fabswarm/core";
 import type { Api } from "../../lib/api.ts";
 import { CLIENT, D3, DRAFT_HASH, LAYOUT_D3, MILL, RULES_HASH, SIM, VERIFIER } from "./addresses.ts";
 import { EVENTS } from "./events.ts";
@@ -25,19 +25,19 @@ export function fakeData(): FakeApiData {
   return {
     text: {
       ...REGISTRY_TEXT,
-      "verifier.pcbx.eth|eth.pcbx.verifier.image": "pcbx-pipeline:dev",
-      "verifier.pcbx.eth|eth.pcbx.verifier.price": "10000000",
-      "mill.pcbx.eth|eth.pcbx.pcb.ratecard": JSON.stringify(MILL_CARD),
-      "mill.pcbx.eth|eth.pcbx.pcb.rules": JSON.stringify(RULES),
-      "mill.pcbx.eth|agent-endpoint[web]": "http://localhost:8791",
-      "mill.pcbx.eth|class": "Agent",
-      "sim.pcbx.eth|eth.pcbx.pcb.ratecard": JSON.stringify(SIM_CARD),
-      "sim.pcbx.eth|eth.pcbx.pcb.rules": JSON.stringify(RULES),
+      "verifier.fabswarm.eth|eth.fabswarm.verifier.image": "fabswarm-pipeline:dev",
+      "verifier.fabswarm.eth|eth.fabswarm.verifier.price": "10000000",
+      "mill.fabswarm.eth|eth.fabswarm.pcb.ratecard": JSON.stringify(MILL_CARD),
+      "mill.fabswarm.eth|eth.fabswarm.pcb.rules": JSON.stringify(RULES),
+      "mill.fabswarm.eth|agent-endpoint[web]": "http://localhost:8791",
+      "mill.fabswarm.eth|class": "Agent",
+      "sim.fabswarm.eth|eth.fabswarm.pcb.ratecard": JSON.stringify(SIM_CARD),
+      "sim.fabswarm.eth|eth.fabswarm.pcb.rules": JSON.stringify(RULES),
     },
     address: { ...REGISTRY_ADDRESS },
     history: {
-      "mill.pcbx.eth|eth.pcbx.pcb.ratecard": [{ block: 1, value: JSON.stringify(MILL_CARD) }],
-      "sim.pcbx.eth|eth.pcbx.pcb.ratecard": [{ block: 1, value: JSON.stringify(SIM_CARD) }],
+      "mill.fabswarm.eth|eth.fabswarm.pcb.ratecard": [{ block: 1, value: JSON.stringify(MILL_CARD) }],
+      "sim.fabswarm.eth|eth.fabswarm.pcb.ratecard": [{ block: 1, value: JSON.stringify(SIM_CARD) }],
     },
     files: {},
   };

@@ -6,7 +6,7 @@
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { hashBytes, type FilesPort, type Hex } from "@pcbx/core";
+import { hashBytes, type FilesPort, type Hex } from "@fabswarm/core";
 import type { CommandRunner } from "./toolpath.ts";
 
 export class PhotoError extends Error {
@@ -54,7 +54,7 @@ export function commandCapture(runner: CommandRunner, cfg: CommandCaptureConfig,
   return async () => {
     const base = opts.workDir ?? tmpdir();
     await mkdir(base, { recursive: true });
-    const dir = await mkdtemp(join(base, "pcbx-photo-"));
+    const dir = await mkdtemp(join(base, "fabswarm-photo-"));
     try {
       const out = join(dir, "photo.jpg");
       const r = await runner(cfg.command, cfg.args.map((a) => a.replaceAll("{out}", out)), { cwd: dir, timeoutMs: cfg.timeoutMs });

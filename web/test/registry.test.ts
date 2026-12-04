@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { JLC_STYLE_CARD, MILL_CARD as MILL_V2 } from "@pcbx/core";
+import { JLC_STYLE_CARD, MILL_CARD as MILL_V2 } from "@fabswarm/core";
 import { cardChanges, describePriceList, describeRateCard, describeRules, parseCardHistory, parseRateCard, parseRules, rateCardHash } from "../lib/registry.ts";
 import { MILL_CARD, SIM_CARD } from "./fixtures/registry.ts";
 

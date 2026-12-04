@@ -10,7 +10,7 @@
 //   PCBX_OPERATOR_TOKEN     the API's token for registry writes. Without it the names cannot be given addresses,
 //                           so the website shows raw addresses marked "unlisted"
 //   PCBX_VERIFIER_ADDRESS   default 0x00..00fe: must equal the one the API was started with (it alone may post scores)
-//   PCBX_ROOT_NAME          default pcbx.eth
+//   PCBX_ROOT_NAME          default fabswarm.eth
 //   PCBX_DEMO_STEP          seconds between the commit, reveal and score deadlines, default 3
 // Flags: --skip-refund-job, --skip-open-job
 //
@@ -33,16 +33,16 @@ import { randomBytes } from "node:crypto";
 import {
   canonicalBytes, commitment, Draft, hashBytes, hashJson, mergeRules, orderOf, price, quoteLogDigest, RateCard, Report, Rules,
   type Address, type Features, type Hex, type QuoteLogEntry,
-} from "@pcbx/core";
+} from "@fabswarm/core";
 import { keccak256, stringToBytes } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
 const API = (process.env.PCBX_API_URL ?? "http://localhost:8787").replace(/\/+$/, "");
 const TOKEN = process.env.PCBX_OPERATOR_TOKEN ?? "";
 const VERIFIER = (process.env.PCBX_VERIFIER_ADDRESS ?? "0x00000000000000000000000000000000000000fe").toLowerCase() as Address;
-const ROOT = process.env.PCBX_ROOT_NAME ?? "pcbx.eth";
+const ROOT = process.env.PCBX_ROOT_NAME ?? "fabswarm.eth";
 const STEP = Number(process.env.PCBX_DEMO_STEP ?? 3);
-const IMAGE = "pcbx-pipeline:dev";
+const IMAGE = "fabswarm-pipeline:dev";
 const SKIP_REFUND = process.argv.includes("--skip-refund-job");
 const SKIP_OPEN = process.argv.includes("--skip-open-job");
 
@@ -54,7 +54,7 @@ const ADDRESS: Record<string, Address> = {
   [NAMES.mill]: addr("a1"), [NAMES.sim]: addr("a2"), [NAMES.verifier]: VERIFIER, [NAMES.d1]: addr("d1"), [NAMES.d2]: addr("d2"), [NAMES.d3]: addr("d3"),
 };
 // A public, throwaway key for the demo client: it only has to sign quote logs. Never use it for anything else.
-const CLIENT = privateKeyToAccount(keccak256(stringToBytes("pcbx-demo-client")));
+const CLIENT = privateKeyToAccount(keccak256(stringToBytes("fabswarm-demo-client")));
 const clientAddress = CLIENT.address.toLowerCase() as Address;
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -106,8 +106,8 @@ async function nameRecords() {
     await call("PUT", `/registry/${encodeURIComponent(name)}/text/${encodeURIComponent(key)}`, { value }, { authorization: `Bearer ${TOKEN}` });
   };
   for (const [name, address] of Object.entries(ADDRESS)) await put(name, "addr", address);
-  await put(NAMES.mill, "eth.pcbx.hedera-account", ADDRESS[NAMES.mill]!); // payTo, in phase 1 the agent's address
-  await put(NAMES.sim, "eth.pcbx.hedera-account", ADDRESS[NAMES.sim]!);
+  await put(NAMES.mill, "eth.fabswarm.hedera-account", ADDRESS[NAMES.mill]!); // payTo, in phase 1 the agent's address
+  await put(NAMES.sim, "eth.fabswarm.hedera-account", ADDRESS[NAMES.sim]!);
   log(`registry: gave ${Object.keys(ADDRESS).length} names their addresses`);
 }
 
@@ -155,8 +155,8 @@ const DRAFT = Draft.parse({
 
 async function sharedFiles(): Promise<{ draftHash: Hex; rulesHash: Hex; photoHash: Hex; rules: Rules }> {
   const rulesOf = async (name: string) => {
-    const raw = await text(name, "eth.pcbx.pcb.rules");
-    if (raw === null) throw new Error(`${name} has no eth.pcbx.pcb.rules record: is the registry seeded?`);
+    const raw = await text(name, "eth.fabswarm.pcb.rules");
+    if (raw === null) throw new Error(`${name} has no eth.fabswarm.pcb.rules record: is the registry seeded?`);
     return Rules.parse(JSON.parse(raw));
   };
   const rules = mergeRules([await rulesOf(NAMES.mill), await rulesOf(NAMES.sim)], DRAFT.limits);
@@ -228,7 +228,7 @@ async function quoteCheck(jobId: number, winnerFeatures: Features, jobRules: Rul
   // The SIMULATED manufacturer charges its own card x 1.4 (HLD 6.6); the mill charges its card. Integer arithmetic only.
   const FACTOR: Record<string, [number, number]> = { [NAMES.sim]: [14, 10], [NAMES.mill]: [1, 1] };
   for (const name of [NAMES.sim, NAMES.mill]) {
-    const raw = await text(name, "eth.pcbx.pcb.ratecard");
+    const raw = await text(name, "eth.fabswarm.pcb.ratecard");
     if (raw === null) throw new Error(`${name} has no rate card`);
     // the client agent's recomputation: the card applied to the board, for the draft's order, under the job's rules
     const expected = price(RateCard.parse(JSON.parse(raw)), winnerFeatures, { order: orderOf(DRAFT), rules: jobRules }).total;
@@ -272,7 +272,7 @@ async function main() {
   await nameRecords();
   await fund();
   const shared = await sharedFiles();
-  const fee = Number((await text(NAMES.verifier, "eth.pcbx.verifier.price")) ?? "10000000");
+  const fee = Number((await text(NAMES.verifier, "eth.fabswarm.verifier.price")) ?? "10000000");
   const salt = (): Hex => `0x${randomBytes(32).toString("hex")}`;
 
   // job 1: the whole cycle, with the refusal

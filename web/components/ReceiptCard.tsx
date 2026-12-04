@@ -1,4 +1,4 @@
-import type { Features } from "@pcbx/core";
+import type { Features } from "@fabswarm/core";
 import { formatUtc, shortHash } from "../lib/format.ts";
 import { formatHbar } from "../lib/money.ts";
 import type { Receipt } from "../lib/quotes.ts";

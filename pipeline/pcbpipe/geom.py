@@ -12,7 +12,7 @@ import pcbnew
 
 ROOT = Path(os.environ.get("PCBX_PIPELINE_ROOT", "/pipeline"))
 LIBRARY_DIR = ROOT / "library"
-PRETTY = LIBRARY_DIR / "pcbx.pretty"
+PRETTY = LIBRARY_DIR / "fabswarm.pretty"
 ROTATIONS = (0, 90, 180, 270)
 
 _scratch = None

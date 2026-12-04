@@ -8,7 +8,7 @@ Labels: area:frontend, phase:1, track:W
 ## Scope (plan task W11)
 - [ ] `/`: the job board.
 - [ ] `/jobs/[id]`: the timeline (`buildTimeline`). Each step shows its proof (a hash, a ledger tx, or a command), and
-      a copy button gives the `docker run pcbx-pipeline:dev verify …` command with the real hashes filled in.
+      a copy button gives the `docker run fabswarm-pipeline:dev verify …` command with the real hashes filled in.
 - [ ] `/flow`: every payment as from → to, the reason, and HBAR to 4 decimals. A refused quote shows as a red
       **"REFUSED, no payment"** row with the quoted and expected amounts.
 - [ ] `/m/[name]`: the current rules, the rate card and the rate-card history.

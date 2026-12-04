@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type Agent, buildPlan, type Call, checkCall, dns, ensRecords, MIN_COMMITMENT_AGE_S, ONE_YEAR_S, type Plan, readCheckAnswer, saltOf, SEPOLIA, setupAbi,
-} from "@pcbx/adapter-ens";
+} from "@fabswarm/adapter-ens";
 import { createPublicClient, createWalletClient, encodeFunctionData, formatEther, http, keccak256, type PublicClient, toHex, zeroAddress } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "viem/chains";
@@ -24,8 +24,8 @@ import { parseEnv } from "./keys.ts";
 type Hex = `0x${string}`;
 const AGENTS = ["mill", "sim", "verifier", "d1", "d2", "d3"] as const;
 const PAYEES = new Set(["mill", "sim", "verifier"]);
-// The app's eth.pcbx.* keys live under eth.<root label>.* on ENS (eth.fabswarm.* for fabswarm.eth).
-const aliasFor = (root: string) => ({ fromRoot: "pcbx.eth", toRoot: root, fromKeyPrefix: "eth.pcbx.", toKeyPrefix: `eth.${root.split(".")[0]}.` });
+// The app's eth.fabswarm.* keys live under eth.<root label>.* on ENS (the same keys for the live root, fabswarm.eth).
+const aliasFor = (root: string) => ({ fromRoot: "fabswarm.eth", toRoot: root, fromKeyPrefix: "eth.fabswarm.", toKeyPrefix: `eth.${root.split(".")[0]}.` });
 // A stand-in sender for a simulation without a key (simulation does not check signatures or balances).
 const SIM_OPERATOR = "0x000000000000000000000000000000000000f0b5" as const;
 
@@ -64,7 +64,7 @@ export async function makePlan(s: Setup, skip?: Parameters<typeof buildPlan>[0][
   if (state.owner && state.owner.toLowerCase() !== s.operator.toLowerCase()) {
     throw new Error(`${s.root} is registered to ${state.owner}, not to the operator ${s.operator}: set PCBX_ENS_OPERATOR_KEY to that wallet's key (or transfer the name to the operator)`);
   }
-  const records = ensRecords({ seed: s.seed, agents: s.agents, appRoot: "pcbx.eth", alias: aliasFor(s.root) });
+  const records = ensRecords({ seed: s.seed, agents: s.agents, appRoot: "fabswarm.eth", alias: aliasFor(s.root) });
   // A registered name has no price (the registrar refuses to quote it): adopting it costs nothing.
   const [base, premium] = state.owner ? [0n, 0n] : await s.client.readContract({ address: SEPOLIA.ETHRegistrar, abi: setupAbi.registrar, functionName: "getRegisterPrice", args: [records.root.label, ONE_YEAR_S, SEPOLIA.MockUSDC] });
   const now = (await s.client.getBlock()).timestamp;

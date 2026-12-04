@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The whole stack on your machine: API, verifier, two manufacturers (the honest mill and the cheating sim), three
-# designer agents and the website. Needs Docker with the pcbx-pipeline:dev image (bash pipeline/test.sh builds it),
+# designer agents and the website. Needs Docker with the fabswarm-pipeline:dev image (bash pipeline/test.sh builds it),
 # Node 24 and `pnpm install`. Everything stops on Ctrl-C.
 #
 #   pnpm keys                  once: writes .env.local (git-ignored) with a key per agent
@@ -51,7 +51,7 @@ if [ -n "$EXTERNAL" ]; then
   # first of all, before Docker or anything else is touched: is the chain configured? (no network here)
   node scripts/src/external-check.ts --config-only || exit 1
 fi
-docker image inspect "${PCBX_PIPELINE_IMAGE:-pcbx-pipeline:dev}" >/dev/null 2>&1 || { echo "the pipeline image is missing: run 'bash pipeline/test.sh' (it builds pcbx-pipeline:dev)" >&2; exit 1; }
+docker image inspect "${PCBX_PIPELINE_IMAGE:-fabswarm-pipeline:dev}" >/dev/null 2>&1 || { echo "the pipeline image is missing: run 'bash pipeline/test.sh' (it builds fabswarm-pipeline:dev)" >&2; exit 1; }
 
 API_PORT="${PCBX_API_PORT:-8787}"
 export PCBX_API_URL="http://localhost:$API_PORT"
@@ -67,12 +67,12 @@ cleanup() {
   echo; echo "stopping..."
   for p in "${PIDS[@]}"; do kill -- "-$p" 2>/dev/null || kill "$p" 2>/dev/null || true; done
   wait 2>/dev/null || true
-  docker ps -q --filter "name=^pcbx-" 2>/dev/null | xargs -r docker kill >/dev/null 2>&1 || true  # pipeline containers a killed agent left behind
+  docker ps -q --filter "name=^fabswarm-" 2>/dev/null | xargs -r docker kill >/dev/null 2>&1 || true  # pipeline containers a killed agent left behind
   [ -z "$WROTE_ENV_CHAIN" ] || rm -f .env.chain  # only the file THIS run wrote: another run's stack may be using the one on disk
 }
 trap cleanup EXIT INT TERM
 
-addr_of() { node -e 'import("./scripts/src/keys.ts").then(async k=>{const env=k.parseEnv((await import("node:fs")).readFileSync(process.env.PCBX_ENV_FILE,"utf8"));console.log(k.parseActors(env,"pcbx.eth").find(x=>x.id===process.argv[1]).address)})' "$1"; }
+addr_of() { node -e 'import("./scripts/src/keys.ts").then(async k=>{const env=k.parseEnv((await import("node:fs")).readFileSync(process.env.PCBX_ENV_FILE,"utf8"));console.log(k.parseActors(env,"fabswarm.eth").find(x=>x.id===process.argv[1]).address)})' "$1"; }
 start() { # name, then NAME=value assignments and the command; the child's environment is its own assignments plus PATH/HOME
   local name="$1"; shift
   ( exec env -i PATH="$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" PCBX_API_URL="$PCBX_API_URL" ${PCBX_PIPELINE_IMAGE:+PCBX_PIPELINE_IMAGE="$PCBX_PIPELINE_IMAGE"} ${LLM_BASE_URL:+LLM_BASE_URL="$LLM_BASE_URL"} ${LLM_MODEL:+LLM_MODEL="$LLM_MODEL"} ${LLM_API_KEY:+LLM_API_KEY="$LLM_API_KEY"} ${CHAIN_ENV[@]+"${CHAIN_ENV[@]}"} "$@" ) >"$LOG_DIR/$name.log" 2>&1 &
@@ -167,8 +167,8 @@ else
 fi
 
 start verifier PCBX_AGENT_KEY="$PCBX_KEY_VERIFIER" PORT=8788 PCBX_VERIFIER_STATE_FILE="$VERIFIER_STATE" node services/verifier/src/main.ts
-start mill PCBX_AGENT_KEY="$PCBX_KEY_MILL" node agents/manufacturer/src/main.ts --name mill.pcbx.eth --simulate --port 8791
-start sim PCBX_AGENT_KEY="$PCBX_KEY_SIM" node agents/manufacturer/src/main.ts --name sim.pcbx.eth --simulate --cheat --port 8792
+start mill PCBX_AGENT_KEY="$PCBX_KEY_MILL" node agents/manufacturer/src/main.ts --name mill.fabswarm.eth --simulate --port 8791
+start sim PCBX_AGENT_KEY="$PCBX_KEY_SIM" node agents/manufacturer/src/main.ts --name sim.fabswarm.eth --simulate --cheat --port 8792
 wait_for http://localhost:8788/health; wait_for http://localhost:8791/health; wait_for http://localhost:8792/health
 
 HOMES="$LOG_DIR/kit-homes"

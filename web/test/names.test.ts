@@ -25,8 +25,8 @@ describe("the address to name book", () => {
   const book = buildNameBook(NAME_RECORDS);
 
   it("resolves every listed address to its name, in any casing", () => {
-    expect(lookupAddress(book, MILL)?.name).toBe("mill.pcbx.eth");
-    expect(lookupAddress(book, SIM.toUpperCase().replace("0X", "0x"))?.name).toBe("sim.pcbx.eth");
+    expect(lookupAddress(book, MILL)?.name).toBe("mill.fabswarm.eth");
+    expect(lookupAddress(book, SIM.toUpperCase().replace("0X", "0x"))?.name).toBe("sim.fabswarm.eth");
     expect(lookupAddress(book, VERIFIER)?.role).toBe("verifier");
     expect(lookupAddress(book, D1)?.role).toBe("designer");
   });
@@ -38,13 +38,13 @@ describe("the address to name book", () => {
   });
 
   it("looks a name up", () => {
-    expect(lookupName(book, "mill.pcbx.eth")?.address).toBe(MILL);
-    expect(lookupName(book, "nobody.pcbx.eth")).toBeNull();
+    expect(lookupName(book, "mill.fabswarm.eth")?.address).toBe(MILL);
+    expect(lookupName(book, "nobody.fabswarm.eth")).toBeNull();
   });
 
   it("describes a listed address by its name, flagging the SIMULATED one", () => {
-    expect(describeAddress(book, MILL)).toMatchObject({ label: "mill.pcbx.eth", name: "mill.pcbx.eth", listed: true, simulated: false });
-    expect(describeAddress(book, SIM)).toMatchObject({ label: "sim.pcbx.eth", listed: true, simulated: true });
+    expect(describeAddress(book, MILL)).toMatchObject({ label: "mill.fabswarm.eth", name: "mill.fabswarm.eth", listed: true, simulated: false });
+    expect(describeAddress(book, SIM)).toMatchObject({ label: "sim.fabswarm.eth", listed: true, simulated: true });
   });
 
   it("shows an unknown address raw and marks it unlisted", () => {
@@ -59,21 +59,21 @@ describe("the address to name book", () => {
   });
 
   it("describes a name that is not in the registry lists (a quote log carries a name)", () => {
-    expect(describeName(book, "sim.pcbx.eth").simulated).toBe(true);
-    const ghost = describeName(book, "ghost.pcbx.eth");
-    expect(ghost).toMatchObject({ name: "ghost.pcbx.eth", listed: false, simulated: false });
+    expect(describeName(book, "sim.fabswarm.eth").simulated).toBe(true);
+    const ghost = describeName(book, "ghost.fabswarm.eth");
+    expect(ghost).toMatchObject({ name: "ghost.fabswarm.eth", listed: false, simulated: false });
   });
 
   it("ignores records without an address when indexing addresses", () => {
-    const b = buildNameBook([{ name: "x.pcbx.eth", role: "designer", address: null, agentContext: null }]);
-    expect(lookupName(b, "x.pcbx.eth")).not.toBeNull();
+    const b = buildNameBook([{ name: "x.fabswarm.eth", role: "designer", address: null, agentContext: null }]);
+    expect(lookupName(b, "x.fabswarm.eth")).not.toBeNull();
     expect(lookupAddress(b, MILL)).toBeNull();
   });
 });
 
 describe("parseNameList", () => {
   it("reads a JSON array of names", () => {
-    expect(parseNameList('["a.pcbx.eth","b.pcbx.eth"]')).toEqual(["a.pcbx.eth", "b.pcbx.eth"]);
+    expect(parseNameList('["a.fabswarm.eth","b.fabswarm.eth"]')).toEqual(["a.fabswarm.eth", "b.fabswarm.eth"]);
   });
   it("gives an empty list for anything else", () => {
     for (const bad of [null, "", "nope", "{}", '["a",1]', "42"]) expect(parseNameList(bad)).toEqual([]);
@@ -95,33 +95,33 @@ describe("loadNameBook: the registry lists plus each name's address and agent-co
     },
   });
 
-  it("builds the book from eth.pcbx.manufacturers, eth.pcbx.designers and the verifier name", async () => {
+  it("builds the book from eth.fabswarm.manufacturers, eth.fabswarm.designers and the verifier name", async () => {
     const book = await loadNameBook(reader(), ROOT);
     expect(book.records.map((r) => `${r.role}:${r.name}`).sort()).toEqual([
-      "designer:d1.pcbx.eth",
-      "designer:d2.pcbx.eth",
-      "designer:d3.pcbx.eth",
-      "manufacturer:mill.pcbx.eth",
-      "manufacturer:sim.pcbx.eth",
-      "verifier:verifier.pcbx.eth",
+      "designer:d1.fabswarm.eth",
+      "designer:d2.fabswarm.eth",
+      "designer:d3.fabswarm.eth",
+      "manufacturer:mill.fabswarm.eth",
+      "manufacturer:sim.fabswarm.eth",
+      "verifier:verifier.fabswarm.eth",
     ]);
     expect(describeAddress(book, SIM).simulated).toBe(true);
-    expect(describeAddress(book, VERIFIER).name).toBe("verifier.pcbx.eth");
+    expect(describeAddress(book, VERIFIER).name).toBe("verifier.fabswarm.eth");
   });
 
   it("keeps a listed name whose address is not set yet, with no address", async () => {
     const r = reader();
     const book = await loadNameBook({ ...r, getAddress: async () => null }, ROOT);
-    expect(lookupName(book, "mill.pcbx.eth")?.address).toBeNull();
+    expect(lookupName(book, "mill.fabswarm.eth")?.address).toBeNull();
     expect(lookupAddress(book, MILL)).toBeNull();
   });
 
   it("asks the registry only for what it needs", async () => {
     const calls: string[] = [];
     await loadNameBook(reader(calls), ROOT);
-    expect(calls).toContain("pcbx.eth|eth.pcbx.manufacturers");
-    expect(calls).toContain("pcbx.eth|eth.pcbx.designers");
-    expect(calls).toContain("verifier.pcbx.eth|addr");
+    expect(calls).toContain("fabswarm.eth|eth.fabswarm.manufacturers");
+    expect(calls).toContain("fabswarm.eth|eth.fabswarm.designers");
+    expect(calls).toContain("verifier.fabswarm.eth|addr");
   });
 
   it("returns an empty book when the registry has no lists", async () => {

@@ -1,5 +1,5 @@
 {
-  "name": "@pcbx/adapter-evm",
+  "name": "@fabswarm/adapter-evm",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,7 +15,7 @@
     "gen:abi": "node scripts/gen-abi.ts"
   },
   "dependencies": {
-    "@pcbx/core": "workspace:*",
+    "@fabswarm/core": "workspace:*",
     "viem": "^2.58.8"
   },
   "devDependencies": {

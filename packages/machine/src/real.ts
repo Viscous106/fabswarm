@@ -1,7 +1,7 @@
 // Wiring for the real thing: a GrblMachine whose transports are the configured serial ports (the printer or mill, and with
 // firmware "marlin" also the spindle relay). Nothing is opened until a print starts, so the manufacturer agent can start
 // (and answer /health, quote prices) with the machine unplugged.
-import type { FilesPort } from "@pcbx/core";
+import type { FilesPort } from "@fabswarm/core";
 import type { MachineConfig } from "./config.ts";
 import { GrblMachine, type GrblMachineDeps } from "./machine.ts";
 import { openSerialTransport } from "./serial.ts";

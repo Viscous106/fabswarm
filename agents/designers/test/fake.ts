@@ -2,8 +2,8 @@
 // It maps the container path /work onto the real work directory, so the code under test reads and writes real files.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { canonicalBytes, type Hex, type Report } from "@pcbx/core";
-import type { RunOptions, RunResult } from "@pcbx/pipeline-client";
+import { canonicalBytes, type Hex, type Report } from "@fabswarm/core";
+import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
 
 export const enc = (s: string) => new TextEncoder().encode(s);
 export const ok = (stdout = ""): RunResult => ({ code: 0, stdout: enc(stdout), stderr: "", timedOut: false });

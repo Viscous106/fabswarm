@@ -1,7 +1,7 @@
 // The "verify it yourself" script for one score: fetch the three inputs by hash, run the pinned pipeline image
 // offline, and compare the keccak of its output with the reportHash on the board (HLD section 10, plan task H4).
 // The text is pasted into a shell and every value in it came from an untrusted API, so each one is quoted.
-import type { Address, Hex } from "@pcbx/core";
+import type { Address, Hex } from "@fabswarm/core";
 
 export interface VerifyCommandInput {
   apiUrl: string;

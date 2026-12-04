@@ -33,7 +33,7 @@ describe("defaults", () => {
     });
   });
   test("PCBX_ARMED_FILE (armedFile) overrides the arm file", () => {
-    expect(parse({ arm: { file: "./OTHER" } }, { armedFile: "/run/pcbx/ARMED" }).arm.file).toBe("/run/pcbx/ARMED");
+    expect(parse({ arm: { file: "./OTHER" } }, { armedFile: "/run/fabswarm/ARMED" }).arm.file).toBe("/run/fabswarm/ARMED");
     expect(parse({ arm: { file: "./OTHER" } }).arm.file).toBe("./OTHER");
   });
   test("a full override round-trips", () => {
@@ -116,7 +116,7 @@ describe("refusals", () => {
 
 describe("loadMachineConfig", () => {
   async function withFile<T>(content: string | null, fn: (path: string) => Promise<T>): Promise<T> {
-    const dir = await mkdtemp(join(tmpdir(), "pcbx-cfg-"));
+    const dir = await mkdtemp(join(tmpdir(), "fabswarm-cfg-"));
     try {
       const p = join(dir, "machine.json");
       if (content !== null) await writeFile(p, content);

@@ -3,7 +3,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import type { JobBoardPort } from "@pcbx/core";
+import type { JobBoardPort } from "@fabswarm/core";
 import type { ChainMode } from "./chain/mode.ts";
 import { registerChainRoutes } from "./chain/routes.ts";
 import type { Db } from "./db.ts";

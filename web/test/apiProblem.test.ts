@@ -1,4 +1,4 @@
-import { RemoteError } from "@pcbx/core";
+import { RemoteError } from "@fabswarm/core";
 import { describe, expect, it } from "vitest";
 import { ApiUnavailable } from "../lib/api.ts";
 import { checkApiHealth, describeApiProblem, explainApiFailure, type ApiProblem } from "../lib/apiProblem.ts";
@@ -75,7 +75,7 @@ describe("describeApiProblem: plain words, the URL, the status, the likely fix",
 
   it("another program on the port: says so, names the request and its status, and how to move the API", () => {
     const t = text({ ...base, health: { kind: "other", status: 404 } });
-    expect(t).toMatch(/not the pcbx API/);
+    expect(t).toMatch(/not the fabswarm API/);
     expect(t).toContain("GET http://localhost:8787/events?since=0&limit=1000 answered HTTP 404");
     expect(t).toContain("http://localhost:8787/health");
     expect(t).toMatch(/PCBX_API_URL=http:\/\/localhost:8790 pnpm -F web dev/);
@@ -85,7 +85,7 @@ describe("describeApiProblem: plain words, the URL, the status, the likely fix",
   it("nothing listening: start the API, or set PCBX_API_URL", () => {
     const t = text({ ...base, status: null, url: null, health: { kind: "none" } });
     expect(t).toMatch(/not reachable at http:\/\/localhost:8787/);
-    expect(t).toMatch(/pnpm -F @pcbx\/api start/);
+    expect(t).toMatch(/pnpm -F @fabswarm\/api start/);
     expect(t).toMatch(/PCBX_API_URL/);
   });
 
@@ -93,7 +93,7 @@ describe("describeApiProblem: plain words, the URL, the status, the likely fix",
     const t = text({ ...base, status: 503, health: { kind: "lagging", reason: "head 120, indexed 80" } });
     expect(t).toMatch(/is up, but its chain indexer is behind/);
     expect(t).toContain("head 120, indexed 80");
-    expect(t).not.toMatch(/not the pcbx API/);
+    expect(t).not.toMatch(/not the fabswarm API/);
   });
 
   it("the market API itself failed: names the request, status and the API's code, points at its log", () => {

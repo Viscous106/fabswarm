@@ -1,6 +1,6 @@
-# @pcbx/adapter-ens: the registry on ENSv2 (Sepolia)
+# @fabswarm/adapter-ens: the registry on ENSv2 (Sepolia)
 
-`EnsRegistry` implements `RegistryPort` from `@pcbx/core` on real ENS, so the manufacturers' rules and rate cards, the
+`EnsRegistry` implements `RegistryPort` from `@fabswarm/core` on real ENS, so the manufacturers' rules and rate cards, the
 lists of agents and their addresses are read from ENS instead of the phase-1 API.
 
 | Port method | Read from |
@@ -15,24 +15,25 @@ Nothing is cached, so a rate card changed on chain is what the next quote check 
 ```ts
 import { createPublicClient, http } from "viem";
 import { sepolia } from "viem/chains";
-import { EnsRegistry, viemReader } from "@pcbx/adapter-ens";
+import { EnsRegistry, viemReader } from "@fabswarm/adapter-ens";
 
 const client = createPublicClient({ chain: sepolia, transport: http(RPC_URL) });
 const registry = new EnsRegistry({
   reader: viemReader({ client }),
   fromBlock: 12_300_000n, // the block our records were first written in
-  alias: { fromRoot: "pcbx.eth", toRoot: "fabswarm.eth", fromKeyPrefix: "eth.pcbx.", toKeyPrefix: "eth.fabswarm." },
+  // only when the ENS root differs from the app's (here a hypothetical other.eth):
+  alias: { fromRoot: "fabswarm.eth", toRoot: "other.eth", fromKeyPrefix: "eth.fabswarm.", toKeyPrefix: "eth.other." },
 });
 ```
 
-`alias` lets the app keep calling its names `*.pcbx.eth` until the FabSwarm rename while the records live under the
-real root; drop it after the rename.
+`alias` lets the app keep calling its names `*.fabswarm.eth` while the records live under another root. The live
+records are under fabswarm.eth itself, so the live setup has no alias.
 
 Public RPCs cap `eth_getLogs` (publicnode: 50,000 blocks per call), so history is read in windows of `maxLogRange`.
 
 ## Tests
 
-`pnpm -F @pcbx/adapter-ens test` runs the logic against an in-memory reader. `PCBX_ENS_LIVE=1` adds
+`pnpm -F @fabswarm/adapter-ens test` runs the logic against an in-memory reader. `PCBX_ENS_LIVE=1` adds
 `test/live.test.ts`, which reads a real ENSv2 name on Sepolia (value, two-entry history with block numbers, address).
 
 ## Putting the market on ENS: `pnpm ens:setup`
@@ -75,7 +76,7 @@ every record through the Universal Resolver and compares it with what was writte
 and another agent both try to change the mill's rate card and must be refused, the mill's own key changes it, and the
 new card must be what resolves. `--send` runs the same simulation
 first and sends nothing if it fails; a re-run skips what already exists. The registration fee is paid in ENS's
-MockUSDC test token, which the script mints. `PCBX_ENS_LIVE=1 pnpm -F @pcbx/scripts test` runs the simulation as a
+MockUSDC test token, which the script mints. `PCBX_ENS_LIVE=1 pnpm -F @fabswarm/scripts test` runs the simulation as a
 test, including two cases that must fail (a tampered value, a missing registration).
 
 ### Sent for real on a Sepolia fork (2 Dec 2026)
@@ -87,7 +88,7 @@ The whole `--send` path was run against an anvil fork of Sepolia (`anvil --fork-
 - `ens:publish` changed the mill's rate card with the mill's own key at a later block, and the sim's key was refused;
 - `registryFromEnv` read it all back with the app's own names: the manufacturer list, the addresses, and a 2-version
   rate-card history with its blocks;
-- the website with `PCBX_REGISTRY=ens` showed that history on `/m/mill.pcbx.eth`.
+- the website with `PCBX_REGISTRY=ens` showed that history on `/m/mill.fabswarm.eth`.
 
 It also found a real trap. **The operator and every agent must be plain accounts with no code.** ENSv2 names are ERC-1155
 tokens, and minting one to an account with code reverts with `ERC1155InvalidReceiver`. Anvil's well-known test key 0 has an
@@ -101,8 +102,8 @@ To repeat it: start the fork, fund a fresh key with `anvil_setBalance`, then run
 An agent changes one of its own records, signed by its own key (`PCBX_KEY_<AGENT>`), the only key its resolver accepts:
 
 ```
-pnpm ens:publish -- mill eth.pcbx.pcb.ratecard @new-card.json           # simulate as the mill: allowed or not
-pnpm ens:publish -- mill eth.pcbx.pcb.ratecard @new-card.json --send    # publish it
+pnpm ens:publish -- mill eth.fabswarm.pcb.ratecard @new-card.json           # simulate as the mill: allowed or not
+pnpm ens:publish -- mill eth.fabswarm.pcb.ratecard @new-card.json --send    # publish it
 ```
 
 Rate cards and rules are checked against core's schemas and written as canonical JSON. The old version stays in the

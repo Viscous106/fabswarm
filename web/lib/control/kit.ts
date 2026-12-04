@@ -1,11 +1,11 @@
 // The Kit the control service drives, made from the agent kit's CLIENT functions (createCtx, postJob, getQuotes,
 // payAndPrint, jobStatus). This is the same code path an LLM agent uses through MCP, so its budget guard and its rule
 // "never pay an unverified quote" apply unchanged. Server-side only.
-import { budgetStatus, createCtx, getQuotes, jobStatus, lowerAddress, payAndPrint, postJob, type KitCtx } from "@pcbx/agent-kit";
-import type { Hex, JobView } from "@pcbx/core";
+import { budgetStatus, createCtx, getQuotes, jobStatus, lowerAddress, payAndPrint, postJob, type KitCtx } from "@fabswarm/agent-kit";
+import type { Hex, JobView } from "@fabswarm/core";
 import type { Kit, KitSnapshot } from "./service.ts";
 
-const ROOT = "pcbx.eth";
+const ROOT = "fabswarm.eth";
 
 export function kitFromCtx(ctx: KitCtx, rootName = ROOT): Kit {
   const caller = lowerAddress(ctx);
@@ -13,7 +13,7 @@ export function kitFromCtx(ctx: KitCtx, rootName = ROOT): Kit {
     clientAddress: caller,
 
     async snapshot(): Promise<KitSnapshot> {
-      const library = (await ctx.ports.registry.getText(rootName, "eth.pcbx.library").catch(() => null)) as Hex | null;
+      const library = (await ctx.ports.registry.getText(rootName, "eth.fabswarm.library").catch(() => null)) as Hex | null;
       const fault = ctx.budget.fault;
       if (fault) return { policy: ctx.budget.policy, spentToday: 0, remainingToday: 0, unresolved: [], home: ctx.budget.home, fault: fault.message, library };
       const s = budgetStatus(ctx);

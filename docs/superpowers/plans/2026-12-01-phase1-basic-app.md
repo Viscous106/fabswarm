@@ -46,8 +46,8 @@ All of it is visible on a website and usable through the agent kit.
 - **AI use** goes in `docs/AI_USAGE.md` (Task W12).
 
 ### Names and units
-- **Working name `pcbx`** until the real name is chosen. It's used for package scope `@pcbx/*`, the record namespace
-  `eth.pcbx.*` and the image `pcbx-pipeline`. Renaming later is a search-and-replace.
+- **Working name `pcbx`** until the real name was chosen (renamed to `fabswarm` on 2 Dec 2026). It's used for package
+  scope `@fabswarm/*`, the record namespace `eth.fabswarm.*` and the image `fabswarm-pipeline`.
 - **Every hashed object is canonical JSON:** UTF-8, keys sorted, no whitespace, integers only (a non-integer number is
   an error), `hash = keccak256(bytes)`.
 - **Units:**
@@ -68,18 +68,18 @@ All of it is visible on a website and usable through the agent kit.
 ### Record keys (local registry, same strings ENS will use)
 | Key | Holds |
 |---|---|
-| `eth.pcbx.manufacturers` | JSON array of names |
-| `eth.pcbx.designers` | JSON array of names |
-| `eth.pcbx.pcb.rules` | rules JSON |
-| `eth.pcbx.pcb.ratecard` | rate-card JSON |
-| `eth.pcbx.hedera-account` | payTo string (phase 1: the agent's address) |
+| `eth.fabswarm.manufacturers` | JSON array of names |
+| `eth.fabswarm.designers` | JSON array of names |
+| `eth.fabswarm.pcb.rules` | rules JSON |
+| `eth.fabswarm.pcb.ratecard` | rate-card JSON |
+| `eth.fabswarm.hedera-account` | payTo string (phase 1: the agent's address) |
 | `agent-endpoint[web]` | the agent's URL |
-| `eth.pcbx.verifier.price` | tinybars as a string |
-| `eth.pcbx.verifier.image` | image reference |
+| `eth.fabswarm.verifier.price` | tinybars as a string |
+| `eth.fabswarm.verifier.image` | image reference |
 | `agent-context` | free text |
 | `class` | e.g. `Agent` |
 
-Names: `pcbx.eth`, `mill.pcbx.eth`, `sim.pcbx.eth`, `verifier.pcbx.eth`, `d1.pcbx.eth`, `d2.pcbx.eth`, `d3.pcbx.eth`.
+Names: `fabswarm.eth`, `mill.fabswarm.eth`, `sim.fabswarm.eth`, `verifier.fabswarm.eth`, `d1.fabswarm.eth`, `d2.fabswarm.eth`, `d3.fabswarm.eth`.
 
 ### Seed values (HLD §9.2, §9.4 and A1; demo numbers)
 - **Both manufacturers' rules:**
@@ -95,7 +95,7 @@ Names: `pcbx.eth`, `mill.pcbx.eth`, `sim.pcbx.eth`, `verifier.pcbx.eth`, `d1.pcb
 ### Ports and tests
 - **Ports:** HTTP 8787 API, 8788 verifier, 8791 mill, 8792 sim, 3000 web. Configured by env and changeable.
 - **Tests:** `pnpm -r test` runs vitest everywhere. The pipeline tests run inside the image:
-  `docker run --rm -v $PWD/pipeline:/pipeline -v $PWD/packages/core/test-vectors.json:/vectors.json pcbx-pipeline:dev python3 -m pytest -q /pipeline/tests`
+  `docker run --rm -v $PWD/pipeline:/pipeline -v $PWD/packages/core/test-vectors.json:/vectors.json fabswarm-pipeline:dev python3 -m pytest -q /pipeline/tests`
 
 ## Review Focus
 
@@ -149,7 +149,7 @@ pipeline builds and routes a 3-part board.
 - Create: `package.json` (private, `"packageManager": "pnpm@11"`, scripts `test`, `build`), `pnpm-workspace.yaml`
   (`packages/*`, `services/*`, `agents/*`, `web`), `tsconfig.base.json` (ES2023, NodeNext, strict), `.gitignore`
   (node_modules, `.env*`, `*.sqlite`, `data/`)
-- Create: `packages/core/package.json` (`@pcbx/core`, type module, vitest, viem, zod), `packages/core/src/canonical.ts`,
+- Create: `packages/core/package.json` (`@fabswarm/core`, type module, vitest, viem, zod), `packages/core/src/canonical.ts`,
   `packages/core/src/index.ts`
 - Create: `packages/core/test-vectors.json`
 - Test: `packages/core/test/canonical.test.ts`
@@ -171,13 +171,13 @@ pipeline builds and routes a 3-part board.
   - Non-ASCII strings come out as raw UTF-8 (`canonicalize({s:"Ω"})` returns `'{"s":"Ω"}'`).
   - `hashJson({})` equals `keccak256(toBytes("{}"))` from viem.
   - Every entry of `test-vectors.json`: `canonicalize(v.value) === v.canonical` and `hashJson(v.value) === v.keccak`.
-- [ ] **Step 2:** `pnpm install && pnpm -F @pcbx/core test`. Expected: FAIL (module not found).
+- [ ] **Step 2:** `pnpm install && pnpm -F @fabswarm/core test`. Expected: FAIL (module not found).
 - [ ] **Step 3: Implement `canonical.ts`.** It's a recursive serializer: objects with sorted keys, arrays, strings via
   `JSON.stringify`, integers checked with `Number.isSafeInteger`, booleans, and `null`. `undefined` values are an
   error. Write about 8 vectors into `test-vectors.json`, covering nested objects, unicode, an empty array, and the HLD
   §9.1 draft and §9.4 rate card. Compute `canonical` and `keccak` with the new function **once**, then check them by
   hand for 2 of the entries.
-- [ ] **Step 4:** `pnpm -F @pcbx/core test`. Expected: PASS.
+- [ ] **Step 4:** `pnpm -F @fabswarm/core test`. Expected: PASS.
 - [ ] **Step 5: Commit:** `git add package.json pnpm-workspace.yaml tsconfig.base.json .gitignore packages/core && git commit -m "core: canonical JSON, keccak hashing and shared test vectors"`
 
 ### Task W2: Core schemas, rules merge, price, commitment
@@ -221,9 +221,9 @@ pipeline builds and routes a 3-part board.
     test.
   - **`schemas.test.ts`:** `Draft.parse` rejects an unknown footprint, a pin with a missing ref, and a pin used in
     two nets, and accepts the HLD §9.1 example.
-- [ ] **Step 2:** `pnpm -F @pcbx/core test`. Expected: FAIL.
+- [ ] **Step 2:** `pnpm -F @fabswarm/core test`. Expected: FAIL.
 - [ ] **Step 3: Implement** the four modules. The area term is `Math.floor((f.areaMm2 * card.perCm2 + 99) / 100)`.
-- [ ] **Step 4:** `pnpm -F @pcbx/core test`. Expected: PASS.
+- [ ] **Step 4:** `pnpm -F @fabswarm/core test`. Expected: PASS.
 - [ ] **Step 5: Commit:** `git add packages/core && git commit -m "core: schemas, rules merge, price formula, commitment hash"`
 
 ### Task W3: Core verifyQuote, ports, 402 codec
@@ -278,15 +278,15 @@ pipeline builds and routes a 3-part board.
   - A job `minTrack` smaller than the manufacturer's `minTrack` gives `RULES`.
   - **`pay402.test.ts`:** `decodeHeader(encodeHeader(x))` deep-equals `x`. The header names equal the x402 v2
     strings.
-- [ ] **Step 2:** `pnpm -F @pcbx/core test`. Expected: FAIL.
+- [ ] **Step 2:** `pnpm -F @fabswarm/core test`. Expected: FAIL.
 - [ ] **Step 3: Implement** the three modules. `ports.ts` contains types only.
-- [ ] **Step 4:** `pnpm -F @pcbx/core test`. Expected: PASS.
+- [ ] **Step 4:** `pnpm -F @fabswarm/core test`. Expected: PASS.
 - [ ] **Step 5: Commit:** `git add packages/core && git commit -m "core: quote verification, ports, 402 header codec"`
 
 ### Task W4: API: database, files, ledger, registry
 
 **Files:**
-- Create: `services/api/package.json` (`@pcbx/api`: hono, @hono/node-server, @pcbx/core), `services/api/src/db.ts`,
+- Create: `services/api/package.json` (`@fabswarm/api`: hono, @hono/node-server, @fabswarm/core), `services/api/src/db.ts`,
   `src/files.ts`, `src/ledger.ts`, `src/registry.ts`, `src/app.ts` (`createApp(deps)`), `src/main.ts`,
   `services/api/registry.seed.json`
 - Test: `services/api/test/files.test.ts`, `ledger.test.ts`, `registry.test.ts` (each uses an in-memory
@@ -325,12 +325,12 @@ pipeline builds and routes a 3-part board.
   - **Ledger:** faucet then transfer moves the balances. An overdraft gives HTTP 409 `{code:"INSUFFICIENT_FUNDS"}`.
     Faucet without `PCBX_DEV_FAUCET` gives 404.
   - **Registry:** `setText` twice gives a history of 2 entries with blocks 1, 2 and `currentBlock === 2`. A PUT
-    without the token gets 401. After seeding, `getText("pcbx.eth","eth.pcbx.manufacturers")` parses to
-    `["mill.pcbx.eth","sim.pcbx.eth"]`.
-- [ ] **Step 2:** `pnpm -F @pcbx/api test`. Expected: FAIL.
+    without the token gets 401. After seeding, `getText("fabswarm.eth","eth.fabswarm.manufacturers")` parses to
+    `["mill.fabswarm.eth","sim.fabswarm.eth"]`.
+- [ ] **Step 2:** `pnpm -F @fabswarm/api test`. Expected: FAIL.
 - [ ] **Step 3: Implement** the modules. Use `node:sqlite` `DatabaseSync` with prepared statements. Each ledger
   transfer runs in a `BEGIN IMMEDIATE` … `COMMIT` transaction.
-- [ ] **Step 4:** `pnpm -F @pcbx/api test`. Expected: PASS. Then `PCBX_DB=data/api.sqlite pnpm -F @pcbx/api start`;
+- [ ] **Step 4:** `pnpm -F @fabswarm/api test`. Expected: PASS. Then `PCBX_DB=data/api.sqlite pnpm -F @fabswarm/api start`;
   `curl localhost:8787/health` should give `{"ok":true}`.
 - [ ] **Step 5: Commit:** `git add services/api && git commit -m "api: content-addressed files, local ledger, local registry with history"`
 
@@ -382,10 +382,10 @@ pipeline builds and routes a 3-part board.
     parse).
   - **`POST /logs/quote`:** a correctly signed body appends a `QuoteLog` event; a body changed after signing gets 401
     `BAD_SIGNATURE`.
-- [ ] **Step 2:** `pnpm -F @pcbx/api test`. Expected: FAIL.
+- [ ] **Step 2:** `pnpm -F @fabswarm/api test`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Track the best score as scores arrive (smallest area, then lowest reveal `order`).
   Reveal `order` is a per-job counter.
-- [ ] **Step 4:** `pnpm -F @pcbx/api test`. Expected: PASS.
+- [ ] **Step 4:** `pnpm -F @fabswarm/api test`. Expected: PASS.
 - [ ] **Step 5: Commit:** `git add services/api && git commit -m "api: local job board with commit-reveal, scoring, award, refund and events"`
 
 ### Task H1: Pipeline image, footprint library, smoke tests
@@ -405,14 +405,14 @@ pipeline builds and routes a 3-part board.
   `R_1206` → `Resistor_SMD.pretty/R_1206_3216Metric`, `TO92` → `Package_TO_SOT_THT.pretty/TO-92_Inline`,
   `DIP8` → `Package_DIP.pretty/DIP-8_W7.62mm`, the headers → `Connector_PinHeader_2.54mm.pretty/PinHeader_1x0N_P2.54mm_Vertical`,
   and `Terminal_1x02_P5.00` → `TerminalBlock.pretty/TerminalBlock_bornier-2_P5.08mm` (use the closest stock part and
-  note it). Also `pipeline/library/pcbx.pretty/`, filled at image build time by `pipeline/library/copy_stock.py`.
+  note it). Also `pipeline/library/fabswarm.pretty/`, filled at image build time by `pipeline/library/copy_stock.py`.
 - Test: `pipeline/tests/test_canonical.py`, `pipeline/tests/test_smoke.py`
 
 **Interfaces:**
 - Consumes: `packages/core/test-vectors.json`, mounted at `/vectors.json`.
 - Produces:
   - `pcbpipe.canonical.dumps(obj) -> bytes`, byte-identical to TS `canonicalBytes`.
-  - Image `pcbx-pipeline:dev`.
+  - Image `fabswarm-pipeline:dev`.
   - `python3 -m pcbpipe version` prints `{"freerouting":"2.6.0","kicad":"10.0.8"}`.
   - `pipeline/library/manifest.json` = `{ "<name>": { "lib": "...pretty", "fp": "..." } }`.
   - `library_hash()` = the canonical JSON hash input over `{manifest, files: {name: sha256}}`. The TS side computes
@@ -425,8 +425,8 @@ pipeline builds and routes a 3-part board.
     - `import pcbnew` works;
     - `pcbnew.Version()` starts with `"10.0"`;
     - `subprocess.run(["freerouting-cli","--help"])` exits 0;
-    - every manifest entry resolves to an existing `.kicad_mod` in `pcbx.pretty`.
-- [ ] **Step 2:** `docker build -t pcbx-pipeline:dev pipeline`, then run the test command from Global Constraints.
+    - every manifest entry resolves to an existing `.kicad_mod` in `fabswarm.pretty`.
+- [ ] **Step 2:** `docker build -t fabswarm-pipeline:dev pipeline`, then run the test command from Global Constraints.
   Expected: FAIL (modules missing).
 - [ ] **Step 3: Implement** `canonical.py` (`json.dumps(obj, sort_keys=True, separators=(",",":"), ensure_ascii=False)`
   after a recursive check that every number is a safe int and that there are no floats or bools-as-ints), plus
@@ -580,8 +580,8 @@ pipeline builds and routes a 3-part board.
 **Files:**
 - Create: `packages/core/src/adapters/local/httpJobBoard.ts`, `httpRegistry.ts`, `ledgerPayments.ts`,
   `ledgerVerifier.ts`, `packages/core/src/adapters/local/index.ts`
-- Create: `packages/pipeline-client/package.json` (`@pcbx/pipeline-client`), `src/index.ts`
-- Test: `packages/core/test/adapters.test.ts` (against `createApp` from `@pcbx/api` in-process, listening on port 0),
+- Create: `packages/pipeline-client/package.json` (`@fabswarm/pipeline-client`), `src/index.ts`
+- Test: `packages/core/test/adapters.test.ts` (against `createApp` from `@fabswarm/api` in-process, listening on port 0),
   `packages/pipeline-client/test/pipeline.test.ts` (skipped unless `PCBX_DOCKER=1`)
 
 **Interfaces:**
@@ -595,7 +595,7 @@ pipeline builds and routes a 3-part board.
     `to == req.payTo`, `amount == Number(req.amount)` and `memo.quoteHash == hashJson(req)`.
   - `runPipeline(args: string[], opts: { mounts: { host: string; container: string; readOnly?: boolean }[]; network?: "none" | "bridge"; timeoutMs?: number }): Promise<{ code: number; stdout: Uint8Array; stderr: string }>`
     - runs `docker run --rm` with `--network none` by default, `--cpus 2 --memory 2g` and image `PCBX_PIPELINE_IMAGE`
-      (default `pcbx-pipeline:dev`);
+      (default `fabswarm-pipeline:dev`);
     - mounts `--userns=keep-id` style ownership so outputs are writable. Use the docker `--user $(id -u):$(id -g)`
       flag.
 
@@ -606,7 +606,7 @@ pipeline builds and routes a 3-part board.
   - **`HttpRegistry.textHistory`:** returns the blocks in ascending order.
   - **`pipeline.test.ts`** (only with docker): `runPipeline(["version"])` gives `code 0`, and its stdout parses with
     `kicad` starting `"10.0"`.
-- [ ] **Step 2:** `pnpm -F @pcbx/core test && PCBX_DOCKER=1 pnpm -F @pcbx/pipeline-client test`. Expected: FAIL.
+- [ ] **Step 2:** `pnpm -F @fabswarm/core test && PCBX_DOCKER=1 pnpm -F @fabswarm/pipeline-client test`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4:** The same commands. Expected: PASS.
 - [ ] **Step 5: Commit:** `git add packages && git commit -m "core: local HTTP adapters for job board, registry and ledger payments; pipeline client"`
@@ -627,8 +627,8 @@ pipeline builds and routes a 3-part board.
     - **Invalid signature:** a fresh `402`.
     - **An error object from `getRequirements`:** that status with `{code}`.
   - `POST /verify {jobId, designer}`:
-    - price = `eth.pcbx.verifier.price` from the registry; `payTo` = `eth.pcbx.hedera-account` of
-      `verifier.pcbx.eth`; `extra = {jobId, designer}`;
+    - price = `eth.fabswarm.verifier.price` from the registry; `payTo` = `eth.fabswarm.hedera-account` of
+      `verifier.fabswarm.eth`; `extra = {jobId, designer}`;
     - after payment it loads the job and the designer's reveal (409 `NOT_REVEALED` if there is none), then fetches
       the layout, draft and rules files by hash;
     - runs `verify` with `--image $PCBX_PIPELINE_IMAGE` (digest in phase 2+);
@@ -642,10 +642,10 @@ pipeline builds and routes a 3-part board.
     called with the report's `pass` and `areaMm2`.
   - **A replayed `paymentRef` for a second designer:** `402`, because the memo `quoteHash` differs.
   - **Unrevealed designer:** 409 `NOT_REVEALED`.
-- [ ] **Step 2:** `pnpm -F @pcbx/verifier test`. Expected: FAIL.
+- [ ] **Step 2:** `pnpm -F @fabswarm/verifier test`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Record the verifier's address from its `PCBX_AGENT_KEY` (viem `privateKeyToAccount`), and
   configure `LocalJobBoard`'s verifier with the same address in seed and e2e.
-- [ ] **Step 4:** `pnpm -F @pcbx/verifier test`. Expected: PASS.
+- [ ] **Step 4:** `pnpm -F @fabswarm/verifier test`. Expected: PASS.
 - [ ] **Step 5: Commit:** `git add services/verifier packages/core && git commit -m "verifier: paid /verify over the 402 flow, runs the pipeline, posts scores"`
 
 ### Task W8: Manufacturer agent (simulate, cheat)
@@ -658,7 +658,7 @@ pipeline builds and routes a 3-part board.
 **Interfaces:**
 - Consumes: `requirePayment`, `price`, `HttpJobBoard`, `HttpRegistry`, `LedgerVerifier`, `runPipeline`.
 - Produces:
-  - `cfg = { name: "mill.pcbx.eth" | "sim.pcbx.eth", cheat: number /*1 honest*/, simulate: boolean, printSeconds: number }`
+  - `cfg = { name: "mill.fabswarm.eth" | "sim.fabswarm.eth", cheat: number /*1 honest*/, simulate: boolean, printSeconds: number }`
   - `buildQuote(job, report, card, cardBlock, cardHash, payTo, cheat): QuoteRequirements`
     - `amount = String(Math.round(price(card, report.features).total * cheat))`;
     - `extra` comes only from its inputs: no time, no randomness;
@@ -681,17 +681,17 @@ pipeline builds and routes a 3-part board.
       the new `rateCardBlock`, and no print starts.
     - **Review Focus 4:** a replayed `paymentRef` gives 200 with no second `markPrinting`. A second, different payment
       gives 409 `ALREADY_PAID`.
-- [ ] **Step 2:** `pnpm -F @pcbx/manufacturer test`. Expected: FAIL.
+- [ ] **Step 2:** `pnpm -F @fabswarm/manufacturer test`. Expected: FAIL.
 - [ ] **Step 3: Implement.** The quote reads the **current** card and block from the registry on every request.
-- [ ] **Step 4:** `pnpm -F @pcbx/manufacturer test`. Expected: PASS.
+- [ ] **Step 4:** `pnpm -F @fabswarm/manufacturer test`. Expected: PASS.
 - [ ] **Step 5: Commit:** `git add agents/manufacturer && git commit -m "manufacturer: 402 quotes from the rate card, cheat mode, idempotent paid print"`
 
 ### Task W9: Agent kit: budget and client tools
 
 **Files:**
-- Create: `packages/agent-kit/package.json` (`@pcbx/agent-kit`, `bin: { "pcbx-kit": "dist/main.js" }`, deps
+- Create: `packages/agent-kit/package.json` (`@fabswarm/agent-kit`, `bin: { "fabswarm-kit": "dist/main.js" }`, deps
   `@modelcontextprotocol/sdk@^1.32`, zod), `src/budget.ts`, `src/state.ts`, `src/client.ts`, `src/server.ts`,
-  `src/main.ts`, `packages/agent-kit/AGENTS.md`, `packages/agent-kit/skills/pcbx/SKILL.md`
+  `src/main.ts`, `packages/agent-kit/AGENTS.md`, `packages/agent-kit/skills/fabswarm/SKILL.md`
 - Test: `packages/agent-kit/test/budget.test.ts`, `client.test.ts` (against the in-process api, manufacturers with fake
   pipeline)
 
@@ -699,7 +699,7 @@ pipeline builds and routes a 3-part board.
 - Consumes: all the local adapters, `verifyQuote`, `mergeRules`, `hashJson`, `Draft`.
 - Produces:
   - `class BudgetGuard { constructor(policy, state) ; check(amount: number, jobId: number): { ok: boolean; reason?: "PER_BOARD" | "PER_DAY" | "ALREADY_PAID" | "BOUNTY" } ; record(amount, jobId) }`
-    - `state` is persisted at `$PCBX_KIT_HOME/state.json` (default `~/.pcbx-kit`) as `{ paidJobs, spentByDay, salts }`.
+    - `state` is persisted at `$PCBX_KIT_HOME/state.json` (default `~/.fabswarm-kit`) as `{ paidJobs, spentByDay, salts }`.
   - Client functions, each taking `ctx = { apiUrl, account, ports, budget }`:
     - `postJob(ctx, draft, bountyTinybar, durations: {commitMin, revealMin, scoreMin})`
     - `getQuotes(ctx, jobId) → [{ manufacturer, req, verdict: ReturnType<typeof verifyQuote> }]`
@@ -716,24 +716,24 @@ pipeline builds and routes a 3-part board.
   - **`budget.test.ts`:** per-board, per-day and bounty limits; `ALREADY_PAID` after `record` (**Review Focus 4**);
     the day rolls over at UTC midnight.
   - **`client.test.ts`:**
-    - **`postJob`:** reads `eth.pcbx.manufacturers`, merges their rules with the draft limits, uploads the draft and
+    - **`postJob`:** reads `eth.fabswarm.manufacturers`, merges their rules with the draft limits, uploads the draft and
       rules, and the job exists with `rulesHash == hashJson(merged)`.
     - **`getQuotes` on a finalized job:** mill verdict `ok`, sim verdict `ok:false` with `AMOUNT`, and sim's amount
       lower than mill's.
-    - **`payAndPrint(..., "sim.pcbx.eth")`:** throws `/unverified quote/` and makes no ledger transfer.
+    - **`payAndPrint(..., "sim.fabswarm.eth")`:** throws `/unverified quote/` and makes no ledger transfer.
     - **`getQuotes`:** posts one signed `QuoteLog` per manufacturer (the sim's with `ok:false`, reasons `["AMOUNT"]`).
-    - **`payAndPrint(..., "mill.pcbx.eth")`:** pays exactly `67640000`, and the job reaches `Printing`.
+    - **`payAndPrint(..., "mill.fabswarm.eth")`:** pays exactly `67640000`, and the job reaches `Printing`.
     - **Review Focus 3:** with the card changed between `getQuotes` and `payAndPrint`, `payAndPrint` re-fetches and
       re-verifies, and fails `CARD_STALE` or pays the new correct amount. It never pays the old one.
     - **The budget:** a `maxPerBoard` of `10000000` makes `payAndPrint` throw `/ask the human/`.
-- [ ] **Step 2:** `pnpm -F @pcbx/agent-kit test`. Expected: FAIL.
+- [ ] **Step 2:** `pnpm -F @fabswarm/agent-kit test`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
   - `payAndPrint` always gets a fresh 402, runs `verifyQuote`, then `BudgetGuard.check`, then pays, then retries with
     `PAYMENT-SIGNATURE`, then `record`.
-  - Copy the HLD §11.6 tool table into `AGENTS.md` and `SKILL.md` (frontmatter `name: pcbx`, `description`).
-- [ ] **Step 4:** `pnpm -F @pcbx/agent-kit test`. Expected: PASS. Then `pnpm -F @pcbx/agent-kit build &&
-  claude mcp add --transport stdio pcbx -- node packages/agent-kit/dist/main.js`, and in Claude Code `/mcp` lists
-  `pcbx` with 7 tools.
+  - Copy the HLD §11.6 tool table into `AGENTS.md` and `SKILL.md` (frontmatter `name: fabswarm`, `description`).
+- [ ] **Step 4:** `pnpm -F @fabswarm/agent-kit test`. Expected: PASS. Then `pnpm -F @fabswarm/agent-kit build &&
+  claude mcp add --transport stdio fabswarm -- node packages/agent-kit/dist/main.js`, and in Claude Code `/mcp` lists
+  `fabswarm` with 7 tools.
 - [ ] **Step 5: Commit:** `git add packages/agent-kit && git commit -m "agent-kit: budget guard, client tools, MCP server over stdio"`
 
 ### Task W10: Agent kit: designer tools
@@ -761,9 +761,9 @@ pipeline builds and routes a 3-part board.
   - **Reveal without a commit:** throws `/no commitment/`.
   - **`getJob`:** with a tampered draft file served, throws `/hash mismatch/`.
   - **`requestVerification`:** with a fake verifier, pays `10000000` and returns the report.
-- [ ] **Step 2:** `pnpm -F @pcbx/agent-kit test`. Expected: FAIL.
+- [ ] **Step 2:** `pnpm -F @fabswarm/agent-kit test`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4:** `pnpm -F @pcbx/agent-kit test`. Expected: PASS.
+- [ ] **Step 4:** `pnpm -F @fabswarm/agent-kit test`. Expected: PASS.
 - [ ] **Step 5: Commit:** `git add packages/agent-kit && git commit -m "agent-kit: designer tools with commit-reveal and paid verification"`
 
 ### Task H6: Designer runners (naive, greedy, llm)
@@ -775,7 +775,7 @@ pipeline builds and routes a 3-part board.
 **Interfaces:**
 - Consumes: the W10 designer functions, `runPipeline` (`place`, `build`, `route`, `verify`).
 - Produces:
-  - `pnpm -F @pcbx/designers start -- --strategy naive|greedy|llm`. Env: `PCBX_AGENT_KEY`, `PCBX_API_URL`,
+  - `pnpm -F @fabswarm/designers start -- --strategy naive|greedy|llm`. Env: `PCBX_AGENT_KEY`, `PCBX_API_URL`,
     `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (llm only).
   - It polls `listOpenJobs` every 5 s. For each new job: design, local verify, `commitLayout` before `commitDl`, then
     after `commitDl` `revealLayout` and `requestVerification`.
@@ -792,9 +792,9 @@ pipeline builds and routes a 3-part board.
     gives up after 6 tries and returns `null`.
   - **`llm.test.ts`** (fake fetch): an invalid JSON answer is retried. After 3 failures it returns `null`. A valid
     answer goes to `build`.
-- [ ] **Step 2:** `pnpm -F @pcbx/designers test`. Expected: FAIL.
+- [ ] **Step 2:** `pnpm -F @fabswarm/designers test`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4:** `pnpm -F @pcbx/designers test`. Expected: PASS. Then a manual run against a seeded job
+- [ ] **Step 4:** `pnpm -F @fabswarm/designers test`. Expected: PASS. Then a manual run against a seeded job
   (W12 seed): all three commit before `commitDl`.
 - [ ] **Step 5: Commit:** `git add agents/designers && git commit -m "designers: naive, greedy and LLM-guided runners"`
 
@@ -813,7 +813,7 @@ pipeline builds and routes a 3-part board.
     plus Payment events.
   - Each step is `{ label, at, proof: { kind: "hash" | "ledgerTx" | "command"; value: string } }`.
   - The `/jobs/[id]` page shows the steps with their proof and a copy button for the
-    `docker run pcbx-pipeline:dev verify …` command, with the real hashes filled in.
+    `docker run fabswarm-pipeline:dev verify …` command, with the real hashes filled in.
   - `/flow` lists Payment events as from → to, the reason, and the amount in HBAR (tinybars / 1e8, 4 decimals).
     `QuoteLog` events with `ok:false` show as a red "REFUSED, no payment" row with the quoted and expected amounts.
   - `/m/[name]` shows the current rules, the rate card and the rate-card history (block, value).

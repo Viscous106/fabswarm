@@ -159,7 +159,7 @@ export default async function NamePage({ params }: Props) {
           ) : (
             <>
               <p className="verdict--refused">This record is not a valid v1 rules object. Raw value:</p>
-              <CodeBlock code={p.rulesRaw} title="eth.pcbx.pcb.rules" />
+              <CodeBlock code={p.rulesRaw} title="eth.fabswarm.pcb.rules" />
             </>
           )}
         </section>
@@ -211,7 +211,7 @@ export default async function NamePage({ params }: Props) {
           ) : (
             <>
               <p className="verdict--refused">This record is not a valid rate card, so no quote can be checked against it. Raw value:</p>
-              <CodeBlock code={p.cardRaw} title="eth.pcbx.pcb.ratecard" />
+              <CodeBlock code={p.cardRaw} title="eth.fabswarm.pcb.ratecard" />
             </>
           )}
         </section>

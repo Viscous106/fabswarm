@@ -12,7 +12,7 @@
 //     VERIFY_IN_PROGRESS) is resumed on the next call by presenting the SAME reference, if a fresh, verified quote is
 //     identical. A quote that changed means the earlier payment is lost to the human to resolve; it is never paid again.
 //     (Phase 2's x402 settles after delivery, which removes this class of loss.)
-import { decodeHeader, encodeHeader, hashJson, HEADERS, RemoteError, type Hex, type PaymentRequired, type PaymentRequirements } from "@pcbx/core";
+import { decodeHeader, encodeHeader, hashJson, HEADERS, RemoteError, type Hex, type PaymentRequired, type PaymentRequirements } from "@fabswarm/core";
 import { fetchOf, lowerAddress, type KitCtx } from "./ctx.ts";
 import type { SpendKind } from "./budget.ts";
 import type { PaidEntry } from "./state.ts";

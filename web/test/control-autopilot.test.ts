@@ -1,5 +1,5 @@
-import { BudgetError, type PrintPurchase, type QuoteEntry } from "@pcbx/agent-kit";
-import type { JobView } from "@pcbx/core";
+import { BudgetError, type PrintPurchase, type QuoteEntry } from "@fabswarm/agent-kit";
+import type { JobView } from "@fabswarm/core";
 import { describe, expect, it } from "vitest";
 import { AutopilotBusy, AutopilotRunner, type AutopilotDeps } from "../lib/control/autopilot.ts";
 import { FULL_JOB, FRESH_JOB, T0 } from "./fixtures/jobs.ts";
@@ -8,8 +8,8 @@ const PARAMS = { preset: "sensor-led", bountyTinybar: 300_000_000, windowMinutes
 
 const q = (manufacturer: string, amount: string, ok: boolean, expected: number, reasons: string[] = []): QuoteEntry =>
   ({ manufacturer, amount, req: null, verdict: { ok, expected, reasons } as QuoteEntry["verdict"] }) as QuoteEntry;
-const SIM_REFUSED = q("sim.pcbx.eth", "54348000", false, 38820000, ["AMOUNT"]);
-const MILL_OK = q("mill.pcbx.eth", "67640000", true, 67640000);
+const SIM_REFUSED = q("sim.fabswarm.eth", "54348000", false, 38820000, ["AMOUNT"]);
+const MILL_OK = q("mill.fabswarm.eth", "67640000", true, 67640000);
 const bought = (manufacturer: string): PrintPurchase => ({
   jobId: 3, manufacturer, amount: 67640000, paymentRef: "L-7", transactionId: "L-7", status: "printing", printStatusLink: "http://api/jobs/3", manifestHash: null, resumed: false,
 });
@@ -49,13 +49,13 @@ describe("AutopilotRunner: post, wait, finalize, quote, pay the cheapest VERIFIE
     const runner = new AutopilotRunner();
     const { done } = runner.start(PARAMS, w.deps);
     const run = await done;
-    expect(w.calls).toEqual(["post", "finalize", "quotes", "pay:mill.pcbx.eth"]);
+    expect(w.calls).toEqual(["post", "finalize", "quotes", "pay:mill.fabswarm.eth"]);
     expect(run.status).toBe("done");
     expect(run.jobId).toBe(3);
     const text = run.steps.map((s) => s.text).join("\n");
     expect(text).toMatch(/posted job 3/i);
-    expect(text).toMatch(/sim\.pcbx\.eth.*REFUSED \(AMOUNT\)/);
-    expect(text).toMatch(/Paid 0\.6764 HBAR to mill\.pcbx\.eth.*L-7/);
+    expect(text).toMatch(/sim\.fabswarm\.eth.*REFUSED \(AMOUNT\)/);
+    expect(text).toMatch(/Paid 0\.6764 HBAR to mill\.fabswarm\.eth.*L-7/);
     expect(text).toMatch(/print done/i);
     expect(run.steps.find((s) => /REFUSED/.test(s.text))?.tone).toBe("bad");
   });
@@ -79,9 +79,9 @@ describe("AutopilotRunner: post, wait, finalize, quote, pay the cheapest VERIFIE
   });
 
   it("picks the cheaper of two verified quotes", async () => {
-    const w = world({ quoted: [MILL_OK, q("b.pcbx.eth", "60000000", true, 60000000)] });
+    const w = world({ quoted: [MILL_OK, q("b.fabswarm.eth", "60000000", true, 60000000)] });
     await new AutopilotRunner().start(PARAMS, w.deps).done;
-    expect(w.calls).toContain("pay:b.pcbx.eth");
+    expect(w.calls).toContain("pay:b.fabswarm.eth");
   });
 
   it("pays nothing when no quote verified, and says so", async () => {

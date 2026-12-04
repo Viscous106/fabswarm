@@ -82,7 +82,7 @@ of failing. `createCtx` gains optional `ports` and `network`/`asset`/`links` ove
 
 **Files:** create `services/api/src/chain/*` (indexer, payment derivation, chain board view), modify `app.ts`, `main.ts`
 (env `PCBX_CHAIN_RPC_URL`, `PCBX_JOBBOARD_ADDRESS`, `PCBX_CHAIN_START_BLOCK`), tests, README. Depends on nothing else but
-`@pcbx/adapter-evm` (add as a dependency).
+`@fabswarm/adapter-evm` (add as a dependency).
 
 When both chain env vars are set the API runs in chain mode:
 1. **Indexer:** poll the chain (interval configurable, default 1 s) for `JobBoard` logs via `JsonRpcEventSource` and ingest

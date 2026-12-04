@@ -117,7 +117,7 @@ export function ensRecords(o: { seed: SeedRecord[]; agents: Agent[]; appRoot: st
     root: { name: ensRoot, label: ensRoot.split(".")[0]!, texts: textsOf(o.appRoot), address: null },
     agents: o.agents.map((a) => {
       const appName = `${a.id}.${o.appRoot}`;
-      const extra = a.payee ? [{ key: mapKey("eth.pcbx.hedera-account", o.alias), value: a.address }] : [];
+      const extra = a.payee ? [{ key: mapKey("eth.fabswarm.hedera-account", o.alias), value: a.address }] : [];
       return { id: a.id, name: mapName(appName, o.alias), label: a.id, texts: textsOf(appName, extra), address: a.address };
     }),
   };

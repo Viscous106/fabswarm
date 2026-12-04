@@ -1,5 +1,5 @@
 {
-  "name": "@pcbx/adapter-x402",
+  "name": "@fabswarm/adapter-x402",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     "typecheck": "tsc -p . --noEmit"
   },
   "dependencies": {
-    "@pcbx/core": "workspace:*",
+    "@fabswarm/core": "workspace:*",
     "@x402/core": "2.32.0",
     "@x402/hedera": "2.32.0",
     "hono": "^4.13.23"

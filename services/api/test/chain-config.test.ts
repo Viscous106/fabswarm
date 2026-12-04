@@ -7,8 +7,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { HEDERA_UNITS, LOCAL_DEV_CHAIN_IDS, NATIVE_UNITS, SCALED_UNITS } from "@pcbx/adapter-evm";
-import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@pcbx/adapter-evm/testing";
+import { HEDERA_UNITS, LOCAL_DEV_CHAIN_IDS, NATIVE_UNITS, SCALED_UNITS } from "@fabswarm/adapter-evm";
+import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@fabswarm/adapter-evm/testing";
 import { custom } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -210,7 +210,7 @@ describe("node src/main.ts", () => {
   let dir: string;
   beforeAll(async () => {
     anvil = await startAnvil(); // the contract is compiled once for the suite by test/globalSetup.ts
-    dir = mkdtempSync(join(tmpdir(), "pcbx-api-main-"));
+    dir = mkdtempSync(join(tmpdir(), "fabswarm-api-main-"));
   }, 120_000);
   afterAll(async () => {
     await anvil?.stop();
@@ -275,8 +275,8 @@ describe("node src/main.ts", () => {
       const r = await fetch(`http://127.0.0.1:${port}/health`);
       return { status: r.status, body: (await r.json()) as Record<string, unknown> };
     };
-    const putVerifier = (port: number, name = "verifier.pcbx.eth") =>
-      fetch(`http://127.0.0.1:${port}/registry/${name}/text/eth.pcbx.hedera-account`, { method: "PUT", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: JSON.stringify({ value: verifierAddr }) });
+    const putVerifier = (port: number, name = "verifier.fabswarm.eth") =>
+      fetch(`http://127.0.0.1:${port}/registry/${name}/text/eth.fabswarm.hedera-account`, { method: "PUT", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: JSON.stringify({ value: verifierAddr }) });
 
     test("an unseeded registry: the API listens at once, /health is 503 with the waiting reason and a fixed indexedBlock; seeding over HTTP starts the indexer (200)", async () => {
       const d = await deploy();
@@ -303,7 +303,7 @@ describe("node src/main.ts", () => {
       expect(seen.at(-1)).toMatchObject({ status: 200 });
       expect(seen.at(-1)?.waiting).toBeUndefined();
       expect(Number(seen.at(-1)?.indexed)).toBeGreaterThanOrEqual(Number(waiting[0]!.indexed));
-      expect(r.out).toMatch(/pcbx api listening/);
+      expect(r.out).toMatch(/fabswarm api listening/);
       expect(r.out.match(/waiting for payee records/g)?.length).toBe(1); // logged once, not per check
       expect(r.out).not.toMatch(/WITHOUT payee records/);
     }, 30_000);
@@ -313,7 +313,7 @@ describe("node src/main.ts", () => {
       const r = await run(envFor(d, join(dir, "timeout.sqlite"), { PCBX_CHAIN_INDEX_WAIT_SECONDS: "1" }), async (port) => (await health(port)).status === 200);
       expect(r.code).toBeNull();
       expect(r.out.match(/starting WITHOUT payee records/g)?.length).toBe(1);
-      expect(r.out).toContain("verifier.pcbx.eth has no eth.pcbx.hedera-account");
+      expect(r.out).toContain("verifier.fabswarm.eth has no eth.fabswarm.hedera-account");
       expect(r.out).not.toContain(anvil.rpcUrl);
     }, 30_000);
 

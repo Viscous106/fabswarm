@@ -1,5 +1,5 @@
 import { inspect } from "node:util";
-import { RemoteError } from "@pcbx/core";
+import { RemoteError } from "@fabswarm/core";
 import { BaseError, ContractFunctionExecutionError, ContractFunctionRevertedError, encodeErrorResult, HttpRequestError, InsufficientFundsError, RawContractError, TimeoutError } from "viem";
 import { describe, expect, test } from "vitest";
 import { jobBoardAbi } from "../src/abi.ts";

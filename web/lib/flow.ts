@@ -1,6 +1,6 @@
 // The money-flow page's rows (HLD section 7, diagram 04): every Payment event as from to, tagged with the
 // HLD's number, and every quote the client agent refused as a row that moved nothing.
-import type { BoardEvent } from "@pcbx/core";
+import type { BoardEvent } from "@fabswarm/core";
 import { asPayment, asQuote } from "./events.ts";
 import { classifyPayment } from "./money.ts";
 import { describeAddress, describeName, type NameBook, type Party } from "./names.ts";

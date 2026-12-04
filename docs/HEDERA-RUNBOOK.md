@@ -45,7 +45,7 @@ transaction, so it cannot deploy.**
 Print the seven addresses (no keys):
 
 ```sh
-PCBX_ENV_FILE=.env.local node -e 'import("./scripts/src/keys.ts").then(async k=>{const fs=await import("node:fs");for(const a of k.parseActors(k.parseEnv(fs.readFileSync(process.env.PCBX_ENV_FILE,"utf8")),"pcbx.eth"))console.log(a.id.padEnd(9),a.address)})'
+PCBX_ENV_FILE=.env.local node -e 'import("./scripts/src/keys.ts").then(async k=>{const fs=await import("node:fs");for(const a of k.parseActors(k.parseEnv(fs.readFileSync(process.env.PCBX_ENV_FILE,"utf8")),"fabswarm.eth"))console.log(a.id.padEnd(9),a.address)})'
 ```
 
 ## 2. Deploy the contract [UNTESTED LIVE]

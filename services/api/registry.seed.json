@@ -1,133 +1,133 @@
 {
-  "note": "Addresses (addr) and eth.pcbx.hedera-account are filled by `pnpm seed` from .env.local (task W12).",
+  "note": "Addresses (addr) and eth.fabswarm.hedera-account are filled by `pnpm seed` from .env.local (task W12).",
   "records": [
     {
-      "name": "pcbx.eth",
+      "name": "fabswarm.eth",
       "key": "url",
       "value": "http://localhost:3000"
     },
     {
-      "name": "pcbx.eth",
+      "name": "fabswarm.eth",
       "key": "description",
       "value": "Verifiable PCB market for agents (local registry, phase 1)"
     },
     {
-      "name": "pcbx.eth",
-      "key": "eth.pcbx.library",
+      "name": "fabswarm.eth",
+      "key": "eth.fabswarm.library",
       "value": "0x7e45f8ec0dccad64f6decf24d121ca18aeb424e80566da33081f50b71e507234"
     },
     {
-      "name": "pcbx.eth",
-      "key": "eth.pcbx.manufacturers",
-      "value": "[\"mill.pcbx.eth\",\"sim.pcbx.eth\"]"
+      "name": "fabswarm.eth",
+      "key": "eth.fabswarm.manufacturers",
+      "value": "[\"mill.fabswarm.eth\",\"sim.fabswarm.eth\"]"
     },
     {
-      "name": "pcbx.eth",
-      "key": "eth.pcbx.designers",
-      "value": "[\"d1.pcbx.eth\",\"d2.pcbx.eth\",\"d3.pcbx.eth\"]"
+      "name": "fabswarm.eth",
+      "key": "eth.fabswarm.designers",
+      "value": "[\"d1.fabswarm.eth\",\"d2.fabswarm.eth\",\"d3.fabswarm.eth\"]"
     },
     {
-      "name": "mill.pcbx.eth",
+      "name": "mill.fabswarm.eth",
       "key": "class",
       "value": "Agent"
     },
     {
-      "name": "mill.pcbx.eth",
+      "name": "mill.fabswarm.eth",
       "key": "agent-context",
       "value": "Honest manufacturer: a desktop mill that makes bare single-sided boards (print simulated in phase 1)"
     },
     {
-      "name": "mill.pcbx.eth",
+      "name": "mill.fabswarm.eth",
       "key": "agent-endpoint[web]",
       "value": "http://localhost:8791"
     },
     {
-      "name": "mill.pcbx.eth",
-      "key": "eth.pcbx.pcb.rules",
+      "name": "mill.fabswarm.eth",
+      "key": "eth.fabswarm.pcb.rules",
       "value": "{\"edgeClearance\":100,\"layers\":1,\"maxHeight\":7500,\"maxWidth\":10000,\"minClearance\":40,\"minDrill\":80,\"minTrack\":40,\"v\":1}"
     },
     {
-      "name": "mill.pcbx.eth",
-      "key": "eth.pcbx.pcb.ratecard",
+      "name": "mill.fabswarm.eth",
+      "key": "eth.fabswarm.pcb.ratecard",
       "value": "{\"limits\":{\"maxHeight\":7500,\"maxQty\":10,\"maxWidth\":10000,\"minHeight\":500,\"minWidth\":500},\"offer\":null,\"options\":{\"copper\":{\"1\":{\"fee\":0,\"offer\":true}},\"finish\":{\"none\":{\"fee\":0,\"offer\":true}},\"mask\":{\"none\":{\"fee\":0,\"offer\":true}},\"thickness\":{\"160\":{\"fee\":0,\"offer\":true}}},\"perExtraLayer\":0,\"perHole\":100000,\"smallDrill\":null,\"tiers\":[{\"engineering\":60000000,\"minQty\":1,\"perM2\":7600000000}],\"v\":2}"
     },
     {
-      "name": "sim.pcbx.eth",
+      "name": "sim.fabswarm.eth",
       "key": "class",
       "value": "Agent"
     },
     {
-      "name": "sim.pcbx.eth",
+      "name": "sim.fabswarm.eth",
       "key": "agent-context",
       "value": "SIMULATED manufacturer (demo): a fab priced like JLCPCB that publishes its rate card, then charges x1.4"
     },
     {
-      "name": "sim.pcbx.eth",
+      "name": "sim.fabswarm.eth",
       "key": "agent-endpoint[web]",
       "value": "http://localhost:8792"
     },
     {
-      "name": "sim.pcbx.eth",
-      "key": "eth.pcbx.pcb.rules",
+      "name": "sim.fabswarm.eth",
+      "key": "eth.fabswarm.pcb.rules",
       "value": "{\"edgeClearance\":20,\"layers\":2,\"maxHeight\":60000,\"maxWidth\":67000,\"minClearance\":10,\"minDrill\":15,\"minTrack\":10,\"v\":1}"
     },
     {
-      "name": "sim.pcbx.eth",
-      "key": "eth.pcbx.pcb.ratecard",
+      "name": "sim.fabswarm.eth",
+      "key": "eth.fabswarm.pcb.ratecard",
       "value": "{\"limits\":{\"maxHeight\":60000,\"maxQty\":100000,\"maxWidth\":67000,\"minHeight\":300,\"minWidth\":300},\"offer\":{\"maxHeight\":10200,\"maxWidth\":10200,\"prices\":[{\"price\":40000000,\"qty\":5},{\"price\":50000000,\"qty\":10}]},\"options\":{\"copper\":{\"1\":{\"fee\":0,\"offer\":true},\"2\":{\"fee\":364000000,\"offer\":true}},\"finish\":{\"enig\":{\"fee\":177000000,\"offer\":true},\"hasl\":{\"fee\":0,\"offer\":true},\"hasl-lf\":{\"fee\":13000000,\"offer\":true},\"none\":{\"fee\":0,\"offer\":true},\"osp\":{\"fee\":0,\"offer\":true}},\"mask\":{\"black\":{\"fee\":0,\"offer\":true},\"blue\":{\"fee\":0,\"offer\":true},\"green\":{\"fee\":0,\"offer\":true},\"none\":{\"fee\":0,\"offer\":true},\"purple\":{\"fee\":0,\"offer\":true},\"red\":{\"fee\":0,\"offer\":true},\"white\":{\"fee\":0,\"offer\":true},\"yellow\":{\"fee\":0,\"offer\":true}},\"thickness\":{\"100\":{\"fee\":0,\"offer\":true},\"120\":{\"fee\":0,\"offer\":true},\"160\":{\"fee\":0,\"offer\":true},\"200\":{\"fee\":290000000,\"offer\":false},\"40\":{\"fee\":290000000,\"offer\":false},\"60\":{\"fee\":0,\"offer\":false},\"80\":{\"fee\":0,\"offer\":true}}},\"perExtraLayer\":0,\"perHole\":0,\"smallDrill\":{\"below\":30,\"fee\":173700000},\"tiers\":[{\"engineering\":40000000,\"minQty\":1,\"perM2\":965000000},{\"engineering\":108000000,\"minQty\":50,\"perM2\":746000000}],\"v\":2}"
     },
     {
-      "name": "verifier.pcbx.eth",
+      "name": "verifier.fabswarm.eth",
       "key": "class",
       "value": "Agent"
     },
     {
-      "name": "verifier.pcbx.eth",
+      "name": "verifier.fabswarm.eth",
       "key": "agent-context",
       "value": "Verifier: runs the pinned pipeline image and posts scores"
     },
     {
-      "name": "verifier.pcbx.eth",
+      "name": "verifier.fabswarm.eth",
       "key": "agent-endpoint[web]",
       "value": "http://localhost:8788"
     },
     {
-      "name": "verifier.pcbx.eth",
-      "key": "eth.pcbx.verifier.price",
+      "name": "verifier.fabswarm.eth",
+      "key": "eth.fabswarm.verifier.price",
       "value": "10000000"
     },
     {
-      "name": "verifier.pcbx.eth",
-      "key": "eth.pcbx.verifier.image",
-      "value": "pcbx-pipeline:dev"
+      "name": "verifier.fabswarm.eth",
+      "key": "eth.fabswarm.verifier.image",
+      "value": "fabswarm-pipeline:dev"
     },
     {
-      "name": "d1.pcbx.eth",
+      "name": "d1.fabswarm.eth",
       "key": "class",
       "value": "Agent"
     },
     {
-      "name": "d1.pcbx.eth",
+      "name": "d1.fabswarm.eth",
       "key": "agent-context",
       "value": "Designer: naive grid"
     },
     {
-      "name": "d2.pcbx.eth",
+      "name": "d2.fabswarm.eth",
       "key": "class",
       "value": "Agent"
     },
     {
-      "name": "d2.pcbx.eth",
+      "name": "d2.fabswarm.eth",
       "key": "agent-context",
       "value": "Designer: greedy pack"
     },
     {
-      "name": "d3.pcbx.eth",
+      "name": "d3.fabswarm.eth",
       "key": "class",
       "value": "Agent"
     },
     {
-      "name": "d3.pcbx.eth",
+      "name": "d3.fabswarm.eth",
       "key": "agent-context",
       "value": "Designer: LLM-guided placement"
     }

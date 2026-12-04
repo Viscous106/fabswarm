@@ -4,9 +4,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ChainPayments, EvmJobBoard, jobBoardAbi, paymentMemo, type Units } from "@pcbx/adapter-evm";
-import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, testClients, type Anvil } from "@pcbx/adapter-evm/testing";
-import { commitment, hashJson, quoteLogDigest, type Address, type BoardEvent, type Hex, type PaymentRequirements } from "@pcbx/core";
+import { ChainPayments, EvmJobBoard, jobBoardAbi, paymentMemo, type Units } from "@fabswarm/adapter-evm";
+import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, testClients, type Anvil } from "@fabswarm/adapter-evm/testing";
+import { commitment, hashJson, quoteLogDigest, type Address, type BoardEvent, type Hex, type PaymentRequirements } from "@fabswarm/core";
 import { custom, stringToHex, type Transport } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -56,11 +56,11 @@ async function market() {
 }
 
 // The API in chain mode on its own database, with an injectable transport (lagging or failing relays). Its registry lists
-// the manufacturer `mill.pcbx.eth` (account: `mfr`, or `payee`; null: nobody is registered) and the verifier's account:
+// the manufacturer `mill.fabswarm.eth` (account: `mfr`, or `payee`; null: nobody is registered) and the verifier's account:
 // the payees a memo transfer may be labelled a quote payment for.
 function chainApi(m: { address: Address; blockNumber: bigint }, o: Partial<ChainModeOptions> & { db?: Db; payee?: Address | null } = {}) {
   const { payee = mfr.address, ...modeOptions } = o;
-  const root = o.names?.root ?? "pcbx.eth";
+  const root = o.names?.root ?? "fabswarm.eth";
   const verifierName = o.names?.verifier ?? `verifier.${root}`;
   const db = o.db ?? openDb(":memory:");
   const lines: string[] = [];
@@ -69,9 +69,9 @@ function chainApi(m: { address: Address; blockNumber: bigint }, o: Partial<Chain
   });
   const registry = new LocalRegistry(db);
   if (payee) {
-    registry.setText(root, "eth.pcbx.manufacturers", JSON.stringify([`mill.${root}`]));
-    registry.setText(`mill.${root}`, "eth.pcbx.hedera-account", payee);
-    registry.setText(verifierName, "eth.pcbx.hedera-account", verifier!.address);
+    registry.setText(root, "eth.fabswarm.manufacturers", JSON.stringify([`mill.${root}`]));
+    registry.setText(`mill.${root}`, "eth.fabswarm.hedera-account", payee);
+    registry.setText(verifierName, "eth.fabswarm.hedera-account", verifier!.address);
   }
   const app = createApp({ db, ledger: new LocalLedger(db), registry, board: mode.board, faucet: true, operatorToken: OPERATOR, chain: mode });
   const json = (path: string, body: unknown, method = "POST", headers: Record<string, string> = {}) =>
@@ -265,7 +265,7 @@ describe("idempotent and restart-safe", () => {
 
   test("after a restart the indexer resumes from its persisted cursor: nothing twice, nothing missed, one seq space", async () => {
     const m = await market();
-    const dir = mkdtempSync(join(tmpdir(), "pcbx-chain-api-"));
+    const dir = mkdtempSync(join(tmpdir(), "fabswarm-chain-api-"));
     dirs.push(dir);
     const file = join(dir, "api.sqlite");
     const { jobId } = await m.board.postJob({ client: client!.address, draftHash: H("aa"), rulesHash: H("bb"), bounty: 1000, commitDl: m.t0 + 100, revealDl: m.t0 + 200, scoreDl: m.t0 + 300 });
@@ -370,7 +370,7 @@ describe("a memo transfer is a quote payment only for a registered payee", () =>
     expect(await (await api.app.request("/health")).json()).toMatchObject({ ok: true, ignoredMemoTransfers: 1 });
   });
 
-  test("with a renamed root (PCBX_ROOT_NAME) the payees are read under it: a payment to the manufacturer and to the verifier is labelled, and records left under pcbx.eth are not read", async () => {
+  test("with a renamed root (PCBX_ROOT_NAME) the payees are read under it: a payment to the manufacturer and to the verifier is labelled, and records left under fabswarm.eth are not read", async () => {
     const m = await market();
     const { jobId } = await post(m);
     const toMill = await sendMemo(jobId, mfr.address, "7");
@@ -380,8 +380,8 @@ describe("a memo transfer is a quote payment only for a registered payee", () =>
     expect((await payments(api)).map((e) => e.data.txRef).sort()).toEqual([toMill, toVerifier].sort());
     // the same records under the default root, but the mode told to read acme.eth: nothing is a payee
     const other = chainApi(m, { db: openDb(":memory:"), names: { root: "acme.eth", verifier: "verifier.acme.eth" }, payee: null });
-    other.registry.setText("pcbx.eth", "eth.pcbx.manufacturers", JSON.stringify(["mill.pcbx.eth"]));
-    other.registry.setText("mill.pcbx.eth", "eth.pcbx.hedera-account", mfr.address);
+    other.registry.setText("fabswarm.eth", "eth.fabswarm.manufacturers", JSON.stringify(["mill.fabswarm.eth"]));
+    other.registry.setText("mill.fabswarm.eth", "eth.fabswarm.hedera-account", mfr.address);
     await other.mode.indexer.sync();
     expect(await payments(other)).toEqual([]);
   });
@@ -415,7 +415,7 @@ describe("a memo transfer is a quote payment only for a registered payee", () =>
     expect((await payments(api)).map((e) => e.data.txRef)).toEqual([first]);
 
     const next = privateKeyToAccount(generatePrivateKey()).address;
-    api.registry.setText("mill.pcbx.eth", "eth.pcbx.hedera-account", next);
+    api.registry.setText("mill.fabswarm.eth", "eth.fabswarm.hedera-account", next);
     const toOld = await sendMemo(jobId, mfr.address, "2");
     const toNew = await sendMemo(jobId, next, "4");
     await api.mode.indexer.sync();
@@ -655,9 +655,9 @@ describe("the HTTP surface in chain mode", () => {
     expect(put.status).toBe(200);
     const { hash } = (await put.json()) as { hash: string };
     expect(await (await api.app.request(`/files/${hash}`)).text()).toBe("hello");
-    const reg = await api.json("/registry/mill.pcbx.eth/text/addr", { value: lower(mfr.address) }, "PUT", { authorization: `Bearer ${OPERATOR}` });
+    const reg = await api.json("/registry/mill.fabswarm.eth/text/addr", { value: lower(mfr.address) }, "PUT", { authorization: `Bearer ${OPERATOR}` });
     expect(reg.status).toBe(200);
-    expect(await (await api.app.request("/registry/mill.pcbx.eth/text/addr")).json()).toMatchObject({ value: lower(mfr.address) });
+    expect(await (await api.app.request("/registry/mill.fabswarm.eth/text/addr")).json()).toMatchObject({ value: lower(mfr.address) });
     expect((await api.app.request("/ledger/balances")).status).toBe(200);
   });
 
@@ -667,7 +667,7 @@ describe("the HTTP surface in chain mode", () => {
     const api = chainApi(m);
     await api.mode.indexer.sync();
     const agent = privateKeyToAccount(generatePrivateKey());
-    const entry = { jobId, manufacturer: "sim.pcbx.eth", ok: false, amount: "54348000", expected: 38820000, reasons: ["AMOUNT"], signer: lower(agent.address), ts: 1700000000 };
+    const entry = { jobId, manufacturer: "sim.fabswarm.eth", ok: false, amount: "54348000", expected: 38820000, reasons: ["AMOUNT"], signer: lower(agent.address), ts: 1700000000 };
     const signature = await agent.signMessage({ message: { raw: quoteLogDigest(entry) } });
     const res = await api.json("/logs/quote", { ...entry, signature });
     expect(res.status).toBe(200);

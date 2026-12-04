@@ -1,7 +1,7 @@
 // Command line and environment of the designer agent, parsed without side effects so it can be tested.
 //   node src/main.ts --strategy naive|greedy|llm
 // Env: PCBX_AGENT_KEY (required), PCBX_API_URL (http://localhost:8787), PCBX_KIT_HOME (the kit's state: salts, budget),
-// PCBX_PIPELINE_IMAGE (pcbx-pipeline:dev), PCBX_WORK_DIR (scratch for layouts, default under the OS temp dir),
+// PCBX_PIPELINE_IMAGE (fabswarm-pipeline:dev), PCBX_WORK_DIR (scratch for layouts, default under the OS temp dir),
 // PCBX_POLL_SECONDS (5), PCBX_MAX_DESIGNS_PER_HOUR (the cost cap: default 10 for llm, no cap otherwise; 0 = no cap),
 // and for --strategy llm: LLM_BASE_URL, LLM_MODEL, LLM_API_KEY (optional; never logged).
 import { parseArgs } from "node:util";
@@ -45,7 +45,7 @@ export function parseCli(argv: string[], env: Record<string, string | undefined>
     llm = { baseUrl: env.LLM_BASE_URL, model: env.LLM_MODEL, ...(env.LLM_API_KEY ? { apiKey: env.LLM_API_KEY } : {}) };
   }
   return {
-    strategy, key: key as `0x${string}`, apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", image: env.PCBX_PIPELINE_IMAGE ?? "pcbx-pipeline:dev",
+    strategy, key: key as `0x${string}`, apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", image: env.PCBX_PIPELINE_IMAGE ?? "fabswarm-pipeline:dev",
     workDir: env.PCBX_WORK_DIR, pollMs: poll * 1000, ...(cap > 0 ? { maxDesignsPerHour: cap } : {}), ...(llm ? { llm } : {}),
   };
 }

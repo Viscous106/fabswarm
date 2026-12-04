@@ -1,6 +1,6 @@
 // An in-memory API for tests of other packages (verifier, manufacturer, agent kit, e2e): the real app on a
 // throwaway database with a controllable clock. `fetch` calls it in-process, so no ports are opened.
-import type { Address } from "@pcbx/core";
+import type { Address } from "@fabswarm/core";
 import { openDb } from "./db.ts";
 import { LocalJobBoard } from "./jobBoard.ts";
 import { LocalLedger } from "./ledger.ts";

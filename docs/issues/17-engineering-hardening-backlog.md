@@ -21,7 +21,7 @@ Each item is small; do them in this order.
 ## API and structure
 - [ ] `GET /jobs` rescans the whole log on every request in chain mode: add a short TTL cache before Hedera.
 - [ ] Add `logsInRange` to adapter-evm and use it in the indexer instead of its own `eth_getLogs`.
-- [ ] Break the pnpm dependency cycle `adapter-evm` (devDependency `@pcbx/api` for the local conformance test) <->
+- [ ] Break the pnpm dependency cycle `adapter-evm` (devDependency `@fabswarm/api` for the local conformance test) <->
       `api`: move that test.
 - [ ] `/health` tests for `head: null` (node down) and the confirmations offset in the lag arithmetic; a `main.ts` test
       for the missing start block on a non-dev chain.

@@ -50,7 +50,7 @@ describe("openSerialTransport", () => {
   });
 
   test.skipIf(!havePython)("streams a program through a real tty, byte for byte, realtime commands included", async () => {
-    dir = await mkdtemp(join(tmpdir(), "pcbx-pty-"));
+    dir = await mkdtemp(join(tmpdir(), "fabswarm-pty-"));
     const script = join(dir, "fake_grbl.py");
     const logPath = join(dir, "rx.log");
     await writeFile(script, SCRIPT);

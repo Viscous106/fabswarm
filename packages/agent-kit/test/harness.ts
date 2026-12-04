@@ -5,16 +5,16 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { makeApi, VERIFIER } from "@pcbx/api/testing";
-import seed from "@pcbx/api/seed" with { type: "json" };
+import { makeApi, VERIFIER } from "@fabswarm/api/testing";
+import seed from "@fabswarm/api/seed" with { type: "json" };
 import {
   canonicalBytes, commitment, hashJson, HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier,
   type Address, type Draft, type Hex, type Report,
-} from "@pcbx/core";
-import { MemoryClaims } from "@pcbx/core/server";
-import { createManufacturer } from "@pcbx/manufacturer";
-import type { RunOptions, RunResult } from "@pcbx/pipeline-client";
-import { createVerifierApp } from "@pcbx/verifier";
+} from "@fabswarm/core";
+import { MemoryClaims } from "@fabswarm/core/server";
+import { createManufacturer } from "@fabswarm/manufacturer";
+import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
+import { createVerifierApp } from "@fabswarm/verifier";
 import { postJob } from "../src/client.ts";
 import { createCtx, type KitCtx } from "../src/ctx.ts";
 import type { Policy } from "../src/budget.ts";
@@ -34,10 +34,10 @@ export const MILL_PRICE = 97_856_000;
 export const SIM_QUOTED = 56_000_000;
 export const SIM_HONEST = 40_000_000;
 export const FEE = 10_000_000;
-export const RATECARD = "eth.pcbx.pcb.ratecard";
-export const RULES = "eth.pcbx.pcb.rules";
+export const RATECARD = "eth.fabswarm.pcb.ratecard";
+export const RULES = "eth.fabswarm.pcb.rules";
 export const DURATIONS = { commitMin: 1, revealMin: 1, scoreMin: 1 }; // from t=1000: commitDl 1060, revealDl 1120, scoreDl 1180
-export const LIBRARY: Hex = (seed.records.find((r) => r.key === "eth.pcbx.library")!.value) as Hex;
+export const LIBRARY: Hex = (seed.records.find((r) => r.key === "eth.fabswarm.library")!.value) as Hex;
 
 export const DRAFT: Draft = {
   v: 1,
@@ -55,7 +55,7 @@ export interface Routes {
 type Next = (url: string, init?: RequestInit) => Promise<Response>;
 const dirs: string[] = [];
 
-export function tmpDir(prefix = "pcbx-kit-test-"): string {
+export function tmpDir(prefix = "fabswarm-kit-test-"): string {
   const d = mkdtempSync(join(tmpdir(), prefix));
   dirs.push(d);
   return d;
@@ -70,9 +70,9 @@ export const REPORT_FEATURES = { areaMm2: 812, width: 3400, height: 2390, holes:
 export async function setup(over: { policy?: Partial<Policy> } = {}) {
   const api = makeApi({ t0: 1000, verifier: VERIFIER });
   api.registry.seed(seed.records);
-  api.registry.setText("mill.pcbx.eth", "eth.pcbx.hedera-account", MILL);
-  api.registry.setText("sim.pcbx.eth", "eth.pcbx.hedera-account", SIM);
-  api.registry.setText("verifier.pcbx.eth", "eth.pcbx.hedera-account", FEE_RECIPIENT);
+  api.registry.setText("mill.fabswarm.eth", "eth.fabswarm.hedera-account", MILL);
+  api.registry.setText("sim.fabswarm.eth", "eth.fabswarm.hedera-account", SIM);
+  api.registry.setText("verifier.fabswarm.eth", "eth.fabswarm.hedera-account", FEE_RECIPIENT);
 
   const files = new HttpFiles(API_URL, api.fetch);
   const board = new HttpJobBoard(API_URL, api.fetch);
@@ -90,16 +90,16 @@ export async function setup(over: { policy?: Partial<Policy> } = {}) {
     writeFileSync(`${out.host}/board.drl`, "M48");
     return { code: 0, stdout: new TextEncoder().encode(JSON.stringify(fab)), stderr: "", timedOut: false };
   };
-  const mfr = (name: "mill.pcbx.eth" | "sim.pcbx.eth", address: Address, cheat: number) =>
+  const mfr = (name: "mill.fabswarm.eth" | "sim.fabswarm.eth", address: Address, cheat: number) =>
     createManufacturer(
       { name, address, cheat, simulate: true, printSeconds: 5 },
       {
-        board, registry, files, paymentVerifier: ledgerVerifier, claims: new MemoryClaims(), runPipeline: exportPipeline, image: "pcbx-pipeline:test",
-        sleep: () => new Promise<void>(() => {}), timeoutMs: 5000, workDir: tmpDir("pcbx-print-"),
+        board, registry, files, paymentVerifier: ledgerVerifier, claims: new MemoryClaims(), runPipeline: exportPipeline, image: "fabswarm-pipeline:test",
+        sleep: () => new Promise<void>(() => {}), timeoutMs: 5000, workDir: tmpDir("fabswarm-print-"),
       },
     );
-  const mill = mfr("mill.pcbx.eth", MILL, 1);
-  const sim = mfr("sim.pcbx.eth", SIM, 1.4);
+  const mill = mfr("mill.fabswarm.eth", MILL, 1);
+  const sim = mfr("sim.fabswarm.eth", SIM, 1.4);
 
   // Verifier: the real app; the fake pipeline builds the report from its arguments, so hashes always match.
   const verifierCalls: string[][] = [];
@@ -116,8 +116,8 @@ export async function setup(over: { policy?: Partial<Policy> } = {}) {
     return { code: 0, stdout: canonicalBytes(report), stderr: "", timedOut: false };
   };
   const verifier = createVerifierApp({
-    board, registry, files, paymentVerifier: ledgerVerifier, claims: new MemoryClaims(), address: VERIFIER, name: "verifier.pcbx.eth",
-    image: "pcbx-pipeline:test", runPipeline: verifyPipeline, now: () => api.clock.t, workDir: tmpDir("pcbx-verify-"),
+    board, registry, files, paymentVerifier: ledgerVerifier, claims: new MemoryClaims(), address: VERIFIER, name: "verifier.fabswarm.eth",
+    image: "fabswarm-pipeline:test", runPipeline: verifyPipeline, now: () => api.clock.t, workDir: tmpDir("fabswarm-verify-"),
   });
 
   const routes: Routes = {
@@ -167,7 +167,7 @@ export async function setup(over: { policy?: Partial<Policy> } = {}) {
   };
   const paid = (c: KitCtx, key: string) => pick(stateOf(c).paidJobs, key);
   const writeTmp = (name: string, content: string) => {
-    const dir = tmpDir("pcbx-layouts-");
+    const dir = tmpDir("fabswarm-layouts-");
     mkdirSync(dir, { recursive: true });
     const p = join(dir, name);
     writeFileSync(p, content);
@@ -185,7 +185,7 @@ export async function setup(over: { policy?: Partial<Policy> } = {}) {
     api.clock.t = t0 + 90;
     await board.reveal({ jobId, designer: D1, layoutHash, salt });
     const report: Report = {
-      v: 1, jobId, designer: D1, layoutHash, draftHash, rulesHash, image: "pcbx-pipeline:test",
+      v: 1, jobId, designer: D1, layoutHash, draftHash, rulesHash, image: "fabswarm-pipeline:test",
       checks: { parts: true, geometry: true, nets: true, drcErrors: 0, unconnected: 0, outline: true, layers: true },
       features: REPORT_FEATURES, pass: true,
     };

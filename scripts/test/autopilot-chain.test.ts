@@ -1,6 +1,6 @@
 // The autopilot's kit context: HTTP ports in phase 1, the chain's ports when PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS are set.
-import { deployJobBoard, startAnvil, ANVIL_KEYS, type Anvil } from "@pcbx/adapter-evm/testing";
-import { ChainConfigError } from "@pcbx/adapter-evm";
+import { deployJobBoard, startAnvil, ANVIL_KEYS, type Anvil } from "@fabswarm/adapter-evm/testing";
+import { ChainConfigError } from "@fabswarm/adapter-evm";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { clientCtx } from "../src/autopilot.ts";
@@ -20,7 +20,7 @@ afterAll(async () => {
   for (const h of homes) rmSync(h, { recursive: true, force: true });
 });
 const home = () => {
-  const h = mkdtempSync(join(tmpdir(), "pcbx-autopilot-test-"));
+  const h = mkdtempSync(join(tmpdir(), "fabswarm-autopilot-test-"));
   homes.push(h);
   return h;
 };

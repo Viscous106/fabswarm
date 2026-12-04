@@ -2,41 +2,41 @@
 import type { NameRecord } from "../../lib/names.ts";
 import { CLIENT, D1, D2, D3, MILL, SIM, VERIFIER } from "./addresses.ts";
 
-export const ROOT = "pcbx.eth";
+export const ROOT = "fabswarm.eth";
 
 export const NAME_RECORDS: NameRecord[] = [
-  { name: "mill.pcbx.eth", role: "manufacturer", address: MILL, agentContext: "Honest manufacturer: desktop CNC mill" },
+  { name: "mill.fabswarm.eth", role: "manufacturer", address: MILL, agentContext: "Honest manufacturer: desktop CNC mill" },
   {
-    name: "sim.pcbx.eth",
+    name: "sim.fabswarm.eth",
     role: "manufacturer",
     address: SIM,
     agentContext: "SIMULATED manufacturer (demo): publishes a cheaper rate card, then charges x1.4",
   },
-  { name: "verifier.pcbx.eth", role: "verifier", address: VERIFIER, agentContext: "Verifier: runs the pinned pipeline image" },
-  { name: "d1.pcbx.eth", role: "designer", address: D1, agentContext: "Designer: naive grid" },
-  { name: "d2.pcbx.eth", role: "designer", address: D2, agentContext: "Designer: greedy pack" },
-  { name: "d3.pcbx.eth", role: "designer", address: D3, agentContext: "Designer: LLM-guided placement" },
+  { name: "verifier.fabswarm.eth", role: "verifier", address: VERIFIER, agentContext: "Verifier: runs the pinned pipeline image" },
+  { name: "d1.fabswarm.eth", role: "designer", address: D1, agentContext: "Designer: naive grid" },
+  { name: "d2.fabswarm.eth", role: "designer", address: D2, agentContext: "Designer: greedy pack" },
+  { name: "d3.fabswarm.eth", role: "designer", address: D3, agentContext: "Designer: LLM-guided placement" },
 ];
 
 // The same data as the registry would serve it, for loadNameBook.
 export const REGISTRY_TEXT: Record<string, string> = {
-  "pcbx.eth|eth.pcbx.manufacturers": JSON.stringify(["mill.pcbx.eth", "sim.pcbx.eth"]),
-  "pcbx.eth|eth.pcbx.designers": JSON.stringify(["d1.pcbx.eth", "d2.pcbx.eth", "d3.pcbx.eth"]),
-  "mill.pcbx.eth|agent-context": NAME_RECORDS[0]!.agentContext!,
-  "sim.pcbx.eth|agent-context": NAME_RECORDS[1]!.agentContext!,
-  "verifier.pcbx.eth|agent-context": NAME_RECORDS[2]!.agentContext!,
-  "d1.pcbx.eth|agent-context": NAME_RECORDS[3]!.agentContext!,
-  "d2.pcbx.eth|agent-context": NAME_RECORDS[4]!.agentContext!,
-  "d3.pcbx.eth|agent-context": NAME_RECORDS[5]!.agentContext!,
+  "fabswarm.eth|eth.fabswarm.manufacturers": JSON.stringify(["mill.fabswarm.eth", "sim.fabswarm.eth"]),
+  "fabswarm.eth|eth.fabswarm.designers": JSON.stringify(["d1.fabswarm.eth", "d2.fabswarm.eth", "d3.fabswarm.eth"]),
+  "mill.fabswarm.eth|agent-context": NAME_RECORDS[0]!.agentContext!,
+  "sim.fabswarm.eth|agent-context": NAME_RECORDS[1]!.agentContext!,
+  "verifier.fabswarm.eth|agent-context": NAME_RECORDS[2]!.agentContext!,
+  "d1.fabswarm.eth|agent-context": NAME_RECORDS[3]!.agentContext!,
+  "d2.fabswarm.eth|agent-context": NAME_RECORDS[4]!.agentContext!,
+  "d3.fabswarm.eth|agent-context": NAME_RECORDS[5]!.agentContext!,
 };
 
 export const REGISTRY_ADDRESS: Record<string, string> = {
-  "mill.pcbx.eth": MILL,
-  "sim.pcbx.eth": SIM,
-  "verifier.pcbx.eth": VERIFIER,
-  "d1.pcbx.eth": D1,
-  "d2.pcbx.eth": D2,
-  "d3.pcbx.eth": D3,
+  "mill.fabswarm.eth": MILL,
+  "sim.fabswarm.eth": SIM,
+  "verifier.fabswarm.eth": VERIFIER,
+  "d1.fabswarm.eth": D1,
+  "d2.fabswarm.eth": D2,
+  "d3.fabswarm.eth": D3,
 };
 
 export const UNLISTED_CLIENT = CLIENT; // the client has no registry name in phase 1

@@ -22,22 +22,22 @@ describe("buildFlow: every payment as from to, and every refusal", () => {
     const award = group(1).rows.find((r) => r.mark === "④")!;
     expect(award).toMatchObject({ kind: "payment", txId: "L-6", reason: "award", amount: 500_000_000, title: "Bounty to the winner" });
     expect(award.from.label).toBe("escrow, job 1");
-    expect(award.to?.name).toBe("d3.pcbx.eth");
+    expect(award.to?.name).toBe("d3.fabswarm.eth");
   });
 
   it("resolves ③ and ② by the registry-resolved recipient", () => {
     const fees = group(1).rows.filter((r) => r.mark === "③");
-    expect(fees.map((f) => f.from.name)).toEqual(["d1.pcbx.eth", "d2.pcbx.eth", "d3.pcbx.eth"]);
-    expect(fees.every((f) => f.to?.name === "verifier.pcbx.eth")).toBe(true);
+    expect(fees.map((f) => f.from.name)).toEqual(["d1.fabswarm.eth", "d2.fabswarm.eth", "d3.fabswarm.eth"]);
+    expect(fees.every((f) => f.to?.name === "verifier.fabswarm.eth")).toBe(true);
     const print = group(1).rows.find((r) => r.mark === "②")!;
-    expect(print.to?.name).toBe("mill.pcbx.eth");
+    expect(print.to?.name).toBe("mill.fabswarm.eth");
     expect(print.amount).toBe(67_640_000);
   });
 
   it("shows the refused quote as a red row with the quoted and the expected amount, and no payment", () => {
     const refusal = group(1).rows.find((r) => r.kind === "refusal")!;
     expect(refusal).toMatchObject({ mark: "✗", title: "REFUSED, no payment", amount: null, txId: null, jobId: 1 });
-    expect(refusal.to).toMatchObject({ name: "sim.pcbx.eth", simulated: true });
+    expect(refusal.to).toMatchObject({ name: "sim.fabswarm.eth", simulated: true });
     expect(refusal.refusal).toMatchObject({ quoted: "54348000", expected: 38820000, reasons: ["AMOUNT"] });
   });
 

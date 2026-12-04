@@ -1,7 +1,7 @@
 // Why a page could not read the market, in plain words. When a load fails with ApiUnavailable (or a RemoteError), the
 // page asks GET <PCBX_API_URL>/health once to tell apart: nothing listening, another program on that port, the market
 // API with its chain indexer behind, or the market API failing one request. Each gets its own fix.
-import { RemoteError } from "@pcbx/core";
+import { RemoteError } from "@fabswarm/core";
 import { ApiUnavailable } from "./api.ts";
 import type { ApiHealth, ApiProblem } from "./apiProblemText.ts";
 

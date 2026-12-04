@@ -4,24 +4,24 @@
 //   from the published rate card, REFUSES the cheater and pays the honest mill → the mill exports Gerbers and finishes.
 // Only the clock (deadlines) and the LLM (a scripted answer instead of a model) are stand-ins.
 //
-//   PCBX_DOCKER=1 pnpm e2e         needs Docker and the image: bash pipeline/test.sh builds pcbx-pipeline:dev
+//   PCBX_DOCKER=1 pnpm e2e         needs Docker and the image: bash pipeline/test.sh builds fabswarm-pipeline:dev
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
-import { makeApi, OPERATOR } from "@pcbx/api/testing";
-import seedFile from "@pcbx/api/seed" with { type: "json" };
-import { commitLayout, createCtx, getQuotes, payAndPrint, postJob, requestVerification, revealLayout, type KitCtx } from "@pcbx/agent-kit";
-import { designOnce, type Strategy } from "@pcbx/designers";
-import { Draft, HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier, orderOf, price, RateCard, Report, Rules, type Address, type Hex } from "@pcbx/core";
-import { MemoryClaims } from "@pcbx/core/server";
-import { createManufacturer } from "@pcbx/manufacturer";
-import { runPipeline } from "@pcbx/pipeline-client";
-import { generateEnv, parseActors, parseEnv } from "@pcbx/scripts/keys";
-import { seed } from "@pcbx/scripts/seed";
-import { createVerifierApp } from "@pcbx/verifier";
+import { makeApi, OPERATOR } from "@fabswarm/api/testing";
+import seedFile from "@fabswarm/api/seed" with { type: "json" };
+import { commitLayout, createCtx, getQuotes, payAndPrint, postJob, requestVerification, revealLayout, type KitCtx } from "@fabswarm/agent-kit";
+import { designOnce, type Strategy } from "@fabswarm/designers";
+import { Draft, HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier, orderOf, price, RateCard, Report, Rules, type Address, type Hex } from "@fabswarm/core";
+import { MemoryClaims } from "@fabswarm/core/server";
+import { createManufacturer } from "@fabswarm/manufacturer";
+import { runPipeline } from "@fabswarm/pipeline-client";
+import { generateEnv, parseActors, parseEnv } from "@fabswarm/scripts/keys";
+import { seed } from "@fabswarm/scripts/seed";
+import { createVerifierApp } from "@fabswarm/verifier";
 
-const IMAGE = process.env.PCBX_PIPELINE_IMAGE ?? "pcbx-pipeline:dev";
+const IMAGE = process.env.PCBX_PIPELINE_IMAGE ?? "fabswarm-pipeline:dev";
 const API = "http://api.test";
 const BOUNTY = 300_000_000;
 const FEE = 10_000_000;
@@ -57,7 +57,7 @@ function scriptedLlm(): typeof fetch {
 
 describe.skipIf(!process.env.PCBX_DOCKER)("the whole market with the real pipeline", () => {
   test("posts, competes, verifies, refuses the cheater, pays the honest mill and prints", async () => {
-    const actors = parseActors(parseEnv(generateEnv()), "pcbx.eth");
+    const actors = parseActors(parseEnv(generateEnv()), "fabswarm.eth");
     const by = (id: string) => actors.find((a) => a.id === id)!;
     const api = makeApi({ t0: 1000, verifier: by("verifier").address });
     api.registry.seed(seedFile.records);
@@ -69,15 +69,15 @@ describe.skipIf(!process.env.PCBX_DOCKER)("the whole market with the real pipeli
     const ledgerVerifier = new LedgerVerifier(API, api.fetch);
 
     const verifier = createVerifierApp({
-      board, registry, files, paymentVerifier: ledgerVerifier, claims: new MemoryClaims(), address: by("verifier").address, name: "verifier.pcbx.eth",
-      image: IMAGE, runPipeline, now: () => api.clock.t, workDir: tmp("pcbx-e2e-verify-"),
+      board, registry, files, paymentVerifier: ledgerVerifier, claims: new MemoryClaims(), address: by("verifier").address, name: "verifier.fabswarm.eth",
+      image: IMAGE, runPipeline, now: () => api.clock.t, workDir: tmp("fabswarm-e2e-verify-"),
     });
-    const mfr = (name: "mill.pcbx.eth" | "sim.pcbx.eth", id: "mill" | "sim", cheat: number) =>
+    const mfr = (name: "mill.fabswarm.eth" | "sim.fabswarm.eth", id: "mill" | "sim", cheat: number) =>
       createManufacturer({ name, address: by(id).address, cheat, simulate: true, printSeconds: 0 }, {
-        board, registry, files, paymentVerifier: ledgerVerifier, claims: new MemoryClaims(), runPipeline, image: IMAGE, sleep: async () => {}, workDir: tmp("pcbx-e2e-print-"),
+        board, registry, files, paymentVerifier: ledgerVerifier, claims: new MemoryClaims(), runPipeline, image: IMAGE, sleep: async () => {}, workDir: tmp("fabswarm-e2e-print-"),
       });
-    const mill = mfr("mill.pcbx.eth", "mill", 1);
-    const sim = mfr("sim.pcbx.eth", "sim", 1.4);
+    const mill = mfr("mill.fabswarm.eth", "mill", 1);
+    const sim = mfr("sim.fabswarm.eth", "sim", 1.4);
 
     const apps: Record<string, { request: (url: string, init?: RequestInit) => Response | Promise<Response> }> = {
       [API]: { request: (u, i) => api.fetch(u, i) }, "http://localhost:8791": mill.app, "http://localhost:8792": sim.app, "http://localhost:8788": verifier,
@@ -88,11 +88,11 @@ describe.skipIf(!process.env.PCBX_DOCKER)("the whole market with the real pipeli
       if (!app) throw new TypeError(`nothing listens at ${url}`);
       return app.request(url, init);
     }) as typeof fetch;
-    const ctxOf = (id: string): KitCtx => createCtx({ apiUrl: API, key: by(id).key, home: tmp(`pcbx-e2e-${id}-`), fetch: routed, now: () => api.clock.t });
+    const ctxOf = (id: string): KitCtx => createCtx({ apiUrl: API, key: by(id).key, home: tmp(`fabswarm-e2e-${id}-`), fetch: routed, now: () => api.clock.t });
 
     // ---- the client posts the job (the draft pins the library the verifier will check against)
     const client = ctxOf("client");
-    const library = (await registry.getText("pcbx.eth", "eth.pcbx.library")) as Hex;
+    const library = (await registry.getText("fabswarm.eth", "eth.fabswarm.library")) as Hex;
     const draft = Draft.parse({
       v: 1, title: "Sensor breakout", library,
       parts: [{ ref: "J1", fp: "PinHeader_1x04_P2.54" }, { ref: "R1", fp: "R_1206" }, { ref: "D1", fp: "LED_1206" }],
@@ -106,7 +106,7 @@ describe.skipIf(!process.env.PCBX_DOCKER)("the whole market with the real pipeli
     const ctxs = new Map(designers.map((d) => [d.id, ctxOf(d.id)]));
     const designed = await Promise.all(
       designers.map(async (d) => {
-        const r = await designOnce(d.strategy, draft, rules, tmp(`pcbx-e2e-${d.id}-work-`), {
+        const r = await designOnce(d.strategy, draft, rules, tmp(`fabswarm-e2e-${d.id}-work-`), {
           runPipeline, image: IMAGE, jobId, designer: by(d.id).address, llm: { baseUrl: "http://llm.test/v1", model: "scripted", fetch: scriptedLlm() },
         });
         expect(r, `${d.id} (${d.strategy}) found a passing layout`).not.toBeNull();
@@ -140,28 +140,28 @@ describe.skipIf(!process.env.PCBX_DOCKER)("the whole market with the real pipeli
     // The expected prices come from the winner's REAL report and each manufacturer's published rate card.
     const won = job.scores.find((x) => x.designer === winner)!;
     const winnerReport = Report.parse(JSON.parse(new TextDecoder().decode(await files.get(won.reportHash))));
-    const card = async (name: string) => RateCard.parse(JSON.parse((await registry.getText(name, "eth.pcbx.pcb.ratecard"))!));
+    const card = async (name: string) => RateCard.parse(JSON.parse((await registry.getText(name, "eth.fabswarm.pcb.ratecard"))!));
     // The order is the job's own draft and the rules its rules file, both fetched by hash, as the client agent does.
     const ctx = {
       order: orderOf(Draft.parse(JSON.parse(new TextDecoder().decode(await files.get(job.draftHash))))),
       rules: Rules.parse(JSON.parse(new TextDecoder().decode(await files.get(job.rulesHash)))),
     };
-    const MILL_PRICE = price(await card("mill.pcbx.eth"), winnerReport.features, ctx).total;
-    const SIM_HONEST = price(await card("sim.pcbx.eth"), winnerReport.features, ctx).total;
+    const MILL_PRICE = price(await card("mill.fabswarm.eth"), winnerReport.features, ctx).total;
+    const SIM_HONEST = price(await card("sim.fabswarm.eth"), winnerReport.features, ctx).total;
     const quotes = await getQuotes(client, jobId);
     const q = (name: string) => quotes.find((x) => x.manufacturer === name)!;
-    expect(q("mill.pcbx.eth").verdict).toMatchObject({ ok: true, expected: MILL_PRICE });
-    expect(q("sim.pcbx.eth").verdict).toMatchObject({ ok: false, reasons: ["AMOUNT"], expected: SIM_HONEST });
-    expect(q("sim.pcbx.eth").amount).toBe(String(Math.round(SIM_HONEST * 1.4)));
-    expect(Number(q("sim.pcbx.eth").amount)).toBeLessThan(Number(q("mill.pcbx.eth").amount));
-    await expect(payAndPrint(client, jobId, "sim.pcbx.eth")).rejects.toThrow(/unverified quote/);
+    expect(q("mill.fabswarm.eth").verdict).toMatchObject({ ok: true, expected: MILL_PRICE });
+    expect(q("sim.fabswarm.eth").verdict).toMatchObject({ ok: false, reasons: ["AMOUNT"], expected: SIM_HONEST });
+    expect(q("sim.fabswarm.eth").amount).toBe(String(Math.round(SIM_HONEST * 1.4)));
+    expect(Number(q("sim.fabswarm.eth").amount)).toBeLessThan(Number(q("mill.fabswarm.eth").amount));
+    await expect(payAndPrint(client, jobId, "sim.fabswarm.eth")).rejects.toThrow(/unverified quote/);
 
     console.log(
-      `e2e: areas ${job.scores.map((x) => `${x.areaMm2}mm2`).join(", ")}; winner ${won.areaMm2}mm2; mill quoted ${q("mill.pcbx.eth").amount}, sim quoted ${q("sim.pcbx.eth").amount} (honest ${SIM_HONEST}) -> sim refused`,
+      `e2e: areas ${job.scores.map((x) => `${x.areaMm2}mm2`).join(", ")}; winner ${won.areaMm2}mm2; mill quoted ${q("mill.fabswarm.eth").amount}, sim quoted ${q("sim.fabswarm.eth").amount} (honest ${SIM_HONEST}) -> sim refused`,
     );
 
     // ---- pay the honest mill; the real export runs; the print finishes
-    const bought = await payAndPrint(client, jobId, "mill.pcbx.eth");
+    const bought = await payAndPrint(client, jobId, "mill.fabswarm.eth");
     expect(bought.amount).toBe(MILL_PRICE);
     await mill.settled();
     const done = await board.getJob(jobId);

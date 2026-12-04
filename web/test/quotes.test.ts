@@ -1,4 +1,4 @@
-import { DEFAULT_ORDER, JLC_STYLE_CARD, JLC_STYLE_RULES, MILL_CARD as MILL_V2, MILL_RULES, type BoardEvent } from "@pcbx/core";
+import { DEFAULT_ORDER, JLC_STYLE_CARD, JLC_STYLE_RULES, MILL_CARD as MILL_V2, MILL_RULES, type BoardEvent } from "@fabswarm/core";
 import { describe, expect, it } from "vitest";
 import { asPayment, quotesOf } from "../lib/events.ts";
 import { buildNameBook } from "../lib/names.ts";
@@ -19,8 +19,8 @@ function input(over: Partial<ReceiptInput> = {}): ReceiptInput {
       return p ? [p] : [];
     }),
     history: {
-      "sim.pcbx.eth": [{ block: 1, card: SIM_CARD }],
-      "mill.pcbx.eth": [{ block: 1, card: MILL_CARD }],
+      "sim.fabswarm.eth": [{ block: 1, card: SIM_CARD }],
+      "mill.fabswarm.eth": [{ block: 1, card: MILL_CARD }],
     },
     features: WINNER_FEATURES,
     book,
@@ -36,7 +36,7 @@ describe("buildReceipts: each quote, recomputed from the manufacturer's own rate
   const [sim, mill] = receipts;
 
   it("lists the cheapest quote first", () => {
-    expect(receipts.map((r) => r.manufacturer.name)).toEqual(["sim.pcbx.eth", "mill.pcbx.eth"]);
+    expect(receipts.map((r) => r.manufacturer.name)).toEqual(["sim.fabswarm.eth", "mill.fabswarm.eth"]);
   });
 
   it("refuses the SIMULATED manufacturer: quoted more than its own card says", () => {
@@ -73,12 +73,12 @@ describe("buildReceipts: each quote, recomputed from the manufacturer's own rate
 
   it("an accepted quote with no payment yet is accepted, not paid", () => {
     const unpaid = buildReceipts(input({ payments: [] }));
-    expect(unpaid.find((r) => r.manufacturer.name === "mill.pcbx.eth")?.verdict).toBe("accepted");
+    expect(unpaid.find((r) => r.manufacturer.name === "mill.fabswarm.eth")?.verdict).toBe("accepted");
   });
 
   it("a payment for a different amount does not count as the quote being paid", () => {
     const wrong = input().payments.map((p) => (p.to === NAME_RECORDS[0]!.address ? { ...p, amount: 1 } : p));
-    expect(buildReceipts(input({ payments: wrong })).find((r) => r.manufacturer.name === "mill.pcbx.eth")?.verdict).toBe("accepted");
+    expect(buildReceipts(input({ payments: wrong })).find((r) => r.manufacturer.name === "mill.fabswarm.eth")?.verdict).toBe("accepted");
   });
 
   it("keeps the signature and the signer so anyone can re-verify the refusal", () => {
@@ -99,21 +99,21 @@ describe("buildReceipts when the data is not all there", () => {
       { block: 1, card: SIM_CARD },
       { block: 2, card: { ...SIM_CARD, base: 99_000_000 } },
     ];
-    const [sim] = buildReceipts(input({ history: { "sim.pcbx.eth": changed, "mill.pcbx.eth": [{ block: 1, card: MILL_CARD }] } }));
+    const [sim] = buildReceipts(input({ history: { "sim.fabswarm.eth": changed, "mill.fabswarm.eth": [{ block: 1, card: MILL_CARD }] } }));
     expect(sim?.arithmetic?.block).toBe(1);
     expect(sim?.arithmetic?.total).toBe(38820000);
   });
 
   it("says so when no published card reproduces the logged amount", () => {
-    const [sim] = buildReceipts(input({ history: { "sim.pcbx.eth": [{ block: 1, card: { ...SIM_CARD, base: 1 } }] } }));
+    const [sim] = buildReceipts(input({ history: { "sim.fabswarm.eth": [{ block: 1, card: { ...SIM_CARD, base: 1 } }] } }));
     expect(sim?.arithmetic).toBeNull();
-    expect(sim?.note).toBe("no published rate card for sim.pcbx.eth gives 0.3882 HBAR for this board");
+    expect(sim?.note).toBe("no published rate card for sim.fabswarm.eth gives 0.3882 HBAR for this board");
   });
 
   it("says so when there is no rate card at all", () => {
     const [sim] = buildReceipts(input({ history: {} }));
     expect(sim?.arithmetic).toBeNull();
-    expect(sim?.note).toBe("sim.pcbx.eth has no rate card in the registry");
+    expect(sim?.note).toBe("sim.fabswarm.eth has no rate card in the registry");
   });
 
   it("says so when the board's report is missing", () => {
@@ -125,7 +125,7 @@ describe("buildReceipts when the data is not all there", () => {
   it("shows a malformed amount as sent and never calls it an overcharge", () => {
     const odd: BoardEvent = {
       seq: 99, type: "QuoteLog", jobId: 1, ts: T0,
-      data: { jobId: 1, manufacturer: "sim.pcbx.eth", ok: false, amount: "not-a-number", expected: 0, reasons: ["MALFORMED"], signer: CLIENT, ts: T0, signature: SIGNATURE_SIM },
+      data: { jobId: 1, manufacturer: "sim.fabswarm.eth", ok: false, amount: "not-a-number", expected: 0, reasons: ["MALFORMED"], signer: CLIENT, ts: T0, signature: SIGNATURE_SIM },
     };
     const [r] = buildReceipts(input({ quotes: quotesOf([odd]) }));
     expect(r).toMatchObject({ verdict: "refused", quoted: null, quotedRaw: "not-a-number", overcharge: null, cheapest: false });
@@ -134,7 +134,7 @@ describe("buildReceipts when the data is not all there", () => {
   it("a quote under its own card is not an overcharge", () => {
     const low: BoardEvent = {
       seq: 99, type: "QuoteLog", jobId: 1, ts: T0,
-      data: { jobId: 1, manufacturer: "mill.pcbx.eth", ok: true, amount: "60000000", expected: 67640000, reasons: [], signer: CLIENT, ts: T0, signature: SIGNATURE_SIM },
+      data: { jobId: 1, manufacturer: "mill.fabswarm.eth", ok: true, amount: "60000000", expected: 67640000, reasons: [], signer: CLIENT, ts: T0, signature: SIGNATURE_SIM },
     };
     expect(buildReceipts(input({ quotes: quotesOf([low]) }))[0]?.overcharge).toBeNull();
   });
@@ -142,10 +142,10 @@ describe("buildReceipts when the data is not all there", () => {
   it("copes with a manufacturer the registry does not list", () => {
     const ghost: BoardEvent = {
       seq: 99, type: "QuoteLog", jobId: 1, ts: T0,
-      data: { jobId: 1, manufacturer: "ghost.pcbx.eth", ok: false, amount: "5", expected: 4, reasons: ["PAY_TO", "NEW_CODE"], signer: CLIENT, ts: T0, signature: SIGNATURE_SIM },
+      data: { jobId: 1, manufacturer: "ghost.fabswarm.eth", ok: false, amount: "5", expected: 4, reasons: ["PAY_TO", "NEW_CODE"], signer: CLIENT, ts: T0, signature: SIGNATURE_SIM },
     };
     const [r] = buildReceipts(input({ quotes: quotesOf([ghost]) }));
-    expect(r?.manufacturer).toMatchObject({ name: "ghost.pcbx.eth", listed: false });
+    expect(r?.manufacturer).toMatchObject({ name: "ghost.fabswarm.eth", listed: false });
     expect(r?.payment).toBeNull();
     expect(r?.reasons.map((x) => x.code)).toEqual(["PAY_TO", "NEW_CODE"]);
     expect(r?.reasons[1]?.text).toBe("NEW_CODE");
@@ -176,20 +176,20 @@ describe("quoteHeadline: the sentence over the receipts", () => {
 
   it("says the cheapest quote was refused and the honest one paid", () => {
     expect(quoteHeadline(receipts)).toBe(
-      "sim.pcbx.eth was the cheapest quote and was refused. mill.pcbx.eth matched its rate card and was paid.",
+      "sim.fabswarm.eth was the cheapest quote and was refused. mill.fabswarm.eth matched its rate card and was paid.",
     );
   });
 
   it("says an accepted quote has not been paid yet", () => {
     expect(quoteHeadline(buildReceipts(input({ payments: [] })))).toBe(
-      "sim.pcbx.eth was the cheapest quote and was refused. mill.pcbx.eth matched its rate card and has not been paid yet.",
+      "sim.fabswarm.eth was the cheapest quote and was refused. mill.fabswarm.eth matched its rate card and has not been paid yet.",
     );
   });
 
   it("does not say cheapest when the refused quote was not the lowest", () => {
     const [sim, mill] = receipts;
     const flipped = [{ ...sim!, cheapest: false }, mill!];
-    expect(quoteHeadline(flipped)).toBe("sim.pcbx.eth was refused. mill.pcbx.eth matched its rate card and was paid.");
+    expect(quoteHeadline(flipped)).toBe("sim.fabswarm.eth was refused. mill.fabswarm.eth matched its rate card and was paid.");
   });
 
   it("has nothing to say with no quotes", () => {
@@ -201,7 +201,7 @@ describe("latestRefusal: the newest refused quote across all jobs, for the front
   it("finds the SIMULATED manufacturer's refusal in the fixtures", () => {
     expect(latestRefusal(EVENTS, book)).toMatchObject({
       jobId: 1,
-      manufacturer: { name: "sim.pcbx.eth", simulated: true },
+      manufacturer: { name: "sim.fabswarm.eth", simulated: true },
       quoted: "54348000",
       expected: 38820000,
     });
@@ -222,16 +222,16 @@ describe("buildReceipts with v2 cards: the order is priced as a fab prices it, a
       input({
         quotes: quotesOf(events),
         payments: [],
-        history: { "sim.pcbx.eth": [{ block: 1, card: JLC_STYLE_CARD }], "mill.pcbx.eth": [{ block: 1, card: MILL_V2 }] },
+        history: { "sim.fabswarm.eth": [{ block: 1, card: JLC_STYLE_CARD }], "mill.fabswarm.eth": [{ block: 1, card: MILL_V2 }] },
         order: DEFAULT_ORDER,
         jobRules: MILL_RULES,
-        mfrRules: { "sim.pcbx.eth": JLC_STYLE_RULES, "mill.pcbx.eth": MILL_RULES },
+        mfrRules: { "sim.fabswarm.eth": JLC_STYLE_RULES, "mill.fabswarm.eth": MILL_RULES },
         ...over,
       }),
     );
 
   it("rebuilds each price from core's own lines: the fab's special offer, the mill's setup, milling and drilling", () => {
-    const [sim, mill] = v2([log(1, "sim.pcbx.eth", false, "56000000", 40_000_000, ["AMOUNT"]), log(2, "mill.pcbx.eth", true, "97856000", 97_856_000, [])]);
+    const [sim, mill] = v2([log(1, "sim.fabswarm.eth", false, "56000000", 40_000_000, ["AMOUNT"]), log(2, "mill.fabswarm.eth", true, "97856000", 97_856_000, [])]);
     expect(sim!.verdict).toBe("refused");
     expect(sim!.arithmetic?.lines).toEqual([{ key: "offer", label: "special price", calc: "5 boards up to 102 x 102 mm", tinybars: 40_000_000 }]);
     expect(sim!.cheapest).toBe(true);
@@ -242,9 +242,9 @@ describe("buildReceipts with v2 cards: the order is priced as a fab prices it, a
 
   it("shows the order check: an ENIG order is an extra at the fab and impossible at the mill", () => {
     const order = { ...DEFAULT_ORDER, finish: "enig" as const };
-    const receipts = v2([log(1, "sim.pcbx.eth", false, "303800000", 217_000_000, ["AMOUNT"]), log(2, "mill.pcbx.eth", false, "97856000", 0, ["RULES"])], { order });
+    const receipts = v2([log(1, "sim.fabswarm.eth", false, "303800000", 217_000_000, ["AMOUNT"]), log(2, "mill.fabswarm.eth", false, "97856000", 0, ["RULES"])], { order });
     const by = (name: string) => receipts.find((r) => r.manufacturer.name === name);
-    const [sim, mill] = [by("sim.pcbx.eth"), by("mill.pcbx.eth")]; // receipts are sorted by amount: look them up by name
+    const [sim, mill] = [by("sim.fabswarm.eth"), by("mill.fabswarm.eth")]; // receipts are sorted by amount: look them up by name
     expect(sim!.issues).toEqual([{ code: "OPTION_FEE", severity: "extra", message: "ENIG finish costs extra" }]);
     expect(sim!.arithmetic?.lines.find((l) => l.key === "finish")).toMatchObject({ label: "ENIG finish", tinybars: 177_000_000 });
     expect(mill!.arithmetic).toBeNull();
@@ -252,7 +252,7 @@ describe("buildReceipts with v2 cards: the order is priced as a fab prices it, a
   });
 
   it("without the draft or the job's rules a v2 price cannot be rebuilt, and the receipt says why", () => {
-    const [mill] = v2([log(2, "mill.pcbx.eth", true, "97856000", 97_856_000, [])], { order: null });
+    const [mill] = v2([log(2, "mill.fabswarm.eth", true, "97856000", 97_856_000, [])], { order: null });
     expect(mill!.arithmetic).toBeNull();
     expect(mill!.note).toMatch(/draft or rules file could not be read/);
   });

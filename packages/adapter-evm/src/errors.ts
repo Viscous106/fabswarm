@@ -1,6 +1,6 @@
 // Contract reverts and node errors become RemoteError with the same codes (and HTTP-like statuses) the phase-1
 // HTTP adapter raises, so callers switch on one set of codes whichever board they talk to.
-import { RemoteError } from "@pcbx/core";
+import { RemoteError } from "@fabswarm/core";
 import { BaseError, ContractFunctionRevertedError, decodeErrorResult, InsufficientFundsError, type Hex } from "viem";
 import { jobBoardAbi } from "./abi.ts";
 

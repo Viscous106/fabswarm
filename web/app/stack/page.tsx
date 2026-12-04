@@ -25,7 +25,7 @@ const ADAPTERS = [
   {
     port: "RegistryPort",
     does: "Names, rules, rate cards and their change history, endpoints, the footprint library hash.",
-    now: "Local registry: ENS-style record keys (eth.pcbx.pcb.ratecard, agent-endpoint[web]) with a versioned history.",
+    now: "Local registry: ENS-style record keys (eth.fabswarm.pcb.ratecard, agent-endpoint[web]) with a versioned history.",
     later: "Phase 3: ENS v2 on Sepolia. The keys are already the ENS keys.",
   },
   {
@@ -43,7 +43,7 @@ const ADAPTERS = [
   {
     port: "Manufacturer",
     does: "Answers POST /print with a 402 quote built from its published rate card, then prints.",
-    now: "Two agents: mill.pcbx.eth is honest; sim.pcbx.eth is SIMULATED and charges x1.4 its own card. Printing is simulated.",
+    now: "Two agents: mill.fabswarm.eth is honest; sim.fabswarm.eth is SIMULATED and charges x1.4 its own card. Printing is simulated.",
     later: "Phase 4: the real mill (pcb2gcode, GRBL). Nothing about quoting changes.",
   },
 ];

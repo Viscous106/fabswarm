@@ -1,4 +1,4 @@
-import type { BoardEvent } from "@pcbx/core";
+import type { BoardEvent } from "@fabswarm/core";
 import { describe, expect, it } from "vitest";
 import { asPayment, asQuote, lastSeq, quotesOf } from "../lib/events.ts";
 import { CLIENT, SIGNATURE_SIM } from "./fixtures/addresses.ts";
@@ -22,11 +22,11 @@ describe("asPayment", () => {
 
 describe("asQuote", () => {
   const data = {
-    jobId: 1, manufacturer: "sim.pcbx.eth", ok: false, amount: "54348000", expected: 38820000, reasons: ["AMOUNT"], signer: CLIENT, ts: T0, signature: SIGNATURE_SIM,
+    jobId: 1, manufacturer: "sim.fabswarm.eth", ok: false, amount: "54348000", expected: 38820000, reasons: ["AMOUNT"], signer: CLIENT, ts: T0, signature: SIGNATURE_SIM,
   };
   it("reads a QuoteLog event, keeping the signature apart from the entry", () => {
     const q = asQuote({ ...base, type: "QuoteLog", data });
-    expect(q?.entry).toMatchObject({ manufacturer: "sim.pcbx.eth", ok: false, amount: "54348000", expected: 38820000, reasons: ["AMOUNT"] });
+    expect(q?.entry).toMatchObject({ manufacturer: "sim.fabswarm.eth", ok: false, amount: "54348000", expected: 38820000, reasons: ["AMOUNT"] });
     expect(q?.signature).toBe(SIGNATURE_SIM);
     expect(q?.seq).toBe(1);
   });
@@ -39,7 +39,7 @@ describe("asQuote", () => {
 
 describe("quotesOf and lastSeq", () => {
   it("lists the quote logs of one job", () => {
-    expect(quotesOf(EVENTS, 1).map((q) => q.entry.manufacturer)).toEqual(["sim.pcbx.eth", "mill.pcbx.eth"]);
+    expect(quotesOf(EVENTS, 1).map((q) => q.entry.manufacturer)).toEqual(["sim.fabswarm.eth", "mill.fabswarm.eth"]);
     expect(quotesOf(EVENTS, 2)).toEqual([]);
     expect(quotesOf(EVENTS).length).toBe(2);
   });

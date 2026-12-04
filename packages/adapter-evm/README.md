@@ -1,4 +1,4 @@
-# @pcbx/adapter-evm
+# @fabswarm/adapter-evm
 
 Phase-2 adapters over an EVM chain. Hedera's EVM is reached like any other chain (a JSON-RPC URL); chain id 296, the
 Hashio URL and tinybar units are configuration. Built and tested against a local anvil only.
@@ -43,12 +43,12 @@ cannot leak a keyed RPC URL; `.code` and `.status` are unchanged. The event scan
 only on a local dev chain).
 
 ```sh
-pnpm -F @pcbx/adapter-evm test       # needs forge, anvil and solc 0.8.33 on PATH; runs forge build first
-pnpm -F @pcbx/adapter-evm typecheck
-pnpm -F @pcbx/adapter-evm gen:abi    # after changing JobBoard.sol (test/abi.test.ts fails on drift)
+pnpm -F @fabswarm/adapter-evm test       # needs forge, anvil and solc 0.8.33 on PATH; runs forge build first
+pnpm -F @fabswarm/adapter-evm typecheck
+pnpm -F @fabswarm/adapter-evm gen:abi    # after changing JobBoard.sol (test/abi.test.ts fails on drift)
 ```
 
 `test/boardConformance.ts` is the phase-1 job-board behaviour list as a function (exported as
-`@pcbx/adapter-evm/conformance`); it runs against `EvmJobBoard` here and against `LocalJobBoard` in
-`services/api/test/conformance.local.test.ts` (so this package does not depend on `@pcbx/api`), asserting the chain-inherent differences (tx hashes, gas, no Payment events, block-based cursors)
+`@fabswarm/adapter-evm/conformance`); it runs against `EvmJobBoard` here and against `LocalJobBoard` in
+`services/api/test/conformance.local.test.ts` (so this package does not depend on `@fabswarm/api`), asserting the chain-inherent differences (tx hashes, gas, no Payment events, block-based cursors)
 explicitly.

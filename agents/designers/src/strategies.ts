@@ -9,8 +9,8 @@
 // will say, and the designer pays only for boards that already pass.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { canonicalBytes, hashBytes, hashJson, Report, type Address, type Draft, type Rules } from "@pcbx/core";
-import type { RunOptions, RunResult } from "@pcbx/pipeline-client";
+import { canonicalBytes, hashBytes, hashJson, Report, type Address, type Draft, type Rules } from "@fabswarm/core";
+import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
 import { ask, checkPlacement, firstPrompt, MAX_TRIES, parseAnswer, type LlmConfig, type Sizes } from "./llm.ts";
 
 export type Strategy = "naive" | "greedy" | "llm";

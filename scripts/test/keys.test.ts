@@ -6,7 +6,7 @@ import { ACTORS, generateEnv, parseActors, parseEnv, writeEnvFile } from "../src
 
 const made: string[] = [];
 const dir = () => {
-  const d = mkdtempSync(join(tmpdir(), "pcbx-keys-"));
+  const d = mkdtempSync(join(tmpdir(), "fabswarm-keys-"));
   made.push(d);
   return d;
 };
@@ -33,17 +33,17 @@ describe("generateEnv", () => {
 describe("parseActors", () => {
   test("derives each actor's lowercase address from its key, and the registry name where it has one", () => {
     const env = parseEnv(generateEnv());
-    const actors = parseActors(env, "pcbx.eth");
+    const actors = parseActors(env, "fabswarm.eth");
     expect(actors.map((a) => a.id)).toEqual([...ACTORS]);
     for (const a of actors) expect(a.address).toMatch(/^0x[0-9a-f]{40}$/);
-    expect(actors.find((a) => a.id === "mill")).toMatchObject({ name: "mill.pcbx.eth", key: env.PCBX_KEY_MILL });
-    expect(actors.find((a) => a.id === "verifier")?.name).toBe("verifier.pcbx.eth");
+    expect(actors.find((a) => a.id === "mill")).toMatchObject({ name: "mill.fabswarm.eth", key: env.PCBX_KEY_MILL });
+    expect(actors.find((a) => a.id === "verifier")?.name).toBe("verifier.fabswarm.eth");
     expect(actors.find((a) => a.id === "client")?.name).toBeUndefined(); // the client agent has no registry name in phase 1
   });
 
   test("the same key always gives the same address", () => {
     const env = parseEnv(generateEnv());
-    expect(parseActors(env, "pcbx.eth")).toEqual(parseActors(env, "pcbx.eth"));
+    expect(parseActors(env, "fabswarm.eth")).toEqual(parseActors(env, "fabswarm.eth"));
   });
 
   test.each([
@@ -53,13 +53,13 @@ describe("parseActors", () => {
   ])("refuses %s, naming the variable", (_l, break_, message) => {
     const env = parseEnv(generateEnv());
     break_(env);
-    expect(() => parseActors(env, "pcbx.eth")).toThrow(message);
+    expect(() => parseActors(env, "fabswarm.eth")).toThrow(message);
   });
 });
 
 describe("writeEnvFile", () => {
   test("writes a private file (0600) that parses back", () => {
-    const f = join(dir(), "pcbx.env");
+    const f = join(dir(), "fabswarm.env");
     writeEnvFile(f);
     // POSIX permission bits do not exist on Windows (chmod only toggles read-only).
     if (process.platform !== "win32") expect(statSync(f).mode & 0o777).toBe(0o600);
@@ -67,7 +67,7 @@ describe("writeEnvFile", () => {
   });
 
   test("never overwrites an existing file unless forced: it may hold keys somebody still uses", () => {
-    const f = join(dir(), "pcbx.env");
+    const f = join(dir(), "fabswarm.env");
     writeFileSync(f, "PCBX_KEY_CLIENT=0x01\n");
     expect(() => writeEnvFile(f)).toThrow(/exists/);
     expect(readFileSync(f, "utf8")).toBe("PCBX_KEY_CLIENT=0x01\n");

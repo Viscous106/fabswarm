@@ -1,6 +1,6 @@
 // The append-only event log every view (timeline, money flow) is built from. In phase 2 the same events
 // come from the Hedera mirror node; the shape (BoardEvent) stays the same.
-import type { BoardEvent, BoardEventType } from "@pcbx/core";
+import type { BoardEvent, BoardEventType } from "@fabswarm/core";
 import type { Db } from "./db.ts";
 
 type Listener = (e: BoardEvent) => void;

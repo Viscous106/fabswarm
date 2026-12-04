@@ -1,5 +1,5 @@
 {
-  "name": "@pcbx/designers",
+  "name": "@fabswarm/designers",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,16 +13,16 @@
     "typecheck": "tsc -p . --noEmit"
   },
   "dependencies": {
-    "@pcbx/adapter-ens": "workspace:*",
-    "@pcbx/agent-kit": "workspace:*",
-    "@pcbx/adapter-evm": "workspace:*",
-    "@pcbx/core": "workspace:*",
-    "@pcbx/pipeline-client": "workspace:*",
+    "@fabswarm/adapter-ens": "workspace:*",
+    "@fabswarm/agent-kit": "workspace:*",
+    "@fabswarm/adapter-evm": "workspace:*",
+    "@fabswarm/core": "workspace:*",
+    "@fabswarm/pipeline-client": "workspace:*",
     "viem": "^2.58.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@pcbx/api": "workspace:*",
+    "@fabswarm/api": "workspace:*",
     "@types/node": "^24.19.4",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

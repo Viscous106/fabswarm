@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState, type FormEvent } from "react";
-import type { Policy } from "@pcbx/agent-kit";
+import type { Policy } from "@fabswarm/agent-kit";
 import { formatHbar } from "../../lib/money.ts";
 import type { Preset } from "../../lib/control/presets.ts";
 import type { ServerAction } from "./ActionForm.tsx";

@@ -9,7 +9,7 @@ export function envFileCandidates(env: Record<string, string | undefined>, cwd: 
   return [join(cwd, ".env.local"), join(dirname(resolve(cwd)), ".env.local")];
 }
 
-// The control panel has its own kit home: sharing ~/.pcbx-kit with an agent would share a lock and a budget.
+// The control panel has its own kit home: sharing ~/.fabswarm-kit with an agent would share a lock and a budget.
 // PCBX_KIT_HOME, or a fresh temporary directory for this run (like the autopilot: a new demo database restarts
 // job ids at 1, which an old budget file would mistake for jobs that were already paid).
 export function kitHomeFor(env: Record<string, string | undefined>, makeTemp: () => string): string {

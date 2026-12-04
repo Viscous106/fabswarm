@@ -80,7 +80,7 @@ export interface PaymentVerifierPort {
   verify(paymentRef: string, req: PaymentRequirements): Promise<{ ok: boolean; reason?: string }>;
 }
 
-// Names and records. Keys are the ENS keys (eth.pcbx.*, agent-endpoint[web], ...); `block` is a version
+// Names and records. Keys are the ENS keys (eth.fabswarm.*, agent-endpoint[web], ...); `block` is a version
 // counter locally and the Sepolia block number in phase 3.
 export interface RegistryPort {
   getText(name: string, key: string): Promise<string | null>;

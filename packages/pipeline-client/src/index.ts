@@ -15,11 +15,11 @@ export interface Mount {
 export interface PipelineOptions {
   mounts: Mount[];
   network?: "none" | "bridge";
-  image?: string; // default: $PCBX_PIPELINE_IMAGE or "pcbx-pipeline:dev"
+  image?: string; // default: $PCBX_PIPELINE_IMAGE or "fabswarm-pipeline:dev"
   user?: string; // default: this process's uid:gid
   cpus?: string; // default "2"
   memory?: string; // default "2g"
-  name?: string; // container name; default pcbx-<random>
+  name?: string; // container name; default fabswarm-<random>
 }
 
 export interface RunOptions extends PipelineOptions {
@@ -73,7 +73,7 @@ export function dockerArgs(args: string[], o: PipelineOptions): string[] {
     "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", user,
   ];
   for (const m of o.mounts) out.push("--mount", mountSpec(m));
-  out.push(o.image ?? process.env.PCBX_PIPELINE_IMAGE ?? "pcbx-pipeline:dev", ...args);
+  out.push(o.image ?? process.env.PCBX_PIPELINE_IMAGE ?? "fabswarm-pipeline:dev", ...args);
   return out;
 }
 
@@ -110,4 +110,4 @@ export function runPipeline(args: string[], o: RunOptions): Promise<RunResult> {
   });
 }
 
-const freshName = () => `pcbx-${randomBytes(6).toString("hex")}`;
+const freshName = () => `fabswarm-${randomBytes(6).toString("hex")}`;

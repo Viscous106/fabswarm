@@ -1,5 +1,5 @@
 {
-  "name": "@pcbx/e2e",
+  "name": "@fabswarm/e2e",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,15 +9,15 @@
     "typecheck": "tsc -p . --noEmit"
   },
   "dependencies": {
-    "@pcbx/adapter-evm": "workspace:*",
-    "@pcbx/agent-kit": "workspace:*",
-    "@pcbx/api": "workspace:*",
-    "@pcbx/core": "workspace:*",
-    "@pcbx/designers": "workspace:*",
-    "@pcbx/manufacturer": "workspace:*",
-    "@pcbx/pipeline-client": "workspace:*",
-    "@pcbx/scripts": "workspace:*",
-    "@pcbx/verifier": "workspace:*",
+    "@fabswarm/adapter-evm": "workspace:*",
+    "@fabswarm/agent-kit": "workspace:*",
+    "@fabswarm/api": "workspace:*",
+    "@fabswarm/core": "workspace:*",
+    "@fabswarm/designers": "workspace:*",
+    "@fabswarm/manufacturer": "workspace:*",
+    "@fabswarm/pipeline-client": "workspace:*",
+    "@fabswarm/scripts": "workspace:*",
+    "@fabswarm/verifier": "workspace:*",
     "viem": "^2.58.8"
   },
   "devDependencies": {

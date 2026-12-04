@@ -1,4 +1,4 @@
-# pcbx: run and test the phase-1 app. `make` (or `make help`) lists everything.
+# fabswarm: run and test the phase-1 app. `make` (or `make help`) lists everything.
 #
 # First time:      make install image keys
 # Try the app:     make demo          (terminal 1: the whole stack + website on http://localhost:3000)
@@ -9,7 +9,7 @@
 
 .DEFAULT_GOAL := help
 ENV_FILE ?= .env.local
-IMAGE ?= pcbx-pipeline:dev
+IMAGE ?= fabswarm-pipeline:dev
 export PCBX_ENV_FILE := $(ENV_FILE)
 # The API listens on 8790, not 8787: other tools commonly hold 8787 (the website once crashed answering to one). Every make
 # target below agrees on this port; override with `PCBX_API_PORT=9000 make demo` (the URL follows) or set PCBX_API_URL yourself.
@@ -65,8 +65,8 @@ web-build: ## production build of the website
 	pnpm -F web build
 
 test: ## every unit test (fast, no Docker), plus the market cycle on a local anvil with a fake pipeline (needs Foundry)
-	pnpm -r --workspace-concurrency=1 --filter '!@pcbx/e2e' test
-	env -u PCBX_DOCKER pnpm -F @pcbx/e2e test
+	pnpm -r --workspace-concurrency=1 --filter '!@fabswarm/e2e' test
+	env -u PCBX_DOCKER pnpm -F @fabswarm/e2e test
 
 typecheck: ## TypeScript checks for every package
 	pnpm -r typecheck
@@ -80,7 +80,7 @@ smoke: ## walk the PCB pipeline by hand: place, build, route, verify, export und
 	bash pipeline/smoke.sh
 
 e2e: ## the whole market against the REAL pipeline image, on the local board and on a local anvil (about 50 s)
-	PCBX_DOCKER=1 PCBX_PIPELINE_IMAGE=$(IMAGE) pnpm -F @pcbx/e2e test
+	PCBX_DOCKER=1 PCBX_PIPELINE_IMAGE=$(IMAGE) pnpm -F @fabswarm/e2e test
 
 test-all: check test-pipeline e2e ## everything
 

@@ -1,4 +1,4 @@
-// Test support (exported as @pcbx/machine/testing): a scripted fake GRBL 1.1 on the other end of a Transport. It models just enough of the wire protocol to test the streamer:
+// Test support (exported as @fabswarm/machine/testing): a scripted fake GRBL 1.1 on the other end of a Transport. It models just enough of the wire protocol to test the streamer:
 // ok / error:N / ALARM:N, status reports, feed hold, resume, soft reset with banner, the 127-byte RX buffer accounting, the
 // spindle, and a set of misbehaviours (garbage, CRLF, split chunks, silence, error or alarm at a given line).
 import type { Transport } from "./transport.ts";

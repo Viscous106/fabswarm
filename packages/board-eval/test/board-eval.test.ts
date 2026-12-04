@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { hashBytes } from "@pcbx/core";
+import { hashBytes } from "@fabswarm/core";
 import { describe, expect, test } from "vitest";
 import { evaluateBoard, evaluateFile, evaluateJob, parseSExpr, rank, readBoard, toBoard, type Entry } from "../src/index.ts";
 import { boardText, type PartSpec } from "./fixture.ts";
@@ -148,8 +148,8 @@ describe("evaluateJob", () => {
   const fakeFetch = async (url: string): Promise<Response> => {
     const u = new URL(url);
     if (u.pathname === "/jobs/7") return json(job);
-    if (u.pathname === "/registry/pcbx.eth/text/eth.pcbx.designers") return json({ value: JSON.stringify(["d1.pcbx.eth", "d2.pcbx.eth"]), block: 1 });
-    const addr = u.pathname.match(/^\/registry\/(d[12])\.pcbx\.eth\/address$/);
+    if (u.pathname === "/registry/fabswarm.eth/text/eth.fabswarm.designers") return json({ value: JSON.stringify(["d1.fabswarm.eth", "d2.fabswarm.eth"]), block: 1 });
+    const addr = u.pathname.match(/^\/registry\/(d[12])\.fabswarm\.eth\/address$/);
     if (addr) return json({ address: `0x00000000000000000000000000000000000000${addr[1]}` });
     const f = u.pathname.match(/^\/files\/(0x[0-9a-f]{64})$/);
     if (f && files.has(f[1]!)) return new Response(files.get(f[1]!)!.slice().buffer);
@@ -160,8 +160,8 @@ describe("evaluateJob", () => {
     const r = await evaluateJob("http://api.test/", 7, { fetch: fakeFetch });
     expect(r.winner).toBe("0x00000000000000000000000000000000000000d2");
     expect(r.ranked.map((x) => [x.id, x.evaluation?.areaMm2 ?? null])).toEqual([
-      ["d2.pcbx.eth", 200],
-      ["d1.pcbx.eth", 300],
+      ["d2.fabswarm.eth", 200],
+      ["d1.fabswarm.eth", 300],
       ["0x00000000000000000000000000000000000000d3", null],
     ]);
     expect(r.ranked[2]!.error).toMatch(/does not hash/);

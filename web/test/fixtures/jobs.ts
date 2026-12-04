@@ -1,6 +1,6 @@
 // Two jobs the way GET /jobs/:id serves them: job 1 went through the whole cycle (3 designers, a winner, a print),
 // job 2 had no passing layout and was refunded.
-import type { JobView } from "@pcbx/core";
+import type { JobView } from "@fabswarm/core";
 import {
   CLIENT, D1, D2, D3, DRAFT_HASH, LAYOUT_D1, LAYOUT_D2, LAYOUT_D3, MILL, PHOTO_HASH, REPORT_D1, REPORT_D2, REPORT_D3, RULES_HASH,
 } from "./addresses.ts";

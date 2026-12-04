@@ -36,7 +36,7 @@ function footprint(p: PartSpec): string {
         : `\t\t(pad "${pad.n}" smd roundrect\n\t\t\t(at ${pad.x} ${pad.y}${p.rot ? ` ${p.rot}` : ""})\n\t\t\t(size 1 1.5)\n\t\t\t(layers "${side}.Cu" "${side}.Mask" "${side}.Paste")\n\t\t\t(roundrect_rratio 0.25)\n\t\t\t(net "N${pad.n}")\n\t\t\t(uuid "${uuid()}")\n\t\t)`,
     )
     .join("\n");
-  return `\t(footprint "pcbx:Part"\n\t\t(layer "${side}.Cu")\n\t\t(uuid "${uuid()}")\n\t\t${at}\n\t\t(property "Reference" "${p.ref}"\n\t\t\t(at 0 -2 0)\n\t\t\t(layer "${side}.SilkS")\n\t\t\t(uuid "${uuid()}")\n\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1 1)\n\t\t\t\t\t(thickness 0.15)\n\t\t\t\t)\n\t\t\t)\n\t\t)\n\t\t(attr smd)\n${crt}\n${pads}\n\t\t(embedded_fonts no)\n\t)`;
+  return `\t(footprint "fabswarm:Part"\n\t\t(layer "${side}.Cu")\n\t\t(uuid "${uuid()}")\n\t\t${at}\n\t\t(property "Reference" "${p.ref}"\n\t\t\t(at 0 -2 0)\n\t\t\t(layer "${side}.SilkS")\n\t\t\t(uuid "${uuid()}")\n\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1 1)\n\t\t\t\t\t(thickness 0.15)\n\t\t\t\t)\n\t\t\t)\n\t\t)\n\t\t(attr smd)\n${crt}\n${pads}\n\t\t(embedded_fonts no)\n\t)`;
 }
 
 export function boardText(opts: {

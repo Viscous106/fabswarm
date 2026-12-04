@@ -6,17 +6,17 @@ import { describe, expect, test } from "vitest";
 import { dockerArgs, isHostAbsolute, runPipeline } from "../src/index.ts";
 
 const fake = [process.execPath, fileURLToPath(new URL("./fake-docker.mjs", import.meta.url))];
-const base = { mounts: [], user: "1:1", image: "img", name: "pcbx-test" };
+const base = { mounts: [], user: "1:1", image: "img", name: "fabswarm-test" };
 
 describe("dockerArgs", () => {
   test("defaults: a name, no network, cpu/memory/pid limits, no capabilities, the caller's user, read-only mounts, the dev image", () => {
     const args = dockerArgs(["verify", "--layout", "/work/b.kicad_pcb"], {
-      mounts: [{ host: "/tmp/j", container: "/work", readOnly: true }], user: "1000:100", image: "pcbx-pipeline:dev", name: "pcbx-test",
+      mounts: [{ host: "/tmp/j", container: "/work", readOnly: true }], user: "1000:100", image: "fabswarm-pipeline:dev", name: "fabswarm-test",
     });
     expect(args).toEqual([
-      "run", "--rm", "--name", "pcbx-test", "--network", "none", "--cpus", "2", "--memory", "2g", "--pids-limit", "256",
+      "run", "--rm", "--name", "fabswarm-test", "--network", "none", "--cpus", "2", "--memory", "2g", "--pids-limit", "256",
       "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "1000:100",
-      "--mount", "type=bind,source=/tmp/j,target=/work,readonly", "pcbx-pipeline:dev", "verify", "--layout", "/work/b.kicad_pcb",
+      "--mount", "type=bind,source=/tmp/j,target=/work,readonly", "fabswarm-pipeline:dev", "verify", "--layout", "/work/b.kicad_pcb",
     ]);
   });
 
@@ -28,9 +28,9 @@ describe("dockerArgs", () => {
 
   test("the image comes from PCBX_PIPELINE_IMAGE when not given", () => {
     const before = process.env.PCBX_PIPELINE_IMAGE;
-    process.env.PCBX_PIPELINE_IMAGE = "ghcr.io/x/pcbx@sha256:abc";
+    process.env.PCBX_PIPELINE_IMAGE = "ghcr.io/x/fabswarm@sha256:abc";
     try {
-      expect(dockerArgs(["version"], { mounts: [], user: "1:1", name: "pcbx-test" })).toContain("ghcr.io/x/pcbx@sha256:abc");
+      expect(dockerArgs(["version"], { mounts: [], user: "1:1", name: "fabswarm-test" })).toContain("ghcr.io/x/fabswarm@sha256:abc");
     } finally {
       if (before === undefined) delete process.env.PCBX_PIPELINE_IMAGE;
       else process.env.PCBX_PIPELINE_IMAGE = before;
@@ -41,7 +41,7 @@ describe("dockerArgs", () => {
     const name = (a: string[]) => a[a.indexOf("--name") + 1]!;
     const n1 = name(dockerArgs([], { mounts: [], user: "1:1", image: "i" }));
     const n2 = name(dockerArgs([], { mounts: [], user: "1:1", image: "i" }));
-    expect(n1).toMatch(/^pcbx-[0-9a-f]{12}$/);
+    expect(n1).toMatch(/^fabswarm-[0-9a-f]{12}$/);
     expect(n1).not.toBe(n2);
   });
 
@@ -182,19 +182,19 @@ describe("runPipeline", () => {
   });
 
   test("a rejected mount rejects the promise and never starts docker", async () => {
-    const log = join(mkdtempSync(join(tmpdir(), "pcbx-")), "docker.log");
+    const log = join(mkdtempSync(join(tmpdir(), "fabswarm-")), "docker.log");
     await expect(runPipeline(["version"], { ...base, mounts: [{ host: "/a,b", container: "/w" }], bin: fake, env: { FAKE_LOG: log } })).rejects.toThrow(/comma/);
     expect(existsSync(log)).toBe(false);
   });
 
   test("on timeout it kills the container by name, not just the docker client, and reports timedOut", async () => {
-    const log = join(mkdtempSync(join(tmpdir(), "pcbx-")), "docker.log");
+    const log = join(mkdtempSync(join(tmpdir(), "fabswarm-")), "docker.log");
     const r = await runPipeline(["route"], { ...base, bin: fake, env: { FAKE_SLEEP_MS: "5000", FAKE_LOG: log }, timeoutMs: 200 });
     expect(r.timedOut).toBe(true);
     expect(r.code).not.toBe(0);
     const calls = readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
     expect(calls[0]![0]).toBe("run");
-    expect(calls[1]).toEqual(["kill", "pcbx-test"]);
+    expect(calls[1]).toEqual(["kill", "fabswarm-test"]);
   });
 
   test.skipIf(!process.env.PCBX_DOCKER)("the real image reports KiCad 10 (needs PCBX_DOCKER=1 and the H1 image)", async () => {

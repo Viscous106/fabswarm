@@ -4,7 +4,7 @@
 //
 //   - every actor talks to the chain with ITS OWN key: the client, each designer, the verifier and each manufacturer
 //     get their own EvmJobBoard / ChainPayments; the contract's verifier is the verifier actor's address;
-//   - the registry publishes each actor's EVM address (`addr`) and each payee's `eth.pcbx.hedera-account`;
+//   - the registry publishes each actor's EVM address (`addr`) and each payee's `eth.fabswarm.hedera-account`;
 //   - units: 1 port unit (tinybar) = 10^10 wei, in the transaction value AND inside the contract, so a missing
 //     conversion anywhere shows up in the balances (anvil cannot model Hedera's split: weibars over JSON-RPC,
 //     tinybars inside contracts);
@@ -20,17 +20,17 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ChainPayments, ChainPaymentVerifier, EvmJobBoard, type Units } from "@pcbx/adapter-evm";
-import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, testClients, type Anvil } from "@pcbx/adapter-evm/testing";
-import { createCtx, type KitCtx } from "@pcbx/agent-kit";
-import { makeApi } from "@pcbx/api/testing";
-import seedFile from "@pcbx/api/seed" with { type: "json" };
-import { HttpFiles, HttpRegistry, type Address, type Hex } from "@pcbx/core";
-import { MemoryClaims } from "@pcbx/core/server";
-import { createManufacturer } from "@pcbx/manufacturer";
-import type { RunOptions, RunResult } from "@pcbx/pipeline-client";
-import { generateEnv, parseActors, parseEnv, type Actor, type ActorId } from "@pcbx/scripts/keys";
-import { createVerifierApp } from "@pcbx/verifier";
+import { ChainPayments, ChainPaymentVerifier, EvmJobBoard, type Units } from "@fabswarm/adapter-evm";
+import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, testClients, type Anvil } from "@fabswarm/adapter-evm/testing";
+import { createCtx, type KitCtx } from "@fabswarm/agent-kit";
+import { makeApi } from "@fabswarm/api/testing";
+import seedFile from "@fabswarm/api/seed" with { type: "json" };
+import { HttpFiles, HttpRegistry, type Address, type Hex } from "@fabswarm/core";
+import { MemoryClaims } from "@fabswarm/core/server";
+import { createManufacturer } from "@fabswarm/manufacturer";
+import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
+import { generateEnv, parseActors, parseEnv, type Actor, type ActorId } from "@fabswarm/scripts/keys";
+import { createVerifierApp } from "@fabswarm/verifier";
 import { privateKeyToAccount } from "viem/accounts";
 
 export const API = "http://api.test";
@@ -94,7 +94,7 @@ export async function chainMarket(o: MarketOptions) {
   const c = testClients(anvil.rpcUrl);
   await c.test.setBlockTimestampInterval({ interval: 1 });
 
-  const actors = parseActors(parseEnv(generateEnv()), "pcbx.eth");
+  const actors = parseActors(parseEnv(generateEnv()), "fabswarm.eth");
   const by = (id: ActorId): Actor => actors.find((a) => a.id === id)!;
   const deployer = privateKeyToAccount(ANVIL_KEYS[0]!); // anvil's prefunded account: deploys, never takes part
   const deployed = await deployJobBoard({ rpcUrl: anvil.rpcUrl, deployer, verifier: by(o.contractVerifier ?? "verifier").address });
@@ -123,7 +123,7 @@ export async function chainMarket(o: MarketOptions) {
   for (const a of actors) {
     if (!a.name) continue;
     api.registry.setText(a.name, "addr", a.address);
-    if (a.id === "mill" || a.id === "sim" || a.id === "verifier") api.registry.setText(a.name, "eth.pcbx.hedera-account", a.address);
+    if (a.id === "mill" || a.id === "sim" || a.id === "verifier") api.registry.setText(a.name, "eth.fabswarm.hedera-account", a.address);
   }
 
   // ---- every HTTP hop (API, verifier, manufacturers) is routed in-process and first re-reads the chain clock
@@ -150,12 +150,12 @@ export async function chainMarket(o: MarketOptions) {
 
   const verifier = createVerifierApp({
     board: boardOf("verifier"), registry, files, paymentVerifier: paymentVerifier(), claims: new MemoryClaims(), address: by("verifier").address,
-    name: "verifier.pcbx.eth", image: o.image, runPipeline: o.runPipeline, now: () => clock.t, workDir: tmp("pcbx-chain-verify-"), network, asset,
+    name: "verifier.fabswarm.eth", image: o.image, runPipeline: o.runPipeline, now: () => clock.t, workDir: tmp("fabswarm-chain-verify-"), network, asset,
   });
   const mfr = (id: "mill" | "sim", cheat: number) =>
-    createManufacturer({ name: `${id}.pcbx.eth`, address: by(id).address, cheat, simulate: true, printSeconds: 0 }, {
+    createManufacturer({ name: `${id}.fabswarm.eth`, address: by(id).address, cheat, simulate: true, printSeconds: 0 }, {
       board: boardOf(id), registry, files, paymentVerifier: paymentVerifier(), claims: new MemoryClaims(), runPipeline: o.runPipeline, image: o.image,
-      sleep: async () => {}, workDir: tmp(`pcbx-chain-print-${id}-`), network, asset,
+      sleep: async () => {}, workDir: tmp(`fabswarm-chain-print-${id}-`), network, asset,
     });
   const mill = mfr("mill", 1);
   const sim = mfr("sim", 1.4);
@@ -167,7 +167,7 @@ export async function chainMarket(o: MarketOptions) {
   // createCtx takes the ports together with the network and asset they pay in (it refuses ports without them).
   const ctxOf = (id: ActorId): KitCtx =>
     createCtx({
-      apiUrl: API, key: by(id).key, home: tmp(`pcbx-chain-kit-${id}-`), fetch: routed, now: () => clock.t,
+      apiUrl: API, key: by(id).key, home: tmp(`fabswarm-chain-kit-${id}-`), fetch: routed, now: () => clock.t,
       ports: { board: boardOf(id), files, registry, payments: paymentsOf(id) }, network, asset,
     });
 

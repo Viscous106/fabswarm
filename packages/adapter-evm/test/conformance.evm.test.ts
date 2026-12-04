@@ -1,7 +1,7 @@
 // The conformance suite against EvmJobBoard on a local anvil, with the phase-1 addresses (anvil impersonates
 // them, so the node signs) and a non-trivial unit scale: one port unit = 10^10 wei both in the transaction
 // value and inside the contract, so a missing conversion in either direction fails the balance checks.
-import type { Address } from "@pcbx/core";
+import type { Address } from "@fabswarm/core";
 import { afterAll, beforeAll } from "vitest";
 import { EvmJobBoard } from "../src/jobBoard.ts";
 import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, testClients, type Anvil } from "../src/testing.ts";

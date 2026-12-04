@@ -1,15 +1,15 @@
 // Command line and environment of the manufacturer agent, parsed without side effects so it can be tested.
 //
-//   node src/main.ts --name mill.pcbx.eth --simulate            the honest mill (print simulated)
-//   node src/main.ts --name sim.pcbx.eth --simulate --cheat     the SIMULATED cheater: charges x1.4 its own rate card
-//   node src/main.ts --name sim.pcbx.eth --simulate --cheat 1.25
-//   node src/main.ts --name mill.pcbx.eth --machine grbl         the REAL mill (G-code over USB serial); see packages/machine/README.md
-//   node src/main.ts --name mill.pcbx.eth --machine marlin       the REAL Ender 3 (Marlin, spindle on an Arduino relay; issue #25)
+//   node src/main.ts --name mill.fabswarm.eth --simulate            the honest mill (print simulated)
+//   node src/main.ts --name sim.fabswarm.eth --simulate --cheat     the SIMULATED cheater: charges x1.4 its own rate card
+//   node src/main.ts --name sim.fabswarm.eth --simulate --cheat 1.25
+//   node src/main.ts --name mill.fabswarm.eth --machine grbl         the REAL mill (G-code over USB serial); see packages/machine/README.md
+//   node src/main.ts --name mill.fabswarm.eth --machine marlin       the REAL Ender 3 (Marlin, spindle on an Arduino relay; issue #25)
 //
 // Exactly one of --simulate and --machine grbl|marlin is required. A real machine is always honest: --cheat is refused with it.
 // The machine config's `firmware` must match the --machine flag (checked at startup in main.ts).
 //
-// Env: PCBX_AGENT_KEY (required), PCBX_API_URL (http://localhost:8787), PORT, PCBX_PIPELINE_IMAGE (pcbx-pipeline:dev),
+// Env: PCBX_AGENT_KEY (required), PCBX_API_URL (http://localhost:8787), PORT, PCBX_PIPELINE_IMAGE (fabswarm-pipeline:dev),
 // PCBX_PRINT_SECONDS (8, how long a simulated print takes).
 // With --machine grbl|marlin: PCBX_MACHINE_CONFIG (required: path to the machine's JSON config), PCBX_ARMED_FILE (the operator's arm file;
 // overrides arm.file in that config).
@@ -52,7 +52,7 @@ export function parseCli(rawArgv: string[], env: Record<string, string | undefin
     throw new CliError((e as Error).message);
   }
   const name = values.name ?? "";
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name)) throw new CliError("--name <registry name> is required, e.g. --name mill.pcbx.eth");
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name)) throw new CliError("--name <registry name> is required, e.g. --name mill.fabswarm.eth");
   if (values.machine !== undefined && values.machine !== "grbl" && values.machine !== "marlin") {
     throw new CliError(`--machine must be "grbl" (a GRBL mill over USB serial) or "marlin" (the Ender 3 with its relay spindle), got ${JSON.stringify(values.machine)}`);
   }
@@ -81,7 +81,7 @@ export function parseCli(rawArgv: string[], env: Record<string, string | undefin
   const journalFile = env.PCBX_JOURNAL_FILE || (machine ? journalPath(name, env) : undefined);
   return {
     ...(journalFile ? { journalFile } : {}),
-    name, cheat, simulate: machine === undefined, ...(machine ? { machine } : {}), port, apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", image: env.PCBX_PIPELINE_IMAGE ?? "pcbx-pipeline:dev", printSeconds, key: key as `0x${string}`,
+    name, cheat, simulate: machine === undefined, ...(machine ? { machine } : {}), port, apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", image: env.PCBX_PIPELINE_IMAGE ?? "fabswarm-pipeline:dev", printSeconds, key: key as `0x${string}`,
   };
 }
 
@@ -90,8 +90,8 @@ export function journalPath(name: string, env: Record<string, string | undefined
   return env.PCBX_JOURNAL_FILE || join(env.PCBX_DATA_DIR || stateDir(env), `${name}.journal.json`);
 }
 
-// Where per-user state lives: XDG_STATE_HOME or ~/.local/state, %LOCALAPPDATA% on Windows; under a pcbx/manufacturer folder.
+// Where per-user state lives: XDG_STATE_HOME or ~/.local/state, %LOCALAPPDATA% on Windows; under a fabswarm/manufacturer folder.
 function stateDir(env: Record<string, string | undefined>): string {
   const base = process.platform === "win32" ? env.LOCALAPPDATA || join(homedir(), "AppData", "Local") : env.XDG_STATE_HOME || join(homedir(), ".local", "state");
-  return join(base, "pcbx", "manufacturer");
+  return join(base, "fabswarm", "manufacturer");
 }

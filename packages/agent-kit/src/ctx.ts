@@ -11,7 +11,7 @@
 import {
   HttpFiles, HttpJobBoard, HttpRegistry, LedgerPayments,
   type Address, type FilesPort, type JobBoardPort, type PaymentsPort, type RegistryPort,
-} from "@pcbx/core";
+} from "@fabswarm/core";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { DEFAULT_POLICY, openBudget, type BudgetGuard, type Policy } from "./budget.ts";
 import { kitHome } from "./state.ts";
@@ -53,7 +53,7 @@ export const nowOf = (ctx: Pick<KitCtx, "now">): number => (ctx.now ?? (() => Ma
 export interface CreateCtxOptions {
   apiUrl: string;
   key: `0x${string}`;
-  home?: string; // default $PCBX_KIT_HOME or ~/.pcbx-kit
+  home?: string; // default $PCBX_KIT_HOME or ~/.fabswarm-kit
   policy?: Partial<Policy>;
   ports?: KitPorts; // replaces the HTTP ports (chain mode)
   network?: string;

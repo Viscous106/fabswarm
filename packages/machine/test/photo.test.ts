@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { hashBytes, type FilesPort, type Hex } from "@pcbx/core";
+import { hashBytes, type FilesPort, type Hex } from "@fabswarm/core";
 import { commandCapture, PhotoError, takePhoto } from "../src/photo.ts";
 import type { CommandRunner } from "../src/toolpath.ts";
 
@@ -64,7 +64,7 @@ describe("takePhoto", () => {
 });
 
 describe("commandCapture (ffmpeg / fswebcam through an injected runner)", () => {
-  const base = async () => mkdtemp(join(tmpdir(), "pcbx-photo-test-"));
+  const base = async () => mkdtemp(join(tmpdir(), "fabswarm-photo-test-"));
   test("substitutes {out}, runs the command, reads the file and cleans up", async () => {
     const dir = await base();
     try {

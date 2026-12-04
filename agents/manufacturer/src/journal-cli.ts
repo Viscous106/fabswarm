@@ -1,8 +1,8 @@
 // The operator's view of a real machine's print journal (journal.ts). Run it with the manufacturer agent STOPPED: the journal is
 // locked by the running agent, so this refuses while it runs (two writers would overwrite each other).
 //
-//   pnpm -F @pcbx/manufacturer journal show --name mill.pcbx.eth
-//   pnpm -F @pcbx/manufacturer journal release <jobId> --bed-checked --name mill.pcbx.eth
+//   pnpm -F @fabswarm/manufacturer journal show --name mill.fabswarm.eth
+//   pnpm -F @fabswarm/manufacturer journal release <jobId> --bed-checked --name mill.fabswarm.eth
 //
 // `release` forgets a job that is `started` (the agent stopped mid-print) or `failed-before-motion` (the driver proved nothing
 // moved), so the paid job can print again on the next start. It is the operator's statement that they looked at the bed and it
@@ -23,13 +23,13 @@ export function runJournalCli(argv: string[], env: Record<string, string | undef
   }
   const { values, positionals } = parsed;
   const [cmd, id] = positionals;
-  const name = values.name ?? "mill.pcbx.eth";
+  const name = values.name ?? "mill.fabswarm.eth";
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name)) {
-    err("--name must be the manufacturer's registry name, e.g. mill.pcbx.eth");
+    err("--name must be the manufacturer's registry name, e.g. mill.fabswarm.eth");
     return 2;
   }
   if (cmd !== "show" && cmd !== "release") {
-    err("usage: journal show [--name mill.pcbx.eth] | journal release <jobId> --bed-checked [--name mill.pcbx.eth]");
+    err("usage: journal show [--name mill.fabswarm.eth] | journal release <jobId> --bed-checked [--name mill.fabswarm.eth]");
     return 2;
   }
   const path = journalPath(name, env);

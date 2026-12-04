@@ -1,8 +1,8 @@
 // The MCP server (HLD 11.6): the 7 client tools and the 5 designer tools over any MCP transport. Tool results are JSON
 // text; a failing tool returns an MCP error (isError) carrying the message and never takes the server down.
-// Instructions ship in three places: this `instructions` field, AGENTS.md and skills/pcbx/SKILL.md.
+// Instructions ship in three places: this `instructions` field, AGENTS.md and skills/fabswarm/SKILL.md.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { Draft } from "@pcbx/core";
+import { Draft } from "@fabswarm/core";
 import { z } from "zod";
 import { budgetStatus, doctor, getQuotes, jobStatus, payAndPrint, postJob, printStatus } from "./client.ts";
 import type { KitCtx } from "./ctx.ts";
@@ -13,13 +13,13 @@ export const TOOL_NAMES = [
   "list_open_jobs", "get_job", "commit_layout", "reveal_layout", "request_verification",
 ] as const;
 
-export const INSTRUCTIONS = `pcbx is an open market for printed circuit boards. A client agent posts a job (a netlist draft and a bounty), designer agents compete to lay it out, a verifier scores the layouts, the smallest board that passes DRC wins the bounty, and manufacturers sell a print of the winner.
+export const INSTRUCTIONS = `fabswarm is an open market for printed circuit boards. A client agent posts a job (a netlist draft and a bounty), designer agents compete to lay it out, a verifier scores the layouts, the smallest board that passes DRC wins the bounty, and manufacturers sell a print of the winner.
 
 Never pay an unverified quote.
 
 CLIENT workflow (you want a board made):
 1. doctor: check the setup first. budget_status: see what you may spend.
-2. post_job { draft, bountyHbar, durations }: the draft uses only footprints from the pinned library, and its "library" field is the registry's eth.pcbx.library hash (doctor shows it). Its optional "order" is the order form: qty, thickness (hundredths of a mm), copper (oz), finish and mask. Without it: 5 bare boards, 1.6 mm, 1 oz. A manufacturer that does not offer an option will not quote, so ask only for what the human needs.
+2. post_job { draft, bountyHbar, durations }: the draft uses only footprints from the pinned library, and its "library" field is the registry's eth.fabswarm.library hash (doctor shows it). Its optional "order" is the order form: qty, thickness (hundredths of a mm), copper (oz), finish and mask. Without it: 5 bare boards, 1.6 mm, 1 oz. A manufacturer that does not offer an option will not quote, so ask only for what the human needs.
 3. job_status { jobId } until the state is Finalized (after the score deadline) and there is a winner.
 4. get_quotes { jobId }: every listed manufacturer's quote is recomputed from ITS OWN published rate card and the winner's measured board. Read each verdict: ok, or the reasons it failed; verdict.issues says what the order check found (a "reject" means the manufacturer cannot make this order, an "extra" is a surcharge already in the price). Quotes that fail are signed and logged; show them to the human. The cheapest quote is not the right one if it is unverified.
 5. pay_and_print { jobId, manufacturer }: only for a manufacturer whose verdict is ok. It fetches a fresh quote, verifies it again, checks the budget, then pays. It refuses an unverified quote and does not pay.
@@ -60,7 +60,7 @@ export function hbarToTinybars(hbar: number): number {
 const jobId = z.number().int().min(1).describe("The job id");
 
 export function createServer(ctx: KitCtx): McpServer {
-  const server = new McpServer({ name: "pcbx-agent-kit", version: "0.1.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "fabswarm-agent-kit", version: "0.1.0" }, { instructions: INSTRUCTIONS });
   const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 
   // ---- client tools
@@ -100,7 +100,7 @@ export function createServer(ctx: KitCtx): McpServer {
     {
       description:
         "Pay a manufacturer for the winning board's print. Fetches a fresh quote, verifies it, checks the budget and only then pays. Refuses an unverified quote and anything over budget (then ask the human). Pays at most once per job.",
-      inputSchema: { jobId, manufacturer: z.string().min(1).describe("The manufacturer's name, e.g. mill.pcbx.eth") },
+      inputSchema: { jobId, manufacturer: z.string().min(1).describe("The manufacturer's name, e.g. mill.fabswarm.eth") },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
     (a) => respond(() => payAndPrint(ctx, a.jobId, a.manufacturer)),

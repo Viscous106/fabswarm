@@ -1,6 +1,6 @@
 // A scripted real machine for the manufacturer tests. print() walks planning -> printing -> photo -> done, reporting each through
 // ctx.onProgress, and can be held at any stage (a hold that is never released is a process that died there).
-import type { Hex } from "@pcbx/core";
+import type { Hex } from "@fabswarm/core";
 import type { Machine, MachineProgress, PrintContext } from "../src/app.ts";
 
 export const PHOTO: Hex = `0x${"ee".repeat(32)}`;

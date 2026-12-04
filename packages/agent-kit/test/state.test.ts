@@ -35,9 +35,9 @@ beforeEach(() => void ((renames.length = 0), (events.length = 0)));
 const H1 = `0x${"ab".repeat(32)}` as const;
 
 describe("kitHome", () => {
-  test("PCBX_KIT_HOME wins, otherwise ~/.pcbx-kit", () => {
+  test("PCBX_KIT_HOME wins, otherwise ~/.fabswarm-kit", () => {
     expect(kitHome({ PCBX_KIT_HOME: "/x/y" })).toBe("/x/y");
-    expect(kitHome({})).toMatch(/\.pcbx-kit$/);
+    expect(kitHome({})).toMatch(/\.fabswarm-kit$/);
   });
 });
 

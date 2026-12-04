@@ -1,14 +1,14 @@
 // Shared by the manufacturer tests: the real API in-process, a finalized job with a winner and a stored report,
 // both manufacturers' registry records from the real seed, and a fake pipeline that "exports" fab files.
 import { createHash } from "node:crypto";
-import { makeApi, VERIFIER } from "@pcbx/api/testing";
-import seed from "@pcbx/api/seed" with { type: "json" };
+import { makeApi, VERIFIER } from "@fabswarm/api/testing";
+import seed from "@fabswarm/api/seed" with { type: "json" };
 import {
   canonicalBytes, commitment, decodeHeader, encodeHeader, hashJson, HEADERS, HttpFiles, HttpJobBoard, HttpRegistry, LedgerPayments, LedgerVerifier,
   type Address, type Hex, type Order, type PaymentRequired, type Report,
-} from "@pcbx/core";
-import { MemoryClaims } from "@pcbx/core/server";
-import type { RunOptions, RunResult } from "@pcbx/pipeline-client";
+} from "@fabswarm/core";
+import { MemoryClaims } from "@fabswarm/core/server";
+import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
 import { createManufacturer, type ManufacturerConfig } from "../src/app.ts";
 
 export const CLIENT: Address = "0x00000000000000000000000000000000000000c1";
@@ -23,21 +23,21 @@ export const SIM_HONEST = 40_000_000;
 
 export interface ExportCall { args: string[]; opts: RunOptions; layout: Uint8Array | undefined }
 
-export async function setup(over: { name?: "mill.pcbx.eth" | "sim.pcbx.eth"; cheat?: number; finalize?: boolean; exportExit?: number; corruptFab?: boolean; order?: Order } = {}) {
-  const name = over.name ?? "mill.pcbx.eth";
+export async function setup(over: { name?: "mill.fabswarm.eth" | "sim.fabswarm.eth"; cheat?: number; finalize?: boolean; exportExit?: number; corruptFab?: boolean; order?: Order } = {}) {
+  const name = over.name ?? "mill.fabswarm.eth";
   const api = makeApi({ t0: 1000, verifier: VERIFIER });
   api.registry.seed(seed.records);
-  api.registry.setText("mill.pcbx.eth", "eth.pcbx.hedera-account", MILL);
-  api.registry.setText("sim.pcbx.eth", "eth.pcbx.hedera-account", SIM);
-  api.registry.setText("mill.pcbx.eth", "addr", MILL);
-  api.registry.setText("sim.pcbx.eth", "addr", SIM);
+  api.registry.setText("mill.fabswarm.eth", "eth.fabswarm.hedera-account", MILL);
+  api.registry.setText("sim.fabswarm.eth", "eth.fabswarm.hedera-account", SIM);
+  api.registry.setText("mill.fabswarm.eth", "addr", MILL);
+  api.registry.setText("sim.fabswarm.eth", "addr", SIM);
   const files = new HttpFiles("http://api.test", api.fetch);
   const board = new HttpJobBoard("http://api.test", api.fetch);
   const registry = new HttpRegistry("http://api.test", api.fetch);
   const payments = new LedgerPayments("http://api.test", api.fetch);
   api.ledger.faucet(CLIENT, 1_000_000_000);
 
-  const rulesText = (await registry.getText("mill.pcbx.eth", "eth.pcbx.pcb.rules"))!;
+  const rulesText = (await registry.getText("mill.fabswarm.eth", "eth.fabswarm.pcb.rules"))!;
   const rulesBytes = new TextEncoder().encode(rulesText);
   // A valid draft (HLD §9.1): the manufacturer reads its order. No order field: the default, 5 bare boards.
   const draftBytes = canonicalBytes({
@@ -52,7 +52,7 @@ export async function setup(over: { name?: "mill.pcbx.eth" | "sim.pcbx.eth"; che
   const draftHash = await files.put(draftBytes);
   const layoutHash = await files.put(layoutBytes);
   const report: Report = {
-    v: 1, jobId: 1, designer: D1, layoutHash, draftHash, rulesHash, image: "pcbx-pipeline:test",
+    v: 1, jobId: 1, designer: D1, layoutHash, draftHash, rulesHash, image: "fabswarm-pipeline:test",
     checks: { parts: true, geometry: true, nets: true, drcErrors: 0, unconnected: 0, outline: true, layers: true },
     features: { areaMm2: 812, width: 3400, height: 2390, holes: 14, layers: 1 }, pass: true,
   };
@@ -91,7 +91,7 @@ export async function setup(over: { name?: "mill.pcbx.eth" | "sim.pcbx.eth"; che
     return { code: 0, stdout: new TextEncoder().encode(JSON.stringify(fab)), stderr: "", timedOut: false };
   };
 
-  const cfg: ManufacturerConfig = { name, address: name === "mill.pcbx.eth" ? MILL : SIM, cheat: over.cheat ?? (name === "sim.pcbx.eth" ? 1.4 : 1), simulate: true, printSeconds: 5 };
+  const cfg: ManufacturerConfig = { name, address: name === "mill.fabswarm.eth" ? MILL : SIM, cheat: over.cheat ?? (name === "sim.fabswarm.eth" ? 1.4 : 1), simulate: true, printSeconds: 5 };
   // The simulated print time is held until a test releases it, so "Printing" can be observed before "Done".
   const sleeps: number[] = [];
   let release!: () => void;
@@ -101,7 +101,7 @@ export async function setup(over: { name?: "mill.pcbx.eth" | "sim.pcbx.eth"; che
   const ledgerVerifier = new LedgerVerifier("http://api.test", api.fetch);
   const m = createManufacturer(cfg, {
     board, registry, files,
-    paymentVerifier: { verify: async (ref, req) => (await hooks.beforeVerify(ref), ledgerVerifier.verify(ref, req)) }, claims: new MemoryClaims(), runPipeline, image: "pcbx-pipeline:test",
+    paymentVerifier: { verify: async (ref, req) => (await hooks.beforeVerify(ref), ledgerVerifier.verify(ref, req)) }, claims: new MemoryClaims(), runPipeline, image: "fabswarm-pipeline:test",
     sleep: async (ms) => {
       sleeps.push(ms);
       await gate;

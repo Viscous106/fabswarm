@@ -1,7 +1,7 @@
 // The "Post a job" form, validated against the kit's budget before anything is sent. The kit's own guard still has
 // the last word (and its message is shown as it comes); this only saves the owner a round trip for the obvious cases.
-import type { Policy } from "@pcbx/agent-kit";
-import { DEFAULT_ORDER, Order } from "@pcbx/core";
+import type { Policy } from "@fabswarm/agent-kit";
+import { DEFAULT_ORDER, Order } from "@fabswarm/core";
 import { formatHbar } from "../money.ts";
 import { PRESETS } from "./presets.ts";
 

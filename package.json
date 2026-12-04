@@ -1,5 +1,5 @@
 {
-  "name": "pcbx",
+  "name": "fabswarm",
   "private": true,
   "packageManager": "pnpm@11.22.0",
   "engines": {
@@ -13,7 +13,7 @@
     "seed": "node scripts/src/seed.ts",
     "autopilot": "node scripts/src/autopilot.ts",
     "demo": "bash scripts/demo.sh",
-    "e2e": "PCBX_DOCKER=1 pnpm -F @pcbx/e2e test",
+    "e2e": "PCBX_DOCKER=1 pnpm -F @fabswarm/e2e test",
     "eval": "node packages/board-eval/src/cli.ts",
     "ens:setup": "node scripts/src/ens-setup.ts",
     "ens:publish": "node scripts/src/ens-publish.ts",

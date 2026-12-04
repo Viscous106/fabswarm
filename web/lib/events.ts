@@ -1,7 +1,7 @@
 // Typed readers for the event log. The API is not trusted, and its event data is a loose record, so each
 // reader checks the shape and returns null for anything that is not exactly what the board writes
 // (services/api/src/{jobBoard,ledger,jobRoutes}.ts). A caller skips the nulls.
-import { QuoteLogEntry, type BoardEvent } from "@pcbx/core";
+import { QuoteLogEntry, type BoardEvent } from "@fabswarm/core";
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 

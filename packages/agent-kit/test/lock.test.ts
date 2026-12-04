@@ -79,7 +79,7 @@ describe("the home lock", () => {
     expect(st.ok).toBe(false);
     expect(st.detail).toContain(home);
     expect(st.detail).toContain("PCBX_KIT_HOME");
-    await expect(payAndPrint(second, jobId, "mill.pcbx.eth")).rejects.toThrow(/PCBX_KIT_HOME/);
+    await expect(payAndPrint(second, jobId, "mill.fabswarm.eth")).rejects.toThrow(/PCBX_KIT_HOME/);
     expect(s.transfers()).toBe(0);
   });
 

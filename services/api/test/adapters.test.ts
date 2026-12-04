@@ -1,4 +1,4 @@
-// The @pcbx/core local adapters (HTTP clients of this API) tested against the real app, in-process.
+// The @fabswarm/core local adapters (HTTP clients of this API) tested against the real app, in-process.
 import { describe, expect, test } from "vitest";
 import {
   commitment,
@@ -13,7 +13,7 @@ import {
   type Address,
   type Hex,
   type PaymentRequirements,
-} from "@pcbx/core";
+} from "@fabswarm/core";
 import { appendEvent } from "../src/events.ts";
 import { makeApi, VERIFIER } from "./helpers.ts";
 
@@ -74,19 +74,19 @@ describe("HttpJobBoard", () => {
 describe("HttpRegistry", () => {
   test("reads text, history, block and address; missing records read as null / 0 / []", async () => {
     const s = setup();
-    s.registry.setText("mill.pcbx.eth", "agent-endpoint[web]", "http://a");
-    s.registry.setText("mill.pcbx.eth", "agent-endpoint[web]", "http://b");
-    s.registry.setText("mill.pcbx.eth", "addr", MILL);
-    expect(await s.reg.getText("mill.pcbx.eth", "agent-endpoint[web]")).toBe("http://b");
-    expect(await s.reg.currentBlock("mill.pcbx.eth", "agent-endpoint[web]")).toBe(2);
-    expect(await s.reg.textHistory("mill.pcbx.eth", "agent-endpoint[web]")).toEqual([
+    s.registry.setText("mill.fabswarm.eth", "agent-endpoint[web]", "http://a");
+    s.registry.setText("mill.fabswarm.eth", "agent-endpoint[web]", "http://b");
+    s.registry.setText("mill.fabswarm.eth", "addr", MILL);
+    expect(await s.reg.getText("mill.fabswarm.eth", "agent-endpoint[web]")).toBe("http://b");
+    expect(await s.reg.currentBlock("mill.fabswarm.eth", "agent-endpoint[web]")).toBe(2);
+    expect(await s.reg.textHistory("mill.fabswarm.eth", "agent-endpoint[web]")).toEqual([
       { block: 1, value: "http://a" },
       { block: 2, value: "http://b" },
     ]);
-    expect(await s.reg.getAddress("mill.pcbx.eth")).toBe(MILL);
-    expect(await s.reg.getText("mill.pcbx.eth", "missing")).toBeNull();
-    expect(await s.reg.currentBlock("mill.pcbx.eth", "missing")).toBe(0);
-    expect(await s.reg.getAddress("nobody.pcbx.eth")).toBeNull();
+    expect(await s.reg.getAddress("mill.fabswarm.eth")).toBe(MILL);
+    expect(await s.reg.getText("mill.fabswarm.eth", "missing")).toBeNull();
+    expect(await s.reg.currentBlock("mill.fabswarm.eth", "missing")).toBe(0);
+    expect(await s.reg.getAddress("nobody.fabswarm.eth")).toBeNull();
   });
 });
 

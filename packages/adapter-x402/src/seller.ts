@@ -1,4 +1,4 @@
-// Seller side of x402 v2 on Hedera: requireX402Payment has the same shape as @pcbx/core's requirePayment
+// Seller side of x402 v2 on Hedera: requireX402Payment has the same shape as @fabswarm/core's requirePayment
 // (packages/core/src/server/index.ts), with a facilitator in place of the local ledger.
 //
 // Every presented payment is identified by the Hedera transaction id parsed from the SIGNED TRANSACTION (the id the
@@ -31,8 +31,8 @@
 // is success ONLY for a payment this store submitted (a timeout on our own first try, or a retry of our own settling
 // claim); "not found" after expiry + mirror lag + clock skew is a definite failure; anything else stays settling.
 import { createHash } from "node:crypto";
-import { HEADERS, type PaymentRequirements } from "@pcbx/core";
-import type { PaidEnv } from "@pcbx/core/server";
+import { HEADERS, type PaymentRequirements } from "@fabswarm/core";
+import type { PaidEnv } from "@fabswarm/core/server";
 import { decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymentResponseHeader } from "@x402/core/http";
 import { x402ResourceServer, type FacilitatorClient } from "@x402/core/server";
 import { SettleError, VerifyError, type Network, type PaymentPayload, type PaymentRequirements as X402Requirements, type SettleResponse } from "@x402/core/types";

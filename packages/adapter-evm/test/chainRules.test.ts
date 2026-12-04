@@ -134,7 +134,7 @@ describe("chainPortsFromEnv passes the start block to its readers (anvil whose c
     // A genesis file with `number` 1,000,000 makes the chain start there (mining that many blocks would take minutes: anvil's
     // anvil_mine is quadratic). The contract is deployed after it, so block 0 is far below its deployment block and reading from
     // genesis costs 1,001 eth_getLogs pages of 1,000 blocks where the start block costs one.
-    dir = mkdtempSync(join(tmpdir(), "pcbx-genesis-"));
+    dir = mkdtempSync(join(tmpdir(), "fabswarm-genesis-"));
     const genesis = join(dir, "genesis.json");
     writeFileSync(
       genesis,

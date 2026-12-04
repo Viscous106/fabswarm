@@ -1,4 +1,4 @@
-import type { Features } from "@pcbx/core";
+import type { Features } from "@fabswarm/core";
 import type { QuoteRow } from "../../lib/control/quoteTable.ts";
 import { formatHbar } from "../../lib/money.ts";
 import { Hbar } from "../Hbar.tsx";

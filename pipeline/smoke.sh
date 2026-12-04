@@ -5,10 +5,10 @@
 #   bash pipeline/smoke.sh              # build the image if needed, run, keep the work dir path in the output
 set -euo pipefail
 cd "$(dirname "$0")/.."
-docker image inspect pcbx-pipeline:dev >/dev/null 2>&1 || docker build -q -t pcbx-pipeline:dev pipeline
+docker image inspect fabswarm-pipeline:dev >/dev/null 2>&1 || docker build -q -t fabswarm-pipeline:dev pipeline
 W="$(mktemp -d)"; chmod 777 "$W"
 px() { docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 \
-         --cpus 2 --memory 2g --user "$(id -u):$(id -g)" -v "$W:/work" pcbx-pipeline:dev "$@" 2> >(grep -v -iE "^[0-9:]+: Debug|DeprecationWarning|warnings.warn" >&2); }
+         --cpus 2 --memory 2g --user "$(id -u):$(id -g)" -v "$W:/work" fabswarm-pipeline:dev "$@" 2> >(grep -v -iE "^[0-9:]+: Debug|DeprecationWarning|warnings.warn" >&2); }
 step() { printf '\n\033[1;34m== %s\033[0m\n' "$1"; }
 expect() { printf '\033[2m   expect: %s\033[0m\n' "$1"; }
 keccak() { openssl dgst -keccak-256 "$1" | sed 's/.*= /0x/'; }
@@ -39,11 +39,11 @@ expect "board.dsn board.kicad_dru board.kicad_pcb board.kicad_pro"
 step "route"; px route /work/out; expect '{"routed":true,"unconnected":0,"timedOut":false}'
 
 step "verify"; DH=$(keccak "$W/draft.json"); RH=$(keccak "$W/rules.json"); LH=$(keccak "$W/out/board.kicad_pcb")
-px verify --layout /work/out/board.kicad_pcb --draft /work/draft.json --rules /work/rules.json --image pcbx-pipeline:dev --job 1 \
+px verify --layout /work/out/board.kicad_pcb --draft /work/draft.json --rules /work/rules.json --image fabswarm-pipeline:dev --job 1 \
   --designer 0x00000000000000000000000000000000000000d1 --layout-hash "$LH" --draft-hash "$DH" --rules-hash "$RH" | tee "$W/report.json" | python3 -m json.tool
 expect '"pass": true, drcErrors 0, unconnected 0, features.layers 1, features.holes 4'
 step "verify again: the report must be byte-identical"
-px verify --layout /work/out/board.kicad_pcb --draft /work/draft.json --rules /work/rules.json --image pcbx-pipeline:dev --job 1 \
+px verify --layout /work/out/board.kicad_pcb --draft /work/draft.json --rules /work/rules.json --image fabswarm-pipeline:dev --job 1 \
   --designer 0x00000000000000000000000000000000000000d1 --layout-hash "$LH" --draft-hash "$DH" --rules-hash "$RH" | cmp - "$W/report.json" && echo identical
 expect identical
 step "verify with a wrong layout hash must be refused (exit 2)"

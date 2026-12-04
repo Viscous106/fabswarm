@@ -21,7 +21,7 @@ Labels: area:admin, phase:0
   - minutes per board;
   - job input (USB serial, SD card or OctoPrint).
 - [ ] **Machine PC (A2):** x86 or ARM, and whether it can stay online behind a Cloudflare Tunnel until about 10 Dec.
-- [ ] **Remaining choices:** the project name (replaces `pcbx` and `<project>`), hosting (A6), and the LLM for the
+- [ ] **Remaining choices:** the project name (replaces `fabswarm` and `<project>`), hosting (A6), and the LLM for the
       `d3` designer (A5).
 - [ ] **Tools ready:**
   - `docker pull kicad/kicad:10.0.8` (big download, do it early);

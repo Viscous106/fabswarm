@@ -1,12 +1,12 @@
-// Start a designer agent: `pnpm -F @pcbx/designers start -- --strategy greedy` (see cli.ts).
+// Start a designer agent: `pnpm -F @fabswarm/designers start -- --strategy greedy` (see cli.ts).
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@pcbx/adapter-evm";
-import { describeRegistry, registryFromEnv } from "@pcbx/adapter-ens";
-import { createCtx } from "@pcbx/agent-kit";
-import { HttpFiles, HttpRegistry } from "@pcbx/core";
-import { runPipeline } from "@pcbx/pipeline-client";
+import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
+import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
+import { createCtx } from "@fabswarm/agent-kit";
+import { HttpFiles, HttpRegistry } from "@fabswarm/core";
+import { runPipeline } from "@fabswarm/pipeline-client";
 import { CliError, parseCli } from "./cli.ts";
 import { createRunner } from "./run.ts";
 
@@ -44,7 +44,7 @@ const ctx = chain
       ports: { board: chain.board, payments: chain.payments, files: new HttpFiles(cli.apiUrl), registry: new HttpRegistry(cli.apiUrl) },
     })
   : createCtx({ apiUrl: cli.apiUrl, key: cli.key, ...home, ...(registry ? { registry } : {}) });
-const workRoot = cli.workDir ?? mkdtempSync(join(tmpdir(), "pcbx-designer-"));
+const workRoot = cli.workDir ?? mkdtempSync(join(tmpdir(), "fabswarm-designer-"));
 const name = ctx.account.address.toLowerCase();
 const runner = createRunner({
   ctx, strategy: cli.strategy, runPipeline, image: cli.image, workRoot, ...(cli.llm ? { llm: cli.llm } : {}),
@@ -53,6 +53,6 @@ const runner = createRunner({
 });
 const stop = new AbortController();
 for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => stop.abort());
-console.log(`pcbx designer ${name} (${cli.strategy}) polling ${cli.apiUrl}${chain ? ` (chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()})` : ""} every ${cli.pollMs / 1000}s; ${cli.maxDesignsPerHour ? `at most ${cli.maxDesignsPerHour} designs per hour` : "no design cap"}; registry: ${describeRegistry(process.env)}; work in ${workRoot}`);
+console.log(`fabswarm designer ${name} (${cli.strategy}) polling ${cli.apiUrl}${chain ? ` (chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()})` : ""} every ${cli.pollMs / 1000}s; ${cli.maxDesignsPerHour ? `at most ${cli.maxDesignsPerHour} designs per hour` : "no design cap"}; registry: ${describeRegistry(process.env)}; work in ${workRoot}`);
 await runner.loop({ signal: stop.signal, pollMs: cli.pollMs });
 console.log("designer stopped");

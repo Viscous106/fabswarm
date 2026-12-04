@@ -1,7 +1,7 @@
 # contracts: JobBoard (issue #10)
 
 `src/JobBoard.sol` is the on-chain job board. It keeps the functions, events and error names of the phase-1
-`LocalJobBoard` (`services/api/src/jobBoard.ts`), so `@pcbx/adapter-evm`'s `EvmJobBoard` can replace it behind
+`LocalJobBoard` (`services/api/src/jobBoard.ts`), so `@fabswarm/adapter-evm`'s `EvmJobBoard` can replace it behind
 `JobBoardPort`.
 
 **Tooling: Foundry, not Hardhat 3.** The issue names Hardhat 3; Foundry (`forge`, `anvil`, `cast`) and `solc` 0.8.33
@@ -14,7 +14,7 @@ asserts). Point `FOUNDRY_SOLC` at a solc 0.8.33 binary; the package scripts defa
 ```sh
 cd contracts
 FOUNDRY_SOLC=$(command -v solc) forge build
-FOUNDRY_SOLC=$(command -v solc) forge test        # or: pnpm -F @pcbx/contracts test
+FOUNDRY_SOLC=$(command -v solc) forge test        # or: pnpm -F @fabswarm/contracts test
 ```
 
 `test/JobBoard.t.sol` mirrors `services/api/test/jobBoard.test.ts` (the plan's W5 list) case for case, then adds
@@ -24,7 +24,7 @@ three-way ties, copied reveals and replayed commitments, and a fuzzed check that
 equals a full scan.
 
 The adapter (`packages/adapter-evm`) also runs the phase-1 behaviour suite against this contract on a local anvil
-through `EvmJobBoard`: `pnpm -F @pcbx/adapter-evm test` (it runs `forge build` first).
+through `EvmJobBoard`: `pnpm -F @fabswarm/adapter-evm test` (it runs `forge build` first).
 
 ## Contract notes
 
@@ -100,7 +100,7 @@ new EvmJobBoard({
 
 ## Payments are not x402 here
 
-`@pcbx/adapter-evm` also has `ChainPayments` / `ChainPaymentVerifier`: plain native-value transfers carrying the
+`@fabswarm/adapter-evm` also has `ChainPayments` / `ChainPaymentVerifier`: plain native-value transfers carrying the
 LocalLedger's quote-binding memo as calldata, checked from the receipt. That is **not x402**. Real x402 settlement on
 Hedera (issue #11: `@x402/hedera`, the x402.org or Blocky402 facilitator) needs the facilitator, which this
 environment cannot reach; it was neither built nor tested.

@@ -1,6 +1,6 @@
 // A test world: a MOCK facilitator (and MOCK mirror node) served over real local HTTP, a payer and a payee in its MOCK
 // ledger, and a buyer. Account ids are MOCK values for these tests only (not real testnet accounts).
-import type { PaymentRequirements } from "@pcbx/core";
+import type { PaymentRequirements } from "@fabswarm/core";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { PrivateKey } from "@x402/hedera";
 import { X402Payments, type X402PaymentsOptions } from "../src/buyer.ts";

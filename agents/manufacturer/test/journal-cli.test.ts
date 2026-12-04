@@ -8,7 +8,7 @@ import { PrintJournal } from "../src/journal.ts";
 import { runJournalCli } from "../src/journal-cli.ts";
 
 const cli = fileURLToPath(new URL("../src/journal-cli.ts", import.meta.url));
-const file = () => join(mkdtempSync(join(tmpdir(), "pcbx-jcli-")), "mill.journal.json");
+const file = () => join(mkdtempSync(join(tmpdir(), "fabswarm-jcli-")), "mill.journal.json");
 // Runs the command in its own process, as an operator would: the journal lock is per process.
 const run = (args: string[], path: string) =>
   spawnSync(process.execPath, [cli, ...args], { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, PCBX_JOURNAL_FILE: path }, encoding: "utf8", timeout: 20_000 });

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { privateKeyToAccount } from "viem/accounts";
 import { z } from "zod";
-import { commitment, hashJson, quoteLogDigest, type Address, type Hex } from "@pcbx/core";
+import { commitment, hashJson, quoteLogDigest, type Address, type Hex } from "@fabswarm/core";
 import { appendEvent } from "../src/events.ts";
 import { makeApi, VERIFIER } from "./helpers.ts";
 
@@ -145,7 +145,7 @@ describe("the event log", () => {
 describe("signed quote logs", () => {
   const agent = privateKeyToAccount(`0x${"42".repeat(32)}`);
   const signer = agent.address.toLowerCase() as Address;
-  const entry = { jobId: 1, manufacturer: "sim.pcbx.eth", ok: false, amount: "54348000", expected: 38820000, reasons: ["AMOUNT"], signer, ts: 1700000000 };
+  const entry = { jobId: 1, manufacturer: "sim.fabswarm.eth", ok: false, amount: "54348000", expected: 38820000, reasons: ["AMOUNT"], signer, ts: 1700000000 };
   const sign = (e: typeof entry) => agent.signMessage({ message: { raw: quoteLogDigest(e) } });
   const lastEvent = async (app: ReturnType<typeof makeApi>["app"]) =>
     ((await (await app.request("/events?since=0")).json()) as { type: string; jobId: number; data: Record<string, unknown> }[]).at(-1);

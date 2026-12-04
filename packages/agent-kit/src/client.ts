@@ -6,21 +6,21 @@
 import {
   canonicalBytes, hashBytes, hashJson, mergeRules, orderOf, quoteLogDigest, RateCard, Draft, Rules, verifyQuote,
   type Hex, type JobView, type PaymentRequirements, type QuoteLogEntry, type QuoteRequirements, type QuoteVerdict,
-} from "@pcbx/core";
+} from "@fabswarm/core";
 import { assetOf, DEFAULT_NETWORK, fetchOf, lowerAddress, networkOf, nowOf, type KitCtx } from "./ctx.ts";
 import { jobFingerprint, paidKey, pendingBountyKey } from "./budget.ts";
 import { askForQuote, provablyNotPaid, purchase, QuoteRefused, type Quoted } from "./paid.ts";
 
 // Where a ctx has no network or asset of its own (see ctx.ts), quotes must name these.
 export { DEFAULT_ASSET as ASSET, DEFAULT_NETWORK as NETWORK } from "./ctx.ts";
-export const ROOT_NAME = "pcbx.eth";
+export const ROOT_NAME = "fabswarm.eth";
 export const K = {
-  manufacturers: "eth.pcbx.manufacturers",
-  rules: "eth.pcbx.pcb.rules",
-  ratecard: "eth.pcbx.pcb.ratecard",
-  payee: "eth.pcbx.hedera-account",
+  manufacturers: "eth.fabswarm.manufacturers",
+  rules: "eth.fabswarm.pcb.rules",
+  ratecard: "eth.fabswarm.pcb.ratecard",
+  payee: "eth.fabswarm.hedera-account",
   endpoint: "agent-endpoint[web]",
-  library: "eth.pcbx.library",
+  library: "eth.fabswarm.library",
 } as const;
 
 const text = new TextDecoder();
@@ -333,7 +333,7 @@ export async function doctor(ctx: KitCtx): Promise<{ ok: boolean; checks: Check[
     try {
       await get(`${api}/health`);
     } catch (e) {
-      return fail(`API at ${api} is not healthy: ${errMsg(e)}`, "Start the API (pnpm -F @pcbx/api start) or set PCBX_API_URL.");
+      return fail(`API at ${api} is not healthy: ${errMsg(e)}`, "Start the API (pnpm -F @fabswarm/api start) or set PCBX_API_URL.");
     }
     return `API at ${api} answers /health`;
   });
@@ -391,9 +391,9 @@ export async function doctor(ctx: KitCtx): Promise<{ ok: boolean; checks: Check[
   }
   await run("verifier", async () => {
     const name = VERIFIER_NAME;
-    const price = await ctx.ports.registry.getText(name, "eth.pcbx.verifier.price");
+    const price = await ctx.ports.registry.getText(name, "eth.fabswarm.verifier.price");
     const payee = await ctx.ports.registry.getText(name, K.payee);
-    if (!price || !payee) return fail(`${name} is missing its price or payee record`, "The verifier's operator must publish eth.pcbx.verifier.price and eth.pcbx.hedera-account.");
+    if (!price || !payee) return fail(`${name} is missing its price or payee record`, "The verifier's operator must publish eth.fabswarm.verifier.price and eth.fabswarm.hedera-account.");
     const endpoint = await endpointOf(ctx, name).catch((e) => fail(errMsg(e), "The verifier's operator must publish its endpoint."));
     try {
       await get(`${endpoint}/health`);
@@ -405,4 +405,4 @@ export async function doctor(ctx: KitCtx): Promise<{ ok: boolean; checks: Check[
   return { ok: checks.every((c) => c.ok), checks };
 }
 
-export const VERIFIER_NAME = "verifier.pcbx.eth";
+export const VERIFIER_NAME = "verifier.fabswarm.eth";

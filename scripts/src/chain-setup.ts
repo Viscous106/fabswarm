@@ -7,9 +7,9 @@
 // one port unit is 10^10 wei on the wire and in the contract, so amounts are tinybar-sized and the website's HBAR amounts read
 // right; the balances are anvil ETH. `hedera` units do not work on anvil: it cannot split weibars from tinybars).
 import { readFileSync } from "node:fs";
-import { unitsByName, type Units } from "@pcbx/adapter-evm";
-import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, testClients } from "@pcbx/adapter-evm/testing";
-import type { Address } from "@pcbx/core";
+import { unitsByName, type Units } from "@fabswarm/adapter-evm";
+import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, testClients } from "@fabswarm/adapter-evm/testing";
+import type { Address } from "@fabswarm/core";
 import { privateKeyToAccount } from "viem/accounts";
 import { parseActors, parseEnv, type Actor, type ActorId } from "./keys.ts";
 
@@ -65,7 +65,7 @@ if (import.meta.main) {
   }
   try {
     const env = { ...parseEnv(readFileSync(envFile, "utf8")), ...(process.env as Record<string, string>) };
-    const actors = parseActors(env, env.PCBX_ROOT_NAME ?? "pcbx.eth");
+    const actors = parseActors(env, env.PCBX_ROOT_NAME ?? "fabswarm.eth");
     // progress goes to stderr so stdout carries only the two assignments the shell script reads
     const r = await chainSetup({ rpcUrl, actors, units, log: (l) => console.error(l) });
     console.log(`PCBX_JOBBOARD_ADDRESS=${r.contract}`);

@@ -10,7 +10,7 @@
 //     board's event stream has none (balances prove the movement instead);
 //   - seq: contiguous 1, 2, 3... locally; block * 10^7 + log index on chain (increasing, not contiguous);
 //   - event data: on chain each event also carries data.txRef (for explorer links).
-import { commitment, type Address, type BoardEvent, type Hex, type JobBoardPort } from "@pcbx/core";
+import { commitment, type Address, type BoardEvent, type Hex, type JobBoardPort } from "@fabswarm/core";
 import { describe, expect, test } from "vitest";
 
 export const CLIENT: Address = "0x00000000000000000000000000000000000000c1";

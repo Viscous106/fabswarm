@@ -5,10 +5,10 @@
 // Reveals and verifications go first: a long design must never make a deadline slip. A designer only ever pays for a
 // board its own local `verify` already passed, so the fee is not wasted on a layout that will fail.
 import { join } from "node:path";
-import * as agentKit from "@pcbx/agent-kit";
-import type { KitCtx } from "@pcbx/agent-kit";
-import type { Address, Draft, JobView, Report, Rules } from "@pcbx/core";
-import type { RunOptions, RunResult } from "@pcbx/pipeline-client";
+import * as agentKit from "@fabswarm/agent-kit";
+import type { KitCtx } from "@fabswarm/agent-kit";
+import type { Address, Draft, JobView, Report, Rules } from "@fabswarm/core";
+import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
 import type { LlmConfig } from "./llm.ts";
 import { designOnce, type Designed, type DesignOptions, type Strategy } from "./strategies.ts";
 

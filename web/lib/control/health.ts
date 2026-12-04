@@ -1,6 +1,6 @@
 // Is the stack up? One short GET /health per service, in parallel, from the server (never the browser).
 // Designers have no port, so they are shown by the last thing they did on the board.
-import type { BoardEvent } from "@pcbx/core";
+import type { BoardEvent } from "@fabswarm/core";
 import { verifierName } from "../keys.ts";
 import { describeName, type NameBook } from "../names.ts";
 

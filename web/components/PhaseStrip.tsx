@@ -1,4 +1,4 @@
-import type { JobView } from "@pcbx/core";
+import type { JobView } from "@fabswarm/core";
 import { formatUtc } from "../lib/format.ts";
 import { phases } from "../lib/phases.ts";
 

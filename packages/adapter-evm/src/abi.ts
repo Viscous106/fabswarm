@@ -1,6 +1,6 @@
 // The JobBoard ABI, copied from the forge artifact (contracts/out/JobBoard.sol/JobBoard.json) so viem can type the
 // calls. test/abi.test.ts fails if it drifts from the compiled contract; after changing JobBoard.sol run
-//   (cd contracts && forge build) && pnpm -F @pcbx/adapter-evm gen:abi
+//   (cd contracts && forge build) && pnpm -F @fabswarm/adapter-evm gen:abi
 export const jobBoardAbi = [
   {
     "type": "constructor",

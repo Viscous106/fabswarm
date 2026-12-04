@@ -2,8 +2,8 @@
 // LOCAL anvil (EvmJobBoard) and every payment is a native transfer on that chain (ChainPayments /
 // ChainPaymentVerifier). Files and the registry stay on the in-process local API. See chainMarket.ts for the wiring.
 //
-//   pnpm -F @pcbx/e2e test                 the chain wiring with a fake pipeline (needs forge, anvil, solc; no Docker)
-//   PCBX_DOCKER=1 pnpm -F @pcbx/e2e test   also the whole cycle with the REAL pipeline image for every KiCad step
+//   pnpm -F @fabswarm/e2e test                 the chain wiring with a fake pipeline (needs forge, anvil, solc; no Docker)
+//   PCBX_DOCKER=1 pnpm -F @fabswarm/e2e test   also the whole cycle with the REAL pipeline image for every KiCad step
 //
 // Money is checked ON THE CHAIN, in wei, exactly: start - value sent + value received - gas, where gas is
 // sum(gasUsed * effectiveGasPrice) over the receipts of every transaction the account sent. Gas is not zeroed
@@ -14,18 +14,18 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import { paymentMemo } from "@pcbx/adapter-evm";
-import { commitLayout, getQuotes, jobFingerprint, payAndPrint, postJob, requestVerification, revealLayout, type KitCtx } from "@pcbx/agent-kit";
+import { paymentMemo } from "@fabswarm/adapter-evm";
+import { commitLayout, getQuotes, jobFingerprint, payAndPrint, postJob, requestVerification, revealLayout, type KitCtx } from "@fabswarm/agent-kit";
 import {
   canonicalBytes, Draft, orderOf, price, RateCard, Report, RemoteError, Rules,
   type Address, type Hex, type PaymentRequirements,
-} from "@pcbx/core";
-import { designOnce, type Strategy } from "@pcbx/designers";
-import { runPipeline, type RunOptions, type RunResult } from "@pcbx/pipeline-client";
+} from "@fabswarm/core";
+import { designOnce, type Strategy } from "@fabswarm/designers";
+import { runPipeline, type RunOptions, type RunResult } from "@fabswarm/pipeline-client";
 import { createHash } from "node:crypto";
 import { buildContracts, chainMarket, cleanupTmp, START, tmp, U, type ChainMarket, type RunPipeline } from "./chainMarket.ts";
 
-const IMAGE = process.env.PCBX_PIPELINE_IMAGE ?? "pcbx-pipeline:dev";
+const IMAGE = process.env.PCBX_PIPELINE_IMAGE ?? "fabswarm-pipeline:dev";
 const BOUNTY = 300_000_000;
 const FEE = 10_000_000;
 const DURATIONS = { commitMin: 1, revealMin: 1, scoreMin: 1 };
@@ -76,7 +76,7 @@ const FAKE_FEATURES: Record<DesignerId, Report["features"]> = {
 };
 
 function fakeLayout(id: DesignerId): string {
-  const p = join(tmp(`pcbx-chain-layout-${id}-`), "board.kicad_pcb");
+  const p = join(tmp(`fabswarm-chain-layout-${id}-`), "board.kicad_pcb");
   writeFileSync(p, `(kicad_pcb (fake ${id}) features=${JSON.stringify(FAKE_FEATURES[id])})`);
   return p;
 }
@@ -109,7 +109,7 @@ function scriptedLlm(): typeof fetch {
 type Design = (d: { id: DesignerId; strategy: Strategy }, draft: Draft, rules: Rules, jobId: number) => Promise<{ layoutPath: string; areaMm2: number }>;
 
 async function draftFor(m: ChainMarket): Promise<Draft> {
-  const library = (await m.registry.getText("pcbx.eth", "eth.pcbx.library")) as Hex;
+  const library = (await m.registry.getText("fabswarm.eth", "eth.fabswarm.library")) as Hex;
   return Draft.parse({
     v: 1, title: "Sensor breakout", library,
     parts: [{ ref: "J1", fp: "PinHeader_1x04_P2.54" }, { ref: "R1", fp: "R_1206" }, { ref: "D1", fp: "LED_1206" }],
@@ -180,34 +180,34 @@ async function runChainCycle(m: ChainMarket, design: Design, o: { parallelVerify
   // ---- quotes: the sim is the cheapest and is refused with AMOUNT before any transaction to it exists
   const won = job.scores.find((s) => s.designer === winner)!;
   const winnerReport = Report.parse(JSON.parse(new TextDecoder().decode(await m.files.get(won.reportHash))));
-  const card = async (name: string) => RateCard.parse(JSON.parse((await m.registry.getText(name, "eth.pcbx.pcb.ratecard"))!));
+  const card = async (name: string) => RateCard.parse(JSON.parse((await m.registry.getText(name, "eth.fabswarm.pcb.ratecard"))!));
   // The order is the job's own draft and the rules its rules file, both fetched by hash, as the client agent does.
   const ctx = {
     order: orderOf(Draft.parse(JSON.parse(new TextDecoder().decode(await m.files.get(job.draftHash))))),
     rules: Rules.parse(JSON.parse(new TextDecoder().decode(await m.files.get(job.rulesHash)))),
   };
-  const MILL_PRICE = price(await card("mill.pcbx.eth"), winnerReport.features, ctx).total;
-  const SIM_HONEST = price(await card("sim.pcbx.eth"), winnerReport.features, ctx).total;
+  const MILL_PRICE = price(await card("mill.fabswarm.eth"), winnerReport.features, ctx).total;
+  const SIM_HONEST = price(await card("sim.fabswarm.eth"), winnerReport.features, ctx).total;
   const quotes = await getQuotes(client, jobId);
   const q = (name: string) => quotes.find((x) => x.manufacturer === name)!;
-  expect(q("mill.pcbx.eth").verdict).toMatchObject({ ok: true, expected: MILL_PRICE });
-  expect(q("sim.pcbx.eth").verdict).toMatchObject({ ok: false, reasons: ["AMOUNT"], expected: SIM_HONEST });
-  expect(q("sim.pcbx.eth").amount).toBe(String(Math.round(SIM_HONEST * 1.4)));
-  expect(Number(q("sim.pcbx.eth").amount)).toBeLessThan(Number(q("mill.pcbx.eth").amount));
-  expect(q("mill.pcbx.eth").req?.payTo).toBe(lower(by("mill").address));
+  expect(q("mill.fabswarm.eth").verdict).toMatchObject({ ok: true, expected: MILL_PRICE });
+  expect(q("sim.fabswarm.eth").verdict).toMatchObject({ ok: false, reasons: ["AMOUNT"], expected: SIM_HONEST });
+  expect(q("sim.fabswarm.eth").amount).toBe(String(Math.round(SIM_HONEST * 1.4)));
+  expect(Number(q("sim.fabswarm.eth").amount)).toBeLessThan(Number(q("mill.fabswarm.eth").amount));
+  expect(q("mill.fabswarm.eth").req?.payTo).toBe(lower(by("mill").address));
   // SWAP GAP (reported): the signed QuoteLog is posted to the local API, which checks the job on ITS OWN (local) board,
   // where this chain job does not exist. The kit keeps going and records why.
-  for (const name of ["mill.pcbx.eth", "sim.pcbx.eth"]) {
+  for (const name of ["mill.fabswarm.eth", "sim.fabswarm.eth"]) {
     expect(q(name).logTx, name).toBeUndefined();
     expect(q(name).logError, name).toMatch(/NO_JOB/);
   }
   const toSim = (txs: { from: string; to: string | null }[]) => txs.filter((t) => t.to === lower(by("sim").address) || t.from === lower(by("sim").address));
   expect(toSim(await m.history()), "no transaction to the sim before it was refused").toEqual([]);
-  await expect(payAndPrint(client, jobId, "sim.pcbx.eth")).rejects.toThrow(/unverified quote/);
+  await expect(payAndPrint(client, jobId, "sim.fabswarm.eth")).rejects.toThrow(/unverified quote/);
   expect(toSim(await m.history()), "no transaction to the sim after it was refused").toEqual([]);
 
   // ---- pay the honest mill (②) on chain; it marks printing on chain, exports, and marks done on chain
-  const bought = await payAndPrint(client, jobId, "mill.pcbx.eth");
+  const bought = await payAndPrint(client, jobId, "mill.fabswarm.eth");
   expect(bought.amount).toBe(MILL_PRICE);
   expect(bought.paymentRef).toMatch(HASH);
   expect(bought.transactionId).toBe(bought.paymentRef);
@@ -291,7 +291,7 @@ async function runChainCycle(m: ChainMarket, design: Design, o: { parallelVerify
   const gwei = (w: bigint) => `${Number(w) / 1e9} gwei`;
   console.log(
     `chain e2e: areas ${job.scores.map((x) => `${x.areaMm2}mm2`).join(", ")}; winner ${won.areaMm2}mm2; mill ${MILL_PRICE} paid in ${bought.paymentRef.slice(0, 10)}; ` +
-      `sim quoted ${q("sim.pcbx.eth").amount} (honest ${SIM_HONEST}) refused; ${txs.length} txs; gas client ${gwei(fees("client"))}, verifier ${gwei(fees("verifier"))}, mill ${gwei(fees("mill"))}`,
+      `sim quoted ${q("sim.fabswarm.eth").amount} (honest ${SIM_HONEST}) refused; ${txs.length} txs; gas client ${gwei(fees("client"))}, verifier ${gwei(fees("verifier"))}, mill ${gwei(fees("mill"))}`,
   );
 }
 
@@ -305,7 +305,7 @@ describe("the market on a local EVM chain (fake pipeline, no Docker)", () => {
   });
 
   test("posts, competes, verifies, refuses the cheater, pays the mill and prints, with every wei on chain accounted for", async () => {
-    m = await chainMarket({ runPipeline: fakePipeline(), image: "pcbx-pipeline:test" });
+    m = await chainMarket({ runPipeline: fakePipeline(), image: "fabswarm-pipeline:test" });
     await runChainCycle(m, async (d) => ({ layoutPath: fakeLayout(d.id), areaMm2: FAKE_FEATURES[d.id].areaMm2 }), { parallelVerify: true });
   });
 });
@@ -326,7 +326,7 @@ describe("deadline races that exist only on the chain (fake pipeline, no Docker)
   }
 
   test("a commit sent when the board says Commit, one block before the deadline, is refused (COMMIT_CLOSED) and costs nothing", async () => {
-    m = await chainMarket({ runPipeline: fakePipeline(), image: "pcbx-pipeline:test" });
+    m = await chainMarket({ runPipeline: fakePipeline(), image: "fabswarm-pipeline:test" });
     const { jobId, commitDl } = await postedJob(m);
     await m.setTime(commitDl - 1);
     expect((await m.reader.getJob(jobId)).state, "the view, from the latest block, still says Commit").toBe("Commit");
@@ -347,7 +347,7 @@ describe("deadline races that exist only on the chain (fake pipeline, no Docker)
   // the score deadline used to pay the fee and then be refused SCORE_CLOSED (the fee lost). The verifier now refuses to
   // QUOTE inside its safety margin (default 20 s), so nothing is charged. Found by the first version of this test.
   test.each([1, 2])("a designer who asks the verifier %i block(s) before the score deadline is refused BEFORE any fee is taken", async (early) => {
-    m = await chainMarket({ runPipeline: fakePipeline(), image: "pcbx-pipeline:test" });
+    m = await chainMarket({ runPipeline: fakePipeline(), image: "fabswarm-pipeline:test" });
     const { jobId, commitDl, scoreDl } = await postedJob(m);
     const d1 = m.ctxOf("d1");
     await commitLayout(d1, jobId, fakeLayout("d1"));
@@ -376,7 +376,7 @@ describe.skipIf(!process.env.PCBX_DOCKER)("the market on a local EVM chain with 
     m = await chainMarket({ runPipeline, image: IMAGE });
     const market = m;
     await runChainCycle(market, async (d, draft, rules, jobId) => {
-      const r = await designOnce(d.strategy, draft, rules, tmp(`pcbx-chain-${d.id}-work-`), {
+      const r = await designOnce(d.strategy, draft, rules, tmp(`fabswarm-chain-${d.id}-work-`), {
         runPipeline, image: IMAGE, jobId, designer: market.by(d.id).address, llm: { baseUrl: "http://llm.test/v1", model: "scripted", fetch: scriptedLlm() },
       });
       expect(r, `${d.id} (${d.strategy}) found a passing layout`).not.toBeNull();

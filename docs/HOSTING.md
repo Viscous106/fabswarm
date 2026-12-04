@@ -17,7 +17,7 @@ visitor -> Render (website, free)  -> tunnel -> laptop: API :8790 (files + index
    - stable: a Cloudflare named tunnel on a domain whose DNS is in Cloudflare.
 3. Render dashboard: New -> Blueprint -> pick this repo (it reads `render.yaml`). Set `PCBX_API_URL` and `PCBX_PUBLIC_API_URL` to the tunnel
    URL (https, no trailing slash). Deploy.
-4. Open the Render URL. `/jobs`, `/flow` and `/m/mill.pcbx.eth` should show the live chain-mode data. If the site shows the "API problem"
+4. Open the Render URL. `/jobs`, `/flow` and `/m/mill.fabswarm.eth` should show the live chain-mode data. If the site shows the "API problem"
    banner, the tunnel is down or the URL is wrong.
 5. If the tunnel URL changes, update the two variables in Render and redeploy (or restart) the service.
 

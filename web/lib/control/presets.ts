@@ -1,7 +1,7 @@
 // The drafts the owner can post with one click. Each uses only footprints of the pinned library
 // (pipeline/library/manifest.json, mirrored by core's LIBRARY_FOOTPRINTS), and the tests check that every one passes
 // core's Draft schema. Lengths are hundredths of a millimetre (6000 = 60 mm).
-import { DEFAULT_ORDER, Draft, type Hex, type Order } from "@pcbx/core";
+import { DEFAULT_ORDER, Draft, type Hex, type Order } from "@fabswarm/core";
 
 export interface Preset {
   id: string;

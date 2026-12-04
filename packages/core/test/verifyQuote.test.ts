@@ -12,7 +12,7 @@ const simCard: RateCard = { v: 1, base: 30_000_000, perCm2: 1_000_000, perHole: 
 const a1: Rules = { v: 1, layers: 1, minTrack: 40, minClearance: 40, minDrill: 80, edgeClearance: 100, maxWidth: 10000, maxHeight: 7500 };
 const report: Report = {
   v: 1, jobId: 7, designer: "0x000000000000000000000000000000000000dead",
-  layoutHash: H("11"), draftHash: H("22"), rulesHash: H("33"), image: "pcbx-pipeline:dev",
+  layoutHash: H("11"), draftHash: H("22"), rulesHash: H("33"), image: "fabswarm-pipeline:dev",
   checks: { parts: true, geometry: true, nets: true, drcErrors: 0, unconnected: 0, outline: true, layers: true },
   features: { areaMm2: 812, width: 3400, height: 2390, holes: 14, layers: 1 },
   pass: true,

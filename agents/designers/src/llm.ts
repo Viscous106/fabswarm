@@ -5,7 +5,7 @@
 // The model never touches a layout file: it only fills in the placement format `pcbpipe build` reads, so whatever it
 // says, the board that gets checked is made by the pinned pipeline from the pinned library.
 import { z } from "zod";
-import type { Draft, Rules } from "@pcbx/core";
+import type { Draft, Rules } from "@fabswarm/core";
 
 export const MAX_TRIES = 3;
 

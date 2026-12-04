@@ -3,7 +3,7 @@
 // is trusted: callers hash-check what they fetch by hash. A failed connection, and any non-2xx answer except the
 // API's own 404 { code } ("not there"), become ApiUnavailable, so a page can say what went wrong instead of crashing.
 // That includes another program answering at PCBX_API_URL (it does not send the API's { code }).
-import { HttpJobBoard, HttpRegistry, RemoteError, type BoardEvent, type JobView, type RegistryPort } from "@pcbx/core";
+import { HttpJobBoard, HttpRegistry, RemoteError, type BoardEvent, type JobView, type RegistryPort } from "@fabswarm/core";
 
 export interface ApiConfig {
   apiUrl: string;

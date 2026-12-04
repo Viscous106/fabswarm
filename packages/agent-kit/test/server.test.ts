@@ -83,14 +83,14 @@ describe("tool calls end to end (client <-> server in memory)", () => {
     const q = await call("get_quotes", { jobId });
     expect(q.isError).toBe(false);
     const quotes = q.json() as { manufacturer: string; amount: string; verdict: { ok: boolean; reasons: string[] } }[];
-    expect(quotes.map((x) => [x.manufacturer, x.verdict.ok, x.verdict.reasons])).toEqual([["mill.pcbx.eth", true, []], ["sim.pcbx.eth", false, ["AMOUNT"]]]);
+    expect(quotes.map((x) => [x.manufacturer, x.verdict.ok, x.verdict.reasons])).toEqual([["mill.fabswarm.eth", true, []], ["sim.fabswarm.eth", false, ["AMOUNT"]]]);
 
-    const refused = await call("pay_and_print", { jobId, manufacturer: "sim.pcbx.eth" });
+    const refused = await call("pay_and_print", { jobId, manufacturer: "sim.fabswarm.eth" });
     expect(refused.isError).toBe(true);
     expect(refused.text).toMatch(/unverified quote/);
     expect(s.transfers()).toBe(0);
 
-    const paid = await call("pay_and_print", { jobId, manufacturer: "mill.pcbx.eth" });
+    const paid = await call("pay_and_print", { jobId, manufacturer: "mill.fabswarm.eth" });
     expect(paid.isError, paid.text).toBe(false);
     expect(paid.json()).toMatchObject({ amount: MILL_PRICE, status: "printing" });
     expect(s.transfers()).toBe(1);
@@ -105,7 +105,7 @@ describe("tool calls end to end (client <-> server in memory)", () => {
     const s = await setup();
     const { jobId } = await s.finalizedJob();
     const { call } = await connect(s.ctx(KEY_CLIENT, { policy: { maxPerBoard: 10_000_000 } }));
-    const r = await call("pay_and_print", { jobId, manufacturer: "mill.pcbx.eth" });
+    const r = await call("pay_and_print", { jobId, manufacturer: "mill.fabswarm.eth" });
     expect(r.isError).toBe(true);
     expect(r.text).toMatch(/ask the human/);
   });

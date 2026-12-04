@@ -3,7 +3,7 @@
 // used to pick its nonce from eth_getTransactionCount("pending") on its own, so two sends from the same key at the same
 // moment got the same nonce: one was refused by the node ("nonce too low") and surfaced as RPC_ERROR (502), which the
 // kit must treat as "the payment may have been made" and block on a human.
-import { commitment, type Hex, type PaymentRequirements } from "@pcbx/core";
+import { commitment, type Hex, type PaymentRequirements } from "@fabswarm/core";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { oneAtATime } from "../src/clients.ts";

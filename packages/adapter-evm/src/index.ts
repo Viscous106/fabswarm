@@ -1,4 +1,4 @@
-// @pcbx/adapter-evm: the phase-2 adapters over an EVM chain. Hedera's EVM is reached the same way as any other
+// @fabswarm/adapter-evm: the phase-2 adapters over an EVM chain. Hedera's EVM is reached the same way as any other
 // chain (a JSON-RPC URL); Hedera specifics are configuration: chain id 296, the Hashio URL, tinybar units.
 export { jobBoardAbi } from "./abi.ts";
 export { chainFor, makeClients, type ChainConfig, type Clients } from "./clients.ts";

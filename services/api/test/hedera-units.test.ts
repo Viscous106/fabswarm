@@ -2,8 +2,8 @@
 // contract sees tinybars (1 per unit) in events and storage. Anvil cannot model that (every anvil run is symmetric), so a
 // swapped conversion (fromRpcValue on a contract amount, or the reverse) passes every anvil test and breaks only on Hedera,
 // after real HBAR is in the contract. These tests decode MOCKED asymmetric values with HEDERA_UNITS.
-import { HEDERA_UNITS, jobBoardAbi } from "@pcbx/adapter-evm";
-import { canonicalBytes } from "@pcbx/core";
+import { HEDERA_UNITS, jobBoardAbi } from "@fabswarm/adapter-evm";
+import { canonicalBytes } from "@fabswarm/core";
 import { encodeAbiParameters, encodeEventTopics, toHex, type Address, type Hex } from "viem";
 import { describe, expect, test } from "vitest";
 import { deriveItems, type ChainLog, type MemoTransfer } from "../src/chain/derive.ts";

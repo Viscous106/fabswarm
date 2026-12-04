@@ -3,8 +3,8 @@
 //   each -> pay the cheapest quote that VERIFIED -> follow the print to Done.
 // It goes through the kit only (the deps are the kit's client functions), so the budget guard and "never pay an
 // unverified quote" apply exactly as they do to an agent. One run at a time. Every step is kept for the page.
-import type { PrintPurchase, QuoteEntry } from "@pcbx/agent-kit";
-import type { JobView } from "@pcbx/core";
+import type { PrintPurchase, QuoteEntry } from "@fabswarm/agent-kit";
+import type { JobView } from "@fabswarm/core";
 import { formatHbar } from "../money.ts";
 import { chooseQuote, summarizeQuotes } from "./quoteTable.ts";
 

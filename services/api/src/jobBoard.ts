@@ -3,7 +3,7 @@
 //   commit before commitDl · reveal in [commitDl, revealDl) matching the commitment · verifier scores before
 //   scoreDl · smallest passing area wins (tie → earlier reveal) · finalize pays escrow → winner · refund
 //   returns it when nothing passed · print events only after finalize.
-import { commitment, type Address, type BoardEvent, type Hex, type JobBoardPort, type JobState, type JobView } from "@pcbx/core";
+import { commitment, type Address, type BoardEvent, type Hex, type JobBoardPort, type JobState, type JobView } from "@fabswarm/core";
 import { tx, type Db } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { appendEvent, eventsSince } from "./events.ts";

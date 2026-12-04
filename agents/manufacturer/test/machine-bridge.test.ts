@@ -1,14 +1,14 @@
-// The bridge connects a machine whose progress callback is fixed at construction (like @pcbx/machine's GrblMachine) to the
+// The bridge connects a machine whose progress callback is fixed at construction (like @fabswarm/machine's GrblMachine) to the
 // per-print context the manufacturer passes. It works for any such machine; the test uses the real GrblMachine on a fake port
 // and a fake camera only because that is the machine package that exists.
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { decodeHeader, encodeHeader, hashBytes, HEADERS, LedgerVerifier, type PaymentRequired } from "@pcbx/core";
-import { MemoryClaims } from "@pcbx/core/server";
-import { GrblMachine, parseMachineConfig, type ArmPort, type CommandRunner } from "@pcbx/machine";
-import { FakeGrbl } from "@pcbx/machine/testing";
+import { decodeHeader, encodeHeader, hashBytes, HEADERS, LedgerVerifier, type PaymentRequired } from "@fabswarm/core";
+import { MemoryClaims } from "@fabswarm/core/server";
+import { GrblMachine, parseMachineConfig, type ArmPort, type CommandRunner } from "@fabswarm/machine";
+import { FakeGrbl } from "@fabswarm/machine/testing";
 import { createManufacturer, type Machine, type MachineProgress } from "../src/app.ts";
 import { PrintJournal } from "../src/journal.ts";
 import { progressBridge } from "../src/machine-bridge.ts";
@@ -20,7 +20,7 @@ const GOOD = ["G21", "G90", "S10000", "G0 Z2", "M3", "G0 X10 Y10", "G1 Z-0.05 F1
 const armed: ArmPort = { check: async () => ({ armed: true, reason: "armed", ageMs: 1 }), waitUntilArmed: async () => {} };
 let tmp: string;
 beforeAll(async () => {
-  tmp = await mkdtemp(join(tmpdir(), "pcbx-bridge-"));
+  tmp = await mkdtemp(join(tmpdir(), "fabswarm-bridge-"));
 });
 afterAll(async () => {
   await rm(tmp, { recursive: true, force: true });

@@ -1,7 +1,7 @@
 // Server side of the 402 payment flow, for the verifier (POST /verify) and the manufacturers (POST /print).
 // Same header names, encoding and settlement rule as x402 v2: the resource is delivered, and the payment
 // consumed, only when the handler succeeds. In phase 1 the PaymentVerifierPort is the local ledger; in
-// phase 2 the x402 facilitator. Imported as "@pcbx/core/server" so browser code never pulls in Hono.
+// phase 2 the x402 facilitator. Imported as "@fabswarm/core/server" so browser code never pulls in Hono.
 //
 //   no PAYMENT-SIGNATURE         → 402 + PAYMENT-REQUIRED { x402Version: 2, resource, accepts: [req] }
 //   signature the verifier likes → handler runs; on 2xx/3xx the payment is consumed and PAYMENT-RESPONSE set

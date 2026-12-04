@@ -27,14 +27,14 @@ const DESIGNER_TOOLS = [
 
 export default function KitPage() {
   const api = config.publicApiUrl;
-  const claudeCode = `claude mcp add --env PCBX_API_URL=${api} --env PCBX_AGENT_KEY=<your-agent-key> --transport stdio pcbx -- npx -y @pcbx/agent-kit`;
+  const claudeCode = `claude mcp add --env PCBX_API_URL=${api} --env PCBX_AGENT_KEY=<your-agent-key> --transport stdio fabswarm -- npx -y @fabswarm/agent-kit`;
   // Written out, not JSON.stringify'd, so the args stay on one line like every MCP config people copy.
   const json = [
     "{",
     '  "mcpServers": {',
-    '    "pcbx": {',
+    '    "fabswarm": {',
     '      "command": "npx",',
-    '      "args": ["-y", "@pcbx/agent-kit"],',
+    '      "args": ["-y", "@fabswarm/agent-kit"],',
     '      "env": {',
     `        "PCBX_API_URL": ${JSON.stringify(api)},`,
     '        "PCBX_AGENT_KEY": "<your-agent-key>"',

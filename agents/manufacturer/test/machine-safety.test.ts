@@ -5,8 +5,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
-import { decodeHeader, encodeHeader, HEADERS, LedgerVerifier, type PaymentRequired } from "@pcbx/core";
-import { MemoryClaims } from "@pcbx/core/server";
+import { decodeHeader, encodeHeader, HEADERS, LedgerVerifier, type PaymentRequired } from "@fabswarm/core";
+import { MemoryClaims } from "@fabswarm/core/server";
 import { createManufacturer, type Machine } from "../src/app.ts";
 import { JournalError, PrintJournal } from "../src/journal.ts";
 import { FakeMachine, PHOTO } from "./fake-machine.ts";
@@ -14,7 +14,7 @@ import { MILL, setup } from "./harness.ts";
 
 let tmp: string;
 beforeAll(async () => {
-  tmp = await mkdtemp(join(tmpdir(), "pcbx-safety-"));
+  tmp = await mkdtemp(join(tmpdir(), "fabswarm-safety-"));
 });
 afterAll(async () => {
   await rm(tmp, { recursive: true, force: true });
