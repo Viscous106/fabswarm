@@ -4,6 +4,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { formatHbar } from "../../lib/money.ts";
 import { ApiDown } from "../../components/Empty.tsx";
+import { Icon } from "../../components/Icons.tsx";
 import { StateChip } from "../../components/StateChip.tsx";
 import { ActionLog } from "../../components/control/ActionLog.tsx";
 import { AutopilotPanel } from "../../components/control/AutopilotPanel.tsx";
@@ -31,12 +32,13 @@ export default async function ControlPage({ searchParams }: Props) {
   const denied = service.authorizeRead(await headers());
   if (denied) {
     return (
-      <>
+      <div className="page wrap">
         <header className="page__head">
-          <h1 className="title">Control</h1>
+          <p className="eyebrow">Control panel</p>
+          <h1 className="title">Drive the market</h1>
         </header>
         <DisabledNotice reason={denied.code} />
-      </>
+      </div>
     );
   }
 
@@ -54,17 +56,25 @@ export default async function ControlPage({ searchParams }: Props) {
 
   const watching = jobId !== null || run !== null;
   return (
-    <>
+    <div className="page wrap">
       <header className="page__head">
-        <h1 className="title">Control</h1>
-        <p className="lede">
+        <p className="eyebrow enter" style={{ ["--i" as string]: 0 }}>
+          Control panel
+        </p>
+        <h1 className="title enter" style={{ ["--i" as string]: 1 }}>
+          Drive the market
+        </h1>
+        <p className="lede enter" style={{ ["--i" as string]: 2 }}>
           Drive the whole market from here: post a job, watch the designers, finalize, compare quotes against each manufacturer&apos;s own rate card, pay one that verifies, and see the print finish.
           Every step uses the agent kit&apos;s client functions, on the server, under its spending budget.
         </p>
-        <p className="small muted">
-          Local only. It moves demo ledger funds with the client key from the env file, which never leaves the server.{" "}
-          <Link href="/stack">How the pieces fit</Link>
-        </p>
+        <div className="demo-note enter" style={{ ["--i" as string]: 3 }}>
+          <Icon name="info" />
+          <p>
+            <strong>Local only.</strong> It moves demo ledger funds with the client key from the env file, which never leaves the server.{" "}
+            <Link href="/stack">How the pieces fit</Link>
+          </p>
+        </div>
       </header>
 
       {overview.down ? (
@@ -97,7 +107,9 @@ export default async function ControlPage({ searchParams }: Props) {
           csrf={csrf} presets={PRESETS} policy={snap.policy} action={postJobAction} autopilotAction={autopilotStartAction}
           title="Post a job" busy={busy}
         />
-        <dl className="ctl-budget" aria-label="The kit's budget">
+        <aside className="summary" aria-labelledby="budget-h">
+        <h2 id="budget-h">Budget</h2>
+        <dl className="ctl-budget">
           <div className="facts__item">
             <dt className="facts__label">Client</dt>
             <dd className="mono" title={snap.clientAddress}>
@@ -127,6 +139,8 @@ export default async function ControlPage({ searchParams }: Props) {
             </div>
           ) : null}
         </dl>
+        <p className="small muted ctl-budget__note">The kit&apos;s own limits. Every payment is checked against them on the server, whatever is clicked here.</p>
+        </aside>
       </section>
               </Fragment>
             );
@@ -172,6 +186,6 @@ export default async function ControlPage({ searchParams }: Props) {
       )}
 
       <ActionLog entries={service.log()} />
-    </>
+    </div>
   );
 }

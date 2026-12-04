@@ -38,9 +38,13 @@ export function PostJobForm({
   const [minutes, setMinutes] = useState("1");
   return (
     <form className="ctl-form" action={runPost} onSubmit={submit} aria-labelledby="post-heading">
-      <h2 className="heading" id="post-heading">
+      <h2 className="panel-title" id="post-heading">
+        <span className="step-num" aria-hidden="true">
+          1
+        </span>
         {title}
       </h2>
+      <p className="panel-help">Pick a draft, set the bounty and how long each window stays open.</p>
       <input type="hidden" name="csrf" value={csrf} />
 
       <fieldset className="ctl-presets" aria-describedby={errors.preset ? "err-preset" : undefined}>
