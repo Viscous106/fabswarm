@@ -21,6 +21,9 @@
 # explorer (PCBX_EXPLORER_TX_URL stays unset). The values the autopilot needs go to .env.chain: `make autopilot-chain`.
 # Chain mode also needs Foundry (anvil, forge) and solc on PATH. PCBX_CHAIN_PORT picks anvil's port.
 #
+# PCBX_MILL_MACHINE=marlin|grbl starts the honest mill on a REAL machine instead of --simulate (docs/MILL-RUNBOOK.md): it needs
+# PCBX_MACHINE_CONFIG (the machine's JSON config; see packages/machine/examples/ender3-marlin.json) and optionally PCBX_ARMED_FILE. The
+# serial port is opened only when a paid print starts, and nothing moves until the operator arms it. The cheating sim stays simulated.
 # PCBX_CHAIN_EXTERNAL=1 (`make demo-external`, or `PCBX_CHAIN_EXTERNAL=1 make demo-chain`) is chain mode on a chain that ALREADY exists
 # (Hedera testnet on the day): it spawns no anvil, builds and deploys nothing and funds nobody. It reads PCBX_CHAIN_RPC_URL,
 # PCBX_JOBBOARD_ADDRESS, PCBX_CHAIN_UNITS (native|hedera; scaled only on anvil), PCBX_CHAIN_START_BLOCK (required unless chain 31337)
@@ -189,8 +192,16 @@ else
   PCBX_API_URL="$PCBX_API_URL" node scripts/src/seed.ts
 fi
 
+MILL_ARGS=(--simulate); MILL_ENV=()
+if [ -n "${PCBX_MILL_MACHINE:-}" ]; then
+  case "$PCBX_MILL_MACHINE" in marlin|grbl) ;; *) echo "PCBX_MILL_MACHINE must be marlin or grbl, got '$PCBX_MILL_MACHINE'" >&2; exit 1;; esac
+  { [ -n "${PCBX_MACHINE_CONFIG:-}" ] && [ -f "$PCBX_MACHINE_CONFIG" ]; } || { echo "PCBX_MILL_MACHINE=$PCBX_MILL_MACHINE needs PCBX_MACHINE_CONFIG: the path of the machine's JSON config (packages/machine/examples/ender3-marlin.json is the template)" >&2; exit 1; }
+  MILL_ARGS=(--machine "$PCBX_MILL_MACHINE"); MILL_ENV=(PCBX_MACHINE_CONFIG="$PCBX_MACHINE_CONFIG")
+  [ -z "${PCBX_ARMED_FILE:-}" ] || MILL_ENV+=(PCBX_ARMED_FILE="$PCBX_ARMED_FILE")
+  echo "  the honest mill is a REAL $PCBX_MILL_MACHINE machine (config $PCBX_MACHINE_CONFIG): a paid print waits for the operator to arm it; the sim stays simulated"
+fi
 start verifier PCBX_AGENT_KEY="$PCBX_KEY_VERIFIER" PORT=8788 PCBX_VERIFIER_STATE_FILE="$VERIFIER_STATE" node services/verifier/src/main.ts
-start mill PCBX_AGENT_KEY="$PCBX_KEY_MILL" ${X402_MILL[@]+"${X402_MILL[@]}"} node agents/manufacturer/src/main.ts --name mill.fabswarm.eth --simulate --port 8791
+start mill PCBX_AGENT_KEY="$PCBX_KEY_MILL" ${X402_MILL[@]+"${X402_MILL[@]}"} ${MILL_ENV[@]+"${MILL_ENV[@]}"} node agents/manufacturer/src/main.ts --name mill.fabswarm.eth "${MILL_ARGS[@]}" --port 8791
 start sim PCBX_AGENT_KEY="$PCBX_KEY_SIM" ${X402_SIM[@]+"${X402_SIM[@]}"} node agents/manufacturer/src/main.ts --name sim.fabswarm.eth --simulate --cheat --port 8792
 wait_for http://localhost:8788/health; wait_for http://localhost:8791/health; wait_for http://localhost:8792/health
 

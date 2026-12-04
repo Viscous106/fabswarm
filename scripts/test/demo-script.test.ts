@@ -76,3 +76,19 @@ describe("demo.sh state and hints", () => {
     expect(hint).not.toMatch(/PCBX_API_PORT=\d/);
   });
 });
+
+describe("demo.sh: the mill can be a real machine, the cheater never is", () => {
+  test("PCBX_MILL_MACHINE switches the honest mill from --simulate to --machine, and requires a machine config", () => {
+    expect(code.some((l) => /MILL_ARGS=\(--machine "\$PCBX_MILL_MACHINE"\)/.test(l))).toBe(true);
+    expect(code.some((l) => /PCBX_MACHINE_CONFIG/.test(l) && /needs PCBX_MACHINE_CONFIG/.test(l))).toBe(true);
+    expect(code.some((l) => /^start mill /.test(l) && /"\$\{MILL_ARGS\[@\]\}"/.test(l))).toBe(true);
+    expect(code.some((l) => /^start mill /.test(l) && /\$\{MILL_ENV\[@\]\+/.test(l))).toBe(true);
+  });
+
+  test("the cheating sim always stays --simulate --cheat (a real machine is always honest)", () => {
+    const sim = code.filter((l) => /^start sim /.test(l));
+    expect(sim).toHaveLength(1);
+    expect(sim[0]).toMatch(/--simulate --cheat/);
+    expect(sim[0]).not.toMatch(/MILL_ARGS|--machine/);
+  });
+});
