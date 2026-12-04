@@ -61,3 +61,16 @@ new card must be what resolves. `--send` runs the same simulation
 first and sends nothing if it fails; a re-run skips what already exists. The registration fee is paid in ENS's
 MockUSDC test token, which the script mints. `PCBX_ENS_LIVE=1 pnpm -F @pcbx/scripts test` runs the simulation as a
 test, including two cases that must fail (a tampered value, a missing registration).
+
+## Changing a record: `pnpm ens:publish`
+
+An agent changes one of its own records, signed by its own key (`PCBX_KEY_<AGENT>`), the only key its resolver accepts:
+
+```
+pnpm ens:publish -- mill eth.pcbx.pcb.ratecard @new-card.json           # simulate as the mill: allowed or not
+pnpm ens:publish -- mill eth.pcbx.pcb.ratecard @new-card.json --send    # publish it
+```
+
+Rate cards and rules are checked against core's schemas and written as canonical JSON. The old version stays in the
+history; quotes from then on must name the new block. `pnpm ens:setup -- --send --fund-agents` gives the mill and the
+sim a little Sepolia ETH for this.

@@ -6,6 +6,7 @@
 //                               Resolver, starting from the chain's current state.
 //   pnpm ens:setup -- --send    send it, signed by PCBX_ENS_OPERATOR_KEY (needs a little Sepolia ETH). Re-running
 //                               skips whatever already exists, so an interrupted run can simply be repeated.
+//   ... --send --fund-agents   also tops the mill and the sim up to 0.003 Sepolia ETH, for `pnpm ens:publish`.
 //
 // Env (from .env.local, never printed): PCBX_ENS_OPERATOR_KEY (only for --send), PCBX_ENS_RPC_URL (default publicnode),
 // PCBX_ENS_ROOT (default fabswarm.eth), PCBX_KEY_<ACTOR> (each agent's key; an agent without one is left out).
@@ -144,7 +145,10 @@ async function existing(client: PublicClient, plan: Plan, root: string): Promise
   return { subregistry, rootResolver: await has(plan.rootResolver), rootName, agentResolvers, agentNames };
 }
 
-async function send(client: PublicClient, key: Hex, rpc: string, s: Setup, log: (l: string) => void): Promise<void> {
+const AGENT_GAS_TOPUP = 3_000_000_000_000_000n; // 0.003 ETH
+const AGENT_GAS_FLOOR = 1_000_000_000_000_000n; // 0.001 ETH
+
+async function send(client: PublicClient, key: Hex, rpc: string, s: Setup, log: (l: string) => void, fundAgents: boolean): Promise<void> {
   const account = privateKeyToAccount(key);
   const wallet = createWalletClient({ account, chain: sepolia, transport: http(rpc) });
   const first = await makePlan(s);
@@ -152,7 +156,7 @@ async function send(client: PublicClient, key: Hex, rpc: string, s: Setup, log: 
   const plan = await makePlan(s, skip);
   log(`operator ${account.address}: ${formatEther(await client.getBalance({ address: account.address }))} Sepolia ETH`);
   log("simulating first...");
-  const failures = await simulate(client, account.address, plan, log);
+  const failures = await simulate(client, account.address, plan, log, ownershipFor(plan, s));
   if (failures.length) throw new Error(`the simulation failed, nothing was sent:\n  ${failures.join("\n  ")}`);
   let firstBlock: bigint | null = null;
   const run = async (c: Call) => {
@@ -173,6 +177,16 @@ async function send(client: PublicClient, key: Hex, rpc: string, s: Setup, log: 
     while ((await client.getBlock()).timestamp < commitTime + BigInt(MIN_COMMITMENT_AGE_S) + 1n) await new Promise((r) => setTimeout(r, 5_000));
   }
   for (const c of plan.phases[1]) await run(c);
+  if (fundAgents) {
+    // Gas for the manufacturers' own record changes (pnpm ens:publish): a few setText calls each.
+    for (const a of s.agents.filter((x) => x.id === "mill" || x.id === "sim")) {
+      const have = await client.getBalance({ address: a.address });
+      if (have >= AGENT_GAS_FLOOR) continue;
+      const hash = await wallet.sendTransaction({ to: a.address, value: AGENT_GAS_TOPUP - have });
+      await client.waitForTransactionReceipt({ hash });
+      log(`  funded ${a.id}.${s.root} with ${formatEther(AGENT_GAS_TOPUP - have)} Sepolia ETH (tx ${hash})`);
+    }
+  }
   log(`done. Add to .env.local: PCBX_REGISTRY=ens PCBX_ENS_ROOT=${s.root}${firstBlock !== null ? ` PCBX_ENS_FROM_BLOCK=${firstBlock}` : ""}`);
 }
 
@@ -209,7 +223,7 @@ if (import.meta.main) {
     log(`${root}: ${agents.map((a) => `${a.id}.${root}`).join(", ")}`);
     if (sendIt) {
       if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) throw new Error("--send needs PCBX_ENS_OPERATOR_KEY in .env.local (a funded Sepolia key)");
-      await send(client, key as Hex, rpc, { client, operator: privateKeyToAccount(key as Hex).address, root, agents, seed, secret: keccak256(toHex(crypto.getRandomValues(new Uint8Array(32)))) }, log);
+      await send(client, key as Hex, rpc, { client, operator: privateKeyToAccount(key as Hex).address, root, agents, seed, secret: keccak256(toHex(crypto.getRandomValues(new Uint8Array(32)))) }, log, process.argv.includes("--fund-agents"));
     } else {
       const operator = key && /^0x[0-9a-fA-F]{64}$/.test(key) ? privateKeyToAccount(key as Hex).address : SIM_OPERATOR;
       const s: Setup = { client, operator, root, agents, seed, secret: keccak256(toHex("simulation")) };

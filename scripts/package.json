@@ -14,7 +14,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p . --noEmit",
     "autopilot": "node src/autopilot.ts",
-    "ens:setup": "node src/ens-setup.ts"
+    "ens:setup": "node src/ens-setup.ts",
+    "ens:publish": "node src/ens-publish.ts"
   },
   "dependencies": {
     "@pcbx/adapter-ens": "workspace:*",
