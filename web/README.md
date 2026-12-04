@@ -160,6 +160,43 @@ and carried over to a PCB market. Tokens live at the top of `app/globals.css`.
   hydration mismatch); browsers without them show everything at once. `components/Motion.tsx` only drives the parallax.
   All of it is off under `prefers-reduced-motion`.
 
+## Host it for judging
+
+Decision (HLD assumption A6): the public site runs as `next start` on the same machine as the API and is published
+through a Cloudflare named tunnel. A serverless host (Vercel) would also need a public API and loses the SSE stream on
+idle timeouts; the tunnel keeps one long-running process and needs no open port.
+
+```
+# 1. on the demo machine: the market (API, verifier, manufacturers, designers), as for make demo
+DEMO_NO_WEB=1 make demo
+
+# 2. the PUBLIC site: production build, control panel OFF (leave PCBX_WEB_CONTROLS unset)
+pnpm -F web build
+PCBX_API_URL=http://localhost:8787 PCBX_PUBLIC_API_URL=https://api.<your-domain> PCBX_EXPLORER_TX_URL=https://hashscan.io/testnet/transaction/{tx}   pnpm -F web exec next start -H 127.0.0.1 -p 3000
+
+# 3. publish both through one named tunnel (stable hostnames; a quick tunnel's URL changes on every restart)
+cloudflared tunnel login
+cloudflared tunnel create fabswarm
+cloudflared tunnel route dns fabswarm www.<your-domain>
+cloudflared tunnel route dns fabswarm api.<your-domain>
+cloudflared tunnel run --url http://localhost:3000 fabswarm   # or an ingress file mapping www -> :3000, api -> :8787
+```
+
+- **The control panel stays OFF on the public site.** Never set `PCBX_WEB_CONTROLS=1` on an instance a tunnel points
+  at. To drive the demo, run a second instance with the panel on, bound to loopback only:
+  `PCBX_WEB_CONTROLS=1 pnpm -F web exec next dev -H 127.0.0.1 -p 3100`. Even if it were tunnelled, every request
+  through a tunnel carries `x-forwarded-for` and is refused by the guard, but do not rely on that.
+- `PCBX_PUBLIC_API_URL` is what visitors' browsers and shells use for file links and the copyable `verify` command, so it
+  must be the public API hostname, not localhost.
+- **Tunnelling the API exposes its write routes too.** `make demo` starts the API with `PCBX_DEV_FAUCET=1`, so anyone
+  who reaches `api.<your-domain>` can mint local-ledger demo HBAR and post jobs with it (phase-1 demo money only, but it
+  can fill the board with junk). Keep `PCBX_OPERATOR_TOKEN` a long random value (it allows registry writes), and if
+  spam becomes a problem, publish only `www` and leave `PCBX_PUBLIC_API_URL` unset: the site still works, only the
+  file links and the copyable `verify` command then point at localhost.
+- Health: `curl https://www.<your-domain>/stack` (adapters and controls state) and `curl https://api.<your-domain>/health`.
+  The site must stay up through judging (about 10 Dec): run the three commands under a process manager (pm2, NSSM on
+  Windows) so a reboot brings them back.
+
 ## Notes and limits
 
 - **No client-side copy of the data.** Each SSE event only calls `router.refresh()`, so what is on screen is what the API says.
