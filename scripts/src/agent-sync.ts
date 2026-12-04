@@ -21,6 +21,9 @@
 import { spawnSync } from "node:child_process";
 
 export const REPO = process.env.PCBX_SYNC_REPO ?? "Viscous106/agentic-markets";
+// The channel is issue #23. Fixing the number avoids discovery entirely: GitHub's issue listing can lag a just-created
+// issue, and a second agent discovering in that window would open a duplicate (it happened once: #24, closed).
+export const ISSUE = Number(process.env.PCBX_SYNC_ISSUE ?? (REPO === "Viscous106/agentic-markets" ? 23 : 0)) || null;
 export const LABEL = "agent-sync";
 export const TITLE = "Agent sync: the coding agents' coordination channel (machine-readable, see CLAUDE.md)";
 const MARK = "fabswarm-sync";
@@ -135,12 +138,14 @@ export const ghCli: Gh = (args, input) => {
 };
 
 export class Channel {
-  private issue: number | null = null;
+  private issue: number | null;
   private readonly gh: Gh;
   private readonly repo: string;
-  constructor(gh: Gh = ghCli, repo = REPO) {
+  // `issue`: a known channel issue; null discovers it by label (and creates it if there is none).
+  constructor(gh: Gh = ghCli, repo = REPO, issue: number | null = repo === REPO ? ISSUE : null) {
     this.gh = gh;
     this.repo = repo;
+    this.issue = issue;
   }
 
   me(): string {

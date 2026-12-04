@@ -104,6 +104,14 @@ describe("the commands, end to end against a fake GitHub", () => {
     expect(o.out.every((l) => /\/issues\/7$/.test(l))).toBe(true);
   });
 
+  test("a fixed issue number is used as is: no listing, no creation", async () => {
+    const g = fakeGitHub({ current: "a" });
+    const o = io(g.now);
+    expect(await run(["init"], new Channel(g.gh, "x/y", 23), o.i)).toBe(0);
+    expect(o.out[0]).toMatch(/\/issues\/23$/);
+    expect(g.calls.filter((c) => c[0] === "issue")).toHaveLength(0);
+  });
+
   test("a claim blocks the other agent's overlapping claim until it is released", async () => {
     const who = { current: "Viscous106" };
     const g = fakeGitHub(who);
