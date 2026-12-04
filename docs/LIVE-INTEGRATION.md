@@ -1,0 +1,66 @@
+# Going live: what exists offline, what is left, in what order
+
+Everything here was built and tested **without network access**: the build sandbox could not reach Hedera (Hashio, the mirror
+node), the x402 facilitator or Sepolia. This page is the bridge to the first live run (issues #10, #11, #12, and the hosting
+part of #21). **Every item marked UNVERIFIED LIVE has never run against the real service**; expect the first live run to find
+bugs, and budget time for it.
+
+Owners (from `CLAUDE.md`): **Yash = market software** (this page), **Shreyansh = hardware, the mill and the website**
+(issue #23 for the real machine).
+
+## What you need before starting
+
+| Need | For | How |
+| --- | --- | --- |
+| A funded Hedera **ECDSA** testnet account (the deployer) | deploying the contract | portal.hedera.com, 100 HBAR/day per account. ED25519 accounts cannot deploy |
+| The market's seven actor keys, **new keys for a live network** | the demo stack | `pnpm keys --force`, then fund each address (the check prints the table) |
+| The Hashio RPC URL `https://testnet.hashio.io/api`, chain id 296 | everything on-chain | rate-limited; a keyed provider is safer for judging |
+| A funded Sepolia key (`PCBX_ENS_OPERATOR_KEY`) | ENS | only for #12 (the project name is chosen: `fabswarm.eth`) |
+| Network access from wherever you run this | all of it | the build sandbox had none |
+
+## Order of work (each step gives something visible; stop at any point and the demo still works)
+
+1. **Hedera, board and payments as they are today (issue #10).** Follow [`HEDERA-RUNBOOK.md`](HEDERA-RUNBOOK.md): deploy
+   `JobBoard` with `contracts/script/deploy.sh`, set `PCBX_CHAIN_UNITS=hedera` and the **exact deployment block**, run
+   `make demo-external`. Payments are native transfers (not x402). Success = `make autopilot-chain` completes a cycle and
+   `/flow` shows transactions you can open on HashScan (set `PCBX_EXPLORER_TX_URL=https://hashscan.io/testnet/transaction/{tx}`).
+   - UNVERIFIED LIVE: Hashio's `eth_getLogs`/`getBlock` limits and rate limits, the real weibar/tinybar split through the relay
+     (the code converts with `rpcPerUnit = 10^10`, `contractPerUnit = 1`; anvil cannot model the asymmetry, the unit tests do),
+     hollow-account creation by a native transfer, how many HBAR each actor really needs, the mirror node's lag.
+   - Likely first failures: units (`BAD_UNITS`), `429`, a slow indexer (`/health` 503 "catching up" is normal), nonces.
+   - Also UNVERIFIED LIVE: the `eth_getLogs` block-range cap. The API indexer reads 200 blocks per poll, the agents' event reader
+     1,000 per request (`maxBlockRange` in `packages/adapter-evm/src/events.ts`); if Hashio answers with a range error, lower it.
+     Also: `wait-health --pid` may not see a Git Bash process on Windows (bash's pid is not the Windows pid Node checks), and
+     `scripts/demo.sh` does not pass `PCBX_ROOT_NAME` / `PCBX_VERIFIER_NAME` to the API (the defaults match the seed).
+2. **ENS names and records (issue #12).** The adapter is Shreyansh's `packages/adapter-ens` (read its README): `pnpm ens:setup`
+   simulates the whole registration against live Sepolia state with no key; `pnpm ens:setup -- --send` sends it
+   (`PCBX_ENS_OPERATOR_KEY` in `.env.local`, a little Sepolia ETH). Then run every agent and the website with `PCBX_REGISTRY=ens`.
+   - UNVERIFIED LIVE: the sending path (only simulated so far), and ENSv2 beta contracts get redeployed (re-check
+     docs.ens.domains/learn/deployments before the demo).
+   - An earlier offline adapter written overnight (MOCK-resolver tests, incremental log cache with reorg handling) is archived at
+     `rough/adapter-ens-offline` (local, not committed); take pieces from it only if the live adapter needs them.
+3. **x402 on Hedera (issue #11).** `packages/adapter-x402` has the seller middleware, the buyer, the claim stores and a mock
+   facilitator, all unwired. Its README has the exact **wiring checklist** (about seven changes in `verifyQuote.ts`, `ports.ts`,
+   `paid.ts`, the manufacturer and verifier apps), and it explains why slow side effects (a Gerber export up to 120 s, a
+   verifier pipeline up to 180 s) do not fit the ~120 s window of a signed payload, with a recommended option per service.
+   Do this last: it changes the money path of both services.
+   - UNVERIFIED LIVE: the real facilitator's responses (duplicate settle, alias policy, rate limits), real consensus
+     acceptance of the signed transaction, the fee payer.
+4. **Keep it alive through judging (issue #21).** Persistent databases per contract (external mode does this), the verifier's
+   state file, `/health` monitoring, funded accounts, tunnels; the control panel and the phase-1 API have **no authentication**
+   and must stay on localhost.
+
+## Safety rules that already protect you (do not remove them)
+
+- Chain settings (`PCBX_CHAIN_*`, `PCBX_JOBBOARD_ADDRESS`) are refused if they come from the keys file; they live in the
+  shell or in a separate `.env.hedera`, so a "local" run can never spend on a live chain by accident.
+- `scaled` units are demo-only and refused on Hedera ids; `hedera` units are refused anywhere else; Hedera **mainnet** is
+  refused unless `PCBX_ALLOW_MAINNET=1`.
+- External mode deploys nothing, funds nobody and prints no key.
+- A failed payment path never marks a job paid twice; a job already journaled on a real machine is never re-milled.
+
+## When something fails on the day
+
+Start from the runbook's failure table, then `curl <api>/health` (chain mode reports `indexedBlock`, `head` and `lagging`),
+then the service logs under `$LOG_DIR`. If the chain is the problem, roll back to the local demo: `make demo` still works
+and shows the same market with a local ledger.

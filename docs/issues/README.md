@@ -42,3 +42,20 @@ the starting text only.
 - #10 and #11 can run in parallel after that.
 - #12 follows.
 - #13 runs alongside, once the machine is measured.
+
+## Added for the two-person split (see `docs/STATUS.md`)
+
+Created by `SHREYANSH_GH=<handle> bash docs/issues/create-next.sh`, which also assigns #10-#15.
+
+| File | Issue | Assignee |
+|---|---|---|
+| `16-website-chain-mode-and-hosting.md` | Website: chain-mode views, explorer links, QA and hosting | Shreyansh |
+| `17-engineering-hardening-backlog.md` | Engineering hardening backlog (review follow-ups) | Yash |
+| `18-demo-video.md` | Demo video (2-4 minutes, real voices) | both |
+| `19-sponsor-writeups.md` | Sponsor write-ups | Yash |
+| `20-form-assets-and-readme.md` | Submission form assets and final README | Shreyansh |
+| `21-keep-the-demo-alive.md` | Keep the demo alive through judging | Yash |
+| `22-llm-designer.md` | LLM-guided designer: model, tuning, evaluation | Shreyansh |
+| `23-marlin-ender-driver.md` | Marlin / Ender 3 driver path (supersedes GRBL in #13) | Shreyansh |
+
+Existing issues assigned by the script: #10, #11, #12 to Yash; #13 to Shreyansh; #14 and #15 to both.

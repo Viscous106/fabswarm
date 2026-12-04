@@ -17,7 +17,7 @@ parts by hand, or ask the organisers).
 | Tool | Used for |
 | --- | --- |
 | Claude Code (Sonnet 5.5, Opus) | planning, HLD and diagrams, the whole monorepo below, tests, reviews |
-| Claude subagents | the website (`web/`), parts of the agent kit, independent code reviews |
+| Claude subagents | the control panel and API-problem handling in `web/`, the agent kit, the chain adapters, hardening work, independent code reviews (every task had a separate reviewer agent) |
 | Playwright + Chrome | reading the hackathon pages, screenshots of the website |
 
 ## Where, by directory
@@ -32,8 +32,14 @@ parts by hand, or ask the organisers).
 | `agents/manufacturer/`, `agents/designers/` | AI, test-first | |
 | `packages/agent-kit/` | AI subagent, test-first | MCP server for client and designer agents |
 | `pipeline/` | AI, test-first | KiCad 10 + Freerouting image: place, build, route, verify, export |
-| `web/` | AI subagent | Next.js site; screenshots reviewed by the model |
-| `scripts/`, `tests/e2e/` | AI, test-first | |
+| `web/` | **the redesign (theme, landing page, page layouts, illustrations) is Shreyansh Malviya's commits `f776ce5`..`84fdce5`**; the control panel, explorer links, API-problem handling and chain-mode views were written by AI subagents and merged into his design | **Shreyansh: add how AI was used in the redesign, if at all** |
+| `scripts/`, `tests/e2e/` | AI, test-first | keys, seeding, demo stack (local, chain, external-chain), autopilot, end-to-end cycles |
+| `contracts/` | AI, test-first (Foundry), mutation-checked | `JobBoard.sol`; reviewed by a separate Opus reviewer |
+| `packages/adapter-evm/` | AI, test-first | EVM job board, native payments, env-driven ports, units rules |
+| `packages/adapter-x402/` | AI, written against the real package types, mock-tested | **never run against a live network**; each had two review rounds by a separate reviewer |
+| `packages/machine/` | AI, test-first on a fake serial port | a GRBL driver; the real machine is an Ender 3 (Marlin), whose path is not written |
+| `packages/board-eval/`, `CLAUDE.md`, the Windows test fixes (`6f44dca`) | Shreyansh Malviya | **Shreyansh: add how AI was used, if at all** |
+| `packages/pipeline-client/` | AI, test-first | Docker runner; the `--mount` form for Windows paths was added after an audit |
 
 ## What the humans did
 
@@ -42,8 +48,11 @@ parts by hand, or ask the organisers).
 - Decided scope and order: no chain in phase 1, Hedera and ENS as later adapter swaps, the real machine last.
 - Decided what the verifier is (DRC checks only, not circuit function).
 - Reviewed and committed every change themselves; the model was never allowed to run git write commands.
+- Built the website's design, the hardware side (the Ender 3 machine) and the repo rules (`CLAUDE.md`); decided what to build next each day.
 
 ## What the model got wrong, as found by tests and review (examples)
+
+- A two-reviewer pass over the whole tree found, among others: a double-sided board that passed a single-layer job (copper shapes and zones bypassed the checks), a payment that could be lost when a seller failed after the buyer paid, and chain readers that would have scanned from block 0 on a real network. Each was fixed test-first.
 
 - A payment reference could replay a *different* request's response (`requirePayment`); found writing the verifier tests.
 - KiCad's Python API segfaults on several calls; found by probing in the container, encoded as comments and tests.

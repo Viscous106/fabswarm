@@ -24,6 +24,15 @@ sponsor, so the real write-ups start from facts.
 | `pnpm ens:setup`: `fabswarm.eth`, one subname and one resolver per agent, owned by that agent's key | **simulated** end to end against live Sepolia state (all transactions succeed, all records resolve, only the mill's key can change its rate card); **not sent**: needs a funded Sepolia key |
 | `pnpm ens:publish`: an agent changes its own record with its own key | built; needs the names above |
 
+## Built offline, never run live
+
+- `packages/adapter-x402`: x402 v2 seller middleware, buyer with spend controls, claim stores and a mock facilitator that wraps
+  the real `@x402/hedera` verification code. Not wired into any service; its README has the wiring checklist.
+- The x402 adapter cannot be claimed in a sponsor write-up as working until a live run exists (see `docs/LIVE-INTEGRATION.md`).
+  The ENS adapter is Shreyansh's (`packages/adapter-ens`): reads checked live, setup simulated against live state, not sent.
+  An earlier offline version written by Yash's overnight run (tested against a MOCK resolver on anvil) is not in the tree; it
+  is kept locally under `rough/adapter-ens-offline` for reference only.
+
 ## What is real today
 
 The market cycle (post, compete, verify, refuse the cheater, pay, print) runs end to end locally with the real KiCad

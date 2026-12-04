@@ -1,0 +1,223 @@
+# Hedera testnet runbook: the first live run
+
+How to run the whole market (`make demo-external`) against the JobBoard contract on **Hedera testnet**, step by step, and
+how to read what goes wrong first.
+
+> **Never run against a live network.** Everything on this page about Hedera, the Hashio relay, the faucet, rate limits and
+> the mirror node is **unverified**: written from the docs and from what the local anvil does. What *has* been run is the
+> mode itself, against a local anvil standing in for a remote chain (contract deployed with `contracts/script/deploy.sh`,
+> actors funded with `cast`, then `make autopilot-chain` to a finished cycle). Steps marked **[UNTESTED LIVE]** are where
+> the first real surprise is most likely. Treat the first run as a test of this page too, and fix the page afterwards.
+
+## What the mode does (and does not)
+
+`PCBX_CHAIN_EXTERNAL=1 make demo-chain` (the same thing: `make demo-external`) is `make demo-chain` for a chain that already
+exists. It:
+
+- starts **no anvil**, builds and **deploys nothing**, **funds nobody**;
+- validates the configuration before it touches Docker or anything else, then **reads** the chain: its id, that the units fit
+  it, that `PCBX_JOBBOARD_ADDRESS` has contract code, that the contract's `verifier()` is the verifier actor's address, and
+  every actor's balance. It prints a table (addresses and amounts, never keys). An empty actor, no code, or a different
+  verifier stops the run with exit 1 and says what to fix;
+- **refuses Hedera mainnet** (chain 295, real HBAR) unless `PCBX_ALLOW_MAINNET=1` is set in the shell: the check stops with
+  exit 1 and says so, and every service and the autopilot refuse it the same way;
+- then starts the API in chain mode (a persistent database per chain and contract, see step 5), seeds the registry (no
+  faucet) **before** it waits for the indexer, and starts the verifier, the manufacturers, the designers and the website exactly
+  as `make demo-chain` does. Each process still gets only its own key, and every one of them gets `PCBX_CHAIN_START_BLOCK`
+  (an agent without it would read the board from block 0).
+
+You run the check alone, any time, without starting anything: `node scripts/src/external-check.ts` (the same variables).
+
+## 1. Accounts (ECDSA, not ED25519) [UNTESTED LIVE]
+
+Hedera accounts come in two key types. **Only ECDSA (secp256k1) accounts work here: an ED25519 account cannot sign an EVM
+transaction, so it cannot deploy.**
+
+1. Go to <https://portal.hedera.com>, create a **testnet** account and choose **ECDSA** as the key type. Note its hex
+   private key (the "HEX encoded private key", not the DER string) and its EVM address. This is the **deployer**, and also a
+   convenient funder. Its key is *not* one of the market's keys and does not go in `.env.local`.
+2. The portal's faucet gives testnet HBAR to that account (a daily limit applies; the amount is whatever the portal says).
+3. The market's seven actors are the keys in `.env.local` (`pnpm keys` makes it; **use new keys for a live network**, do not
+   reuse a key that has ever been in a log). They are plain ECDSA keys, so each already has an EVM address. On Hedera, the first
+   native transfer to an EVM address that has no account **creates a hollow account** there (it becomes a full account when it
+   first signs). So you do not need seven portal accounts: you fund the seven addresses from the deployer (step 3).
+
+Print the seven addresses (no keys):
+
+```sh
+PCBX_ENV_FILE=.env.local node -e 'import("./scripts/src/keys.ts").then(async k=>{const fs=await import("node:fs");for(const a of k.parseActors(k.parseEnv(fs.readFileSync(process.env.PCBX_ENV_FILE,"utf8")),"pcbx.eth"))console.log(a.id.padEnd(9),a.address)})'
+```
+
+## 2. Deploy the contract [UNTESTED LIVE]
+
+From `contracts/README.md` ("Hedera testnet"). The verifier's address is the **verifier actor's**; the contract refuses
+scores from anybody else, and the check refuses to start if they differ.
+
+```sh
+cd contracts
+FOUNDRY_SOLC=$(command -v solc) forge build
+read -rs DEPLOYER_PRIVATE_KEY && export DEPLOYER_PRIVATE_KEY    # paste the deployer's key; keeps it out of shell history
+RPC_URL=https://testnet.hashio.io/api VERIFIER_ADDRESS=0x<the verifier actor's address> bash script/deploy.sh --slow
+unset DEPLOYER_PRIVATE_KEY
+cd ..
+```
+
+It prints `JOBBOARD_ADDRESS=0x...`. Write it down. If forge refuses or hangs, the flags `contracts/README.md` lists as untested
+are the first things to try: `--legacy`, `--with-gas-price <weibars>`, `--skip-simulation`.
+
+Find the **deployment block**: the block the contract was created in (the indexer and every agent start reading there; from
+genesis they would crawl the whole chain, so the check refuses to start without it, and refuses `0`). Any of:
+
+- the HashScan page of the contract (<https://hashscan.io/testnet/contract/0x...>): the creating transaction, then its block;
+- forge's record: `contracts/broadcast/Deploy.s.sol/296/run-latest.json` (`transactions[0].hash`), then
+  `cast receipt <hash> --rpc-url https://testnet.hashio.io/api blockNumber`.
+
+Use the deployment block **exactly**. Not a later one (events before the start block are never read, so the job board would
+miss its first events), and **not an earlier one either**: the indexer reads every block from the start block to the head (one
+`eth_getBlockByNumber` per block, about 43,000 blocks a day on Hedera), so a start block "to be safe" a day early is a day of
+extra catch-up against a rate-limited relay.
+
+## 3. Fund the actors [UNTESTED LIVE]
+
+Run the check now (`node scripts/src/external-check.ts`, with the variables of step 4 loaded as shown there): it prints every actor's balance,
+who is empty, the address to fund and the recommended amount, and it exits 1 until the contract and every balance are right.
+Recommended amounts (the same as `make demo-chain` hands out): client 100 HBAR (bounties and prints), each designer 2 HBAR,
+verifier, mill and sim 1 HBAR each (gas; sim never earns anything). Below that an actor is shown as "low" and the run goes on.
+**Below the minimum it is "SHORT" (or "EMPTY" at zero) and the run stops**, because the cycle would fail partway: client
+5 HBAR (it pays the bounty and the print), verifier 0.5, each designer 0.3 (the verifier's fee and gas), mill 0.2, sim 0.1. These
+minimums are estimates from the local runs, not measured on Hedera; set `PCBX_MIN_BALANCE=<tinybars>` to replace all of them
+with one number, exactly that many port units for every actor (tinybars on `hedera`/`scaled` units, wei on `native`; on `native`
+it also replaces the built-in gas allowance). `0` means "any non-empty balance" on every unit type; an empty actor always fails.
+
+From the deployer, with `cast`. **The JSON-RPC relay speaks weibars: `--value 1ether` is 1 HBAR** (10^18 weibars; the
+contract sees tinybars).
+
+```sh
+cast wallet import deployer --interactive      # once: paste the deployer's key at the hidden prompt, choose a password
+cast send --rpc-url https://testnet.hashio.io/api --account deployer --value 100ether 0x<client address>
+# ... the same for the others; add --legacy if the relay rejects the fee fields
+```
+
+Why not `--private-key "$DEPLOYER_PRIVATE_KEY"`: a command-line argument is visible to every user on the machine in `ps`
+(and lands in shell history if typed). `cast wallet import` keeps the key in an encrypted keystore (`~/.foundry/keystores`) and
+`--account deployer` asks for its password, so the key is never in an argument. (`contracts/script/deploy.sh` reads its key from
+the environment inside forge for the same reason.) When the run is over, delete the keystore file if the account holds
+anything you care about.
+
+(Or send HBAR to each address from the portal or a wallet; any way that lands the HBAR on the address works.)
+
+## 4. Configure
+
+Put these in the **shell environment**, or in a **separate file loaded on purpose**, for example `.env.hedera` (git-ignored by
+`.env*`). **Never in `.env.local`**: that file holds the keys only, and the scripts refuse to run when it carries a chain
+setting (`PCBX_CHAIN_*`, `PCBX_JOBBOARD_ADDRESS`). The reason: `make autopilot` merges `.env.local`, so a Hedera setting there
+would make a later "local" autopilot post a job on Hedera and pay the bounty from the client key with real HBAR, and the local
+seed would stop using the faucet.
+
+Load the file for one command only, in a subshell, so nothing stays exported in your terminal:
+
+```sh
+( set -a; . ./.env.hedera; set +a; node scripts/src/external-check.ts )
+( set -a; . ./.env.hedera; set +a; make demo-external )
+```
+(the file is plain `NAME=value` lines; quote a value that holds `&`, `$` or spaces.) The variables:
+
+| Variable | Value |
+| --- | --- |
+| `PCBX_CHAIN_RPC_URL` | `https://testnet.hashio.io/api` |
+| `PCBX_JOBBOARD_ADDRESS` | the `JOBBOARD_ADDRESS` from step 2 |
+| `PCBX_CHAIN_UNITS` | `hedera` (required). `scaled` is demo-only and refused on every chain but anvil; `native` is refused on Hedera ids, and `hedera` on any chain that is not 295-298 |
+| `PCBX_CHAIN_START_BLOCK` | the deployment block from step 2, **exactly** (required on every chain except 31337). `make demo-external` hands it to the API and to every agent and writes it to `.env.chain` |
+| `PCBX_CHAIN_ID` | `296` (optional; if set it must match what the node says) |
+| `PCBX_MIN_BALANCE` | optional: the minimum every actor must hold, in port units (tinybars on Hedera), replacing the per-actor defaults (step 3); `0` = any non-empty balance |
+| `PCBX_ALLOW_MAINNET` | `1` only if you really mean Hedera mainnet (chain 295, real HBAR). Without it the check, every service and the autopilot refuse chain 295. Read from the shell only |
+| `DEMO_DB` | optional: the API database. Default in this mode: `data/api-chain-<chainId>-<contract>.sqlite`, **kept between runs** (see step 5). The API refuses a database that was indexed for another contract |
+| `PCBX_VERIFIER_STATE_FILE` | optional: the verifier's state file (fee references it has consumed, run counts per job and designer). Default in this mode: next to the database, `<database minus .sqlite>.verifier-state.json`. Without a state file a verifier restart forgets both |
+| `PCBX_WAIT_STALL_SECONDS` | optional, default 300: how long the start waits for the indexer with **no progress** before giving up (it never gives up while the indexed block moves) |
+| `PCBX_EXPLORER_TX_URL` | optional: `https://hashscan.io/testnet/transaction/{tx}` makes every transaction on the site a HashScan link |
+| `PCBX_CHAIN_POLL_MS` / `PCBX_CHAIN_MAX_LAG` / `PCBX_CHAIN_CONFIRMATIONS` | optional, API only. See "first failures" |
+
+The chain id 296 is Hedera testnet; the Hashio URL above is the public relay. A hosted relay with an API key in the path
+works the same (the key is never printed by these scripts; it sits in the shell's environment and in `.env.chain`, mode 600,
+which `make demo-external` writes quoted for the shell and removes on exit only if that run wrote it).
+
+## 5. Run it
+
+```sh
+( set -a; . ./.env.hedera; set +a; make demo-external )   # terminal 1: check, then the API (indexing from the start block), seed, the agents, the website
+make autopilot-chain                                      # terminal 2: the scripted client, signing on Hedera, until Done
+```
+
+(Terminal 1 loads the settings the same way as step 4, in a subshell; terminal 2 needs nothing from you: it reads `.env.chain`.)
+
+The first thing to expect is the **catch-up**. The API's database is `data/api-chain-<chainId>-<contract>.sqlite`: it survives
+Ctrl-C and reruns, so the indexer resumes where it stopped and a restart through judging does not start from the start block
+again (delete the file to re-index from scratch; `make clean` removes `data/`). The first run reads every block since the
+deployment: a contract that is a day old is about 43,000 blocks, and the public relay's rate limit decides how long that takes,
+possibly many minutes. The start does not time out meanwhile: once the API answers it seeds the registry (the indexer labels
+payments by the registered payees as it reads them, so the registry comes first), then waits for `/health` to turn `200`,
+printing `indexing: <indexedBlock>/<head> (<n> blocks behind)` every 10 seconds. It gives up only after `PCBX_WAIT_STALL_SECONDS`
+(300) without progress; Ctrl-C stops it at any time. If the numbers move but too slowly, see "first failures".
+
+`make demo-external` writes `.env.chain` (RPC URL, contract, units, start block, API URL: no keys) for `make autopilot-chain`, and removes it
+on Ctrl-C. Open <http://localhost:3000/control> to drive it by clicking instead. Expect it to be slower than anvil: a block
+on Hedera is about 2 seconds and each step is a transaction that has to reach consensus, so the cycle takes minutes longer
+than the local one. The autopilot's deadlines are the same, so a very slow network can make a deadline slip: see below.
+
+If the check stops the run, it printed a table like this (addresses and amounts, no keys):
+
+```
+actor    address                                     balance             minimum             recommended         status
+client   0x...                                       0.0 HBAR            5.0 HBAR            100.0 HBAR          EMPTY: fund this address
+```
+
+and the list of reasons below it. Fix them and run again; nothing was started.
+
+## 6. First failures, and what they mean [all UNTESTED LIVE]
+
+| What you see | Likely cause |
+| --- | --- |
+| `PCBX_CHAIN_UNITS ... not allowed on chain 296` or `UNITS_MISMATCH` | `PCBX_CHAIN_UNITS` is not `hedera`. |
+| `... is not an exact multiple of 10000000000`, or amounts 10^10 too big or too small anywhere | the units do not match the chain's: on Hedera the relay's `value` is weibars and the contract's `msg.value` is tinybars (`hedera` units convert; nothing else does). Never "fix" it by changing amounts. |
+| `chain 295 is Hedera mainnet: real HBAR would move` | the RPC URL points at mainnet. Testnet is 296. Only set `PCBX_ALLOW_MAINNET=1` if you mean to move real HBAR. |
+| `no contract code at 0x...` | wrong address, wrong network (testnet vs previewnet vs mainnet), or the deploy has not reached the relay yet (wait a few seconds and run again). |
+| `the contract's verifier() is 0x... but the verifier actor ... is 0x...` | the contract was deployed for another verifier address, or `.env.local` was regenerated after the deploy (`pnpm keys --force`). Redeploy with the right `VERIFIER_ADDRESS`, or restore the keys file. |
+| `the node did not answer eth_chainId` | the URL, the network, or the relay's rate limit. Try the same call by hand: `cast chain-id --rpc-url $PCBX_CHAIN_RPC_URL`. |
+| `could not read the contract's code (eth_getCode): the node's rate limit (HTTP 429)` (or "timed out") | the relay, not your address: the check keeps "the node failed" apart from "nothing at that address". Wait a minute and run again. |
+| `... SHORT: below the minimum` | an actor holds some HBAR but less than the cycle needs (step 3 lists the minimums); fund the address shown, or lower `PCBX_MIN_BALANCE` if you know better. |
+| `could not read every actor's balance (rate limit?)` | HTTP 429 from the relay (the public Hashio endpoint is rate limited; the numbers are not known to us). Wait a minute and run again; use a keyed relay if it keeps happening. |
+| the API is up but `/health` stays `503` with `lagging` | the indexer is behind the head or failing (it polls every `PCBX_CHAIN_POLL_MS`, default 1 s, and reads blocks with their transactions: many calls). If the cause is rate limiting, raise `PCBX_CHAIN_POLL_MS` (try 3000) and lower nothing else; if it is only slow, raise `PCBX_CHAIN_MAX_LAG` (default 100 blocks). `make demo-external` keeps waiting for the first `200` while `indexedBlock` moves (it prints `indexed/head`) and gives up after `PCBX_WAIT_STALL_SECONDS` (300) with no progress. A start block earlier than the deployment block only makes it longer (step 2). |
+| an event (a commit, a score) is on HashScan but not yet on the site | the relay's log index trails the head (it is fed by the mirror node, which lags by seconds). Set `PCBX_CHAIN_CONFIRMATIONS=1` or `2`: a block is read once that many newer blocks exist. Note that the API's indexer uses the JSON-RPC relay (`eth_getLogs`); the adapter's `MirrorNodeEventSource` exists but is not wired into the services. |
+| `nonce too low` / `replacement transaction underpriced` / `already known` in an agent's log | two things signed with one key at the same time. Inside one process the adapter sends one transaction at a time per key; two **processes** sharing a key are not covered. Check you did not start a second copy of an agent (for example a second `make demo-external`, or the kit server and the autopilot with the same key). A stale nonce from the relay right after a transaction is the other candidate: the retry usually clears it. |
+| `INSUFFICIENT_PAYER_BALANCE` / `insufficient funds` | an actor ran out of HBAR for gas (the verifier and the manufacturers hold gas money only). Fund the address the table shows and rerun the check. |
+| a deadline passed (`COMMIT_CLOSED`, `REVEAL_WINDOW`, `TOO_EARLY`) | transactions took longer than the job's windows. The windows are in the job's parameters (see `scripts/src/autopilot.ts`); give them more room before blaming the contract. |
+| `gave up waiting for the API's /health: no progress for 300 s` | the indexer stood still (its node does not answer, or every poll fails): read `$LOG_DIR/api.log` (the path is printed first) and see the `/health` row above. A slow node that still moves never triggers this. |
+| `nothing answered at .../health` at start | the API process died or never bound its port: read `$LOG_DIR/api.log`. |
+| the website shows tinybar amounts as plain numbers or the wrong asset | the units: `PCBX_CHAIN_UNITS=hedera` reports the asset as HBAR, and amounts are tinybars (100000000 = 1 HBAR). |
+
+## 7. Rollback to the local demo
+
+The external mode changes nothing about the local one as long as the Hedera settings stay out of `.env.local` (the scripts
+refuse a keys file that has them, so a mistake is loud, not silent). Ctrl-C stops everything and removes the `.env.chain` this run
+wrote. To go back, start a command without the settings:
+
+```sh
+env -u PCBX_CHAIN_EXTERNAL -u PCBX_CHAIN_RPC_URL -u PCBX_JOBBOARD_ADDRESS -u PCBX_CHAIN_UNITS -u PCBX_CHAIN_START_BLOCK -u PCBX_CHAIN_ID make demo-chain
+make demo                   # or the phase-1 ledger: no chain at all (from a terminal where nothing was exported)
+```
+
+If you did export them in your terminal (`set -a` without a subshell), `unset` them first, or open a new terminal: the
+seed and the autopilot read the shell too, and would act on the chain. If a script says the keys file has a chain setting, delete
+that line from `.env.local` and put it in `.env.hedera`.
+
+The API keeps one database per contract and refuses one indexed for another contract. In external mode the default database
+is named after the chain and the contract, so switching contracts just picks another file; with your own `DEMO_DB`, use a fresh one
+when you switch. Local `make demo` and `make demo-chain` use a new temporary database every run.
+
+## Checklist for the day
+
+1. `pnpm keys` (new keys), print the addresses (step 1), create the ECDSA deployer account, faucet.
+2. Deploy with the verifier's address; note the address and the deployment block, exactly (step 2).
+3. Fund the seven addresses (step 3); the check (step 4's subshell form) until it exits 0.
+4. `( set -a; . ./.env.hedera; set +a; make demo-external )`, then `make autopilot-chain` (it reads `.env.chain`).
+5. Write what actually happened (every failure and its fix) into this page: the rows above are guesses until then.

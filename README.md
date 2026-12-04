@@ -7,14 +7,17 @@ the cheater is the cheapest offer. It pays the honest manufacturer, who exports 
 
 Working name `pcbx`; the real name will replace it everywhere (`@pcbx/*`, `eth.pcbx.*`, `pcbx-pipeline`).
 
-> **Status.** Phase 1 (the whole market, no blockchain) is complete and demoable: `make demo`, then open the control panel.
-> The job board, ledger and registry run locally behind three ports (`JobBoardPort`, `PaymentsPort`, `RegistryPort`).
-> Phase 2 has a Solidity `JobBoard` and an EVM adapter that pass the same behaviour suite on a **local** EVM; it has **not**
-> been deployed to Hedera testnet or run against x402. ENS (phase 3) is built: `PCBX_REGISTRY=ens` makes every agent and the
-> website read names, rules and rate cards straight from ENSv2 on Sepolia, and `pnpm ens:setup` registers `fabswarm.eth`
-> with one agent-owned subname and resolver per agent. It passes in a full simulation against live Sepolia state but has
-> **not been sent** yet (it needs a funded Sepolia key). The real-machine driver (phase 4) is
-> software-complete and tested on a fake serial port; no real machine has been connected. See `docs/sponsors/README.md`.
+> **Status.** The whole market (post a job, designers compete, the verifier judges with real KiCad, the client agent refuses
+> the cheating manufacturer and pays the honest one, the board is exported) runs end to end, on a local ledger (`make demo`)
+> and on a **local** EVM chain (`make demo-chain`), with a website and a control panel to drive it.
+> **Not done:** nothing has been sent or run on a live network. The Solidity `JobBoard` and the EVM adapter pass the same
+> behaviour suite on a local anvil but are not deployed on Hedera testnet; an x402 payments adapter exists as a separate
+> package, tested only against a local mock and not wired in. ENS (phase 3) is built: `PCBX_REGISTRY=ens` makes every agent
+> and the website read names, rules and rate cards straight from ENSv2 on Sepolia (reads checked live), and `pnpm ens:setup`
+> registers `fabswarm.eth` with one agent-owned subname and resolver per agent; it passes in a full simulation against live
+> Sepolia state but has **not been sent** yet (it needs a funded Sepolia key). The Marlin driver for the real machine (an
+> Ender 3) is not written (the driver that exists is GRBL, tested on a fake serial port) and no machine has been connected.
+> What exists, what is unverified and what each person owns: [`docs/STATUS.md`](docs/STATUS.md), [`docs/LIVE-INTEGRATION.md`](docs/LIVE-INTEGRATION.md), `docs/sponsors/README.md`.
 
 ## Try it
 
@@ -27,6 +30,11 @@ Then open **http://localhost:3000/control** and click: post a job, watch the des
 manufacturer's quote with the price recomputed from its own rate card, pay one that verifies, and follow the print.
 "Run autopilot" does the whole cycle for you (about 3 minutes). Prefer a terminal? `make autopilot` runs the same cycle.
 
+The demo script reads a few options from the environment (the full list is at the top of `scripts/demo.sh`): `DEMO_NO_WEB=1`,
+`DEMO_DB` (keep the database between runs), `PCBX_API_PORT` (the Makefile uses 8790), and `PCBX_VERIFIER_STATE_FILE`, the
+verifier's state file (the fee references it has consumed and its run counts, so a restart cannot replay them). `make demo` puts it
+under the run's log directory (a fresh one per run); `make demo-external` keeps it next to the persistent database in `data/`.
+
 Needs Node 24+, pnpm, Docker. `make help` lists every target. The control panel moves demo money with the client key, so it
 only answers on this machine (`make demo` starts it that way); the safety rules are in
 [`web/README.md`](web/README.md#control-panel). `/stack` shows which adapters are local in phase 1.
@@ -38,11 +46,51 @@ A real run of the cycle with the JLCPCB-style rate cards ([`docs/pricing.md`](do
 14 holes, ordered as 5 bare boards: `sim.pcbx.eth` quoted 0.56 HBAR, the cheapest offer, but its own published card says
 0.4 (its $4 special price), so it was refused with `AMOUNT`. The mill quoted 0.97856 HBAR, exactly its card, and was paid.
 
+### The same market on a chain: `make demo-chain`
+
+```sh
+make demo-chain             # terminal 1: a local anvil, the contract, the same stack pointed at it
+make autopilot-chain        # terminal 2: the scripted client, signing on that chain
+```
+
+The job board is the `JobBoard` contract on a throwaway local anvil (needs Foundry: `anvil`, `forge`, `solc`), and money moves as
+native transfers with the quote's memo as calldata. Each agent signs its own transactions with its own key; the API stops being the
+board (its board and ledger write routes answer `409 CHAIN_MODE`) and instead **indexes** the contract's events, so the website
+reads one event stream as before. The registry and the file store still live on the API. `make demo-chain` starts anvil on a
+free port with a block per second, builds and deploys the contract with the verifier's address, funds the actors from anvil's dev
+account (there is no faucet), starts the API with `PCBX_CHAIN_START_BLOCK` set to the deployment block and waits for its indexer
+to catch up, then starts everything else. It runs anvil with `PCBX_CHAIN_UNITS=scaled` (`native|hedera|scaled` are the choices; `scaled` is **demo/anvil only**: one port unit is 10^10 wei on
+the wire and in the contract, because anvil cannot split weibars from tinybars as Hedera does, and it is refused on Hedera chain ids
+295-298; `hedera` is likewise refused on anvil). Amounts stay tinybar-sized, the asset is reported as HBAR, and they read as HBAR on the site, and it leaves `PCBX_EXPLORER_TX_URL` unset: a local chain has no explorer,
+so `/jobs/1` and `/flow` show the full transaction hashes unlinked. The contract address shows as "escrow". Anything not
+`make demo-chain` is unchanged: with neither `PCBX_CHAIN_RPC_URL` nor `PCBX_JOBBOARD_ADDRESS` set, every service uses the phase-1
+HTTP adapters, and setting only one of them is refused. This is a native-transfer payment scheme, not x402.
+
+### On an existing chain (Hedera testnet): `make demo-external`
+
+```sh
+# PCBX_CHAIN_RPC_URL, PCBX_JOBBOARD_ADDRESS, PCBX_CHAIN_UNITS=hedera, PCBX_CHAIN_START_BLOCK go in the SHELL or in a file you
+# load on purpose (.env.hedera), never in .env.local: the scripts refuse a keys file that carries a chain setting
+( set -a; . ./.env.hedera; set +a; make demo-external )   # terminal 1: checks the chain, then the same stack pointed at it
+make autopilot-chain        # terminal 2 (reads the .env.chain the first terminal wrote)
+( set -a; . ./.env.hedera; set +a; node scripts/src/external-check.ts )   # the check alone, any time (read-only)
+```
+
+No anvil, no deployment, no funding: you deploy the contract (`contracts/script/deploy.sh`) and fund the seven actors yourself. Before
+anything starts it validates the variables, then reads the chain: the units must fit the chain id (`scaled` is anvil-only), the start
+block is required off anvil, the address must have contract code, its `verifier()` must be the verifier actor, and every actor must
+have at least a minimum balance (a dust balance fails too). A table lists who still needs funding and at which address (never a key), and the run stops with exit 1 until
+that is fixed. The step-by-step, including the first failures to expect, is [`docs/HEDERA-RUNBOOK.md`](docs/HEDERA-RUNBOOK.md).
+The API database is a persistent file per chain and contract (`data/api-chain-<chainId>-<contract>.sqlite`, override with `DEMO_DB`), so
+a restart resumes where the indexer stopped; the first catch-up on a live chain can take many minutes and the start waits for it as
+long as it makes progress. Use the deployment block exactly as `PCBX_CHAIN_START_BLOCK` (it also goes to every agent and to `.env.chain`).
+**Tested against a local anvil standing in for a remote chain; never run against Hedera.**
+
 ## Test it
 
 | Command | What it runs | Docker |
 | --- | --- | --- |
-| `make test` | every unit test: TypeScript and the Solidity contract tests (the latter need Foundry) | no |
+| `make test` | every unit test: TypeScript (2,209 at last count) and the Solidity contract tests (33). The API suite spawns a local `anvil`, so **Foundry must be installed** (`forge`, `anvil`, `solc` 0.8.33) | no |
 | `make typecheck` | `tsc` on every package | no |
 | `make test-pipeline` | the Python/KiCad tests inside the image (139) | yes |
 | `make e2e` | the whole market in one process with the real pipeline | yes |
@@ -62,9 +110,11 @@ A real run of the cycle with the JLCPCB-style rate cards ([`docs/pricing.md`](do
 | `web` | the Next.js site: board, job timeline with proofs, money flow, manufacturer pages, and `/control` (drive the market by clicking) |
 | `contracts` | `JobBoard.sol` (Foundry): escrowed bounty, commit-reveal, verifier-only scores, pull-payment fallback |
 | `packages/adapter-evm` | `EvmJobBoard`, native-transfer payments (not x402) and event sources, tested against a local EVM |
+| `packages/machine` | a GRBL driver, G-code safety clamp, arm switch, pcb2gcode step, photo; `--machine grbl` on the manufacturer. The real machine is an Ender 3 (Marlin): that driver path is not written (issue #23) |
+| `packages/adapter-x402` | x402 v2 payments on Hedera (seller middleware, buyer, claim store): **mock-tested only, not wired in** |
 | `packages/adapter-ens` | `EnsRegistry` (the registry on ENSv2, Sepolia), `pnpm ens:setup` and `pnpm ens:publish` |
 | `packages/board-eval` | `pnpm eval`: ranks revealed layouts by area, placement tightness and routing straight from `.kicad_pcb` |
-| `packages/machine` | GRBL streamer, G-code safety clamp, arm switch, pcb2gcode step, photo; `--machine grbl` on the manufacturer |
+| `packages/pipeline-client` | runs one pipeline command in the pinned image (Docker, `--mount`, no network, hardened flags) |
 | `scripts`, `tests/e2e` | keys, seeding, the demo stack, the autopilot, the end-to-end test |
 | `docs` | HLD, research, diagrams, the implementation plan, AI usage |
 
