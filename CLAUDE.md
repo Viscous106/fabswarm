@@ -1,0 +1,56 @@
+# pcbx (agentic-markets): rules for agents working in this repo
+
+An open PCB market for AI agents, built for ETHGlobal Agentic Markets (hacking Thu 3 Dec 2026 10:30pm IST to Sun 6 Dec
+10:30pm IST). Team: Shreyansh Malviya (hardware, the mill, the website) and Yash Virulkar (market software).
+
+**Read first:** `context.md` §0, then `docs/HLD.md` §1, §1.1, §6, §9, §11, then the phase-1 plan in
+`docs/superpowers/plans/`. The HLD wins over `context.md` where they differ, except where this file corrects it.
+
+## Hard rules
+
+- **The machine is an Ender 3, not a GRBL mill.** The real manufacturer is Shreyansh's Ender 3 (Marlin 2.1.x, CH340 USB
+  serial at 115200) with a 775 spindle on the print head, switched by a separate Arduino relay (its own COM port,
+  `ON`/`OFF` at 9600 baud, active-LOW). HLD assumption A1 (GRBL 3018) is wrong and must not be "restored".
+- **Never move the machine without Shreyansh's explicit "go"** for that exact motion: no streaming, homing, jogging or
+  spindle commands from scripts, tests or agents. Never home Z (the head carries a cutting bit). Never heat anything
+  (thermal protection is off). Approach and retract 5 mm above the work Z. Read-only queries (M114, M115) are fine.
+- **Secrets:** never commit `.env*`, keys, or anything under `rough/` (local-only scratch, excluded via
+  `.git/info/exclude`). Keys in `.env.local` are throwaway testnet/demo keys; still never print them.
+- **Git:** small logical commits as the configured user, imperative messages, **no AI attribution or
+  Co-authored-by lines**. Before pushing: `git pull --rebase`, then typecheck and tests. Push to `main`.
+- **Honesty in the product:** no hard-coded or staged values in the demo path; the simulated manufacturer is always
+  labelled SIMULATED (red badge); never claim trust or decentralisation the code does not have (HLD §2.2, §10).
+
+## Running it
+
+- Node 24 and pnpm 11 (`corepack pnpm`). On Shreyansh's Windows machine Node 24 lives under fnm:
+  `C:\Users\shrey\AppData\Roaming\fnm\node-versions\v24.23.0\installation` (the default `node` there is 22).
+- `make install image keys`, then `make demo` (needs Docker for the KiCad pipeline image). Without Docker, the API alone
+  plus `node web/scripts/demo-data.ts` fills the website with a real cycle.
+- Port 8787 is taken by another program on Shreyansh's machine: run the API with `PORT=18787` and point the website at
+  it with `PCBX_API_URL=http://localhost:18787`.
+- `pnpm -r test` and `pnpm -r typecheck` must pass on Linux **and Windows**. Tests that import modules in a child Node
+  process must pass `pathToFileURL(path).href`, never a bare path; path assertions must not assume `/`; POSIX file-mode
+  checks are skipped on `win32`. The chain e2e (`tests/e2e/chain-cycle`) needs Foundry (forge, anvil, solc 0.8.33).
+
+## Architecture decisions
+
+- **Ports and adapters** (`packages/core`): app code talks only to `JobBoardPort`, `PaymentsPort`/`PaymentVerifierPort`
+  and `RegistryPort`. Only adapter files import chain libraries. Phase 2 (Hedera) and 3 (ENS) are adapter swaps.
+- **Website** (`web/`): the theme is Tryout-UI sample 03 (cream, orange brand, blue actions, Amatic SC + Cabin). Tokens
+  and rules are in `web/README.md` "Design". Scroll reveals are CSS scroll-driven animations; never mutate classes React
+  renders from client scripts (hydration mismatch).
+- **Machine driver** (`packages/machine`): written for GRBL and tested only on a fake port. For the Ender it needs a
+  Marlin path: strip or translate what Marlin will not do (spindle `M3/M5` goes to the Arduino relay, no `$H`/`$X`/`?`
+  realtime commands, `M6` tool changes become a manual pause with re-zero), zero Z by touch-off and `G92`, and run
+  natively on Windows (Docker cannot open COM ports). The safety clamp, arm switch and dry-run preview stay.
+
+## Open risks (keep this list current)
+
+1. **Track eligibility:** much of the code predates kickoff; the team must settle Classic vs Continuity with the
+   organisers (context.md §0) and disclose it in the README.
+2. **Chain integration:** the JobBoard contract and EVM adapter pass on a local anvil only. Hedera testnet deploy,
+   x402 payments and ENS on Sepolia are not done yet. Without them the submission has no live chain component.
+3. **Real machine:** the Marlin driver above, plus measured rules (min track, clearance, drill, board size) replacing the
+   A1 guesses in the registry seed.
+4. **Demo reliability:** everything must stay up through judging (~10 Dec): funded accounts, tunnels, `/health` checks.
