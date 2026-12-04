@@ -1,0 +1,11 @@
+{
+  "name": "@pcbx/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "JobBoard.sol (Foundry). Needs forge and solc 0.8.33 on PATH (or FOUNDRY_SOLC); never downloads anything.",
+  "scripts": {
+    "build": "FOUNDRY_SOLC=\"${FOUNDRY_SOLC:-$(command -v solc)}\" forge build",
+    "test": "FOUNDRY_SOLC=\"${FOUNDRY_SOLC:-$(command -v solc)}\" forge test",
+    "deploy": "bash script/deploy.sh"
+  }
+}
