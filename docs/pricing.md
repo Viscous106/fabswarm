@@ -107,6 +107,8 @@ demo's default order could not be quoted by both manufacturers.
 - 0.001 HBAR per hole per board (drilling).
 - Bare 1.6 mm, 1 oz, single-sided boards only.
 - At most 10 per order.
+- Boards from 5 x 5 mm to 100 x 75 mm (either way round). The outline is milled out of larger clamped stock, so a small board
+  is fine; a 10 mm minimum used to refuse the smallest boards, which are exactly the ones that win.
 
 The rules are still the HLD's A1 placeholders until the machine is measured.
 

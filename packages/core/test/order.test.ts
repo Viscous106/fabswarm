@@ -31,6 +31,15 @@ describe("checkOrder: rejected outright, like a fab cancels files beyond its cap
     expect(codes(mill({ features: { ...board, width: 11000, height: 3000 } }))).toContain("reject:SIZE_MAX");
   });
 
+  test("the mill takes the small boards that win: down to 5 x 5 mm, either way round", () => {
+    // pin header + 1206 side by side, the tightest winning layout of the demo draft: 9.9 x 13.8 mm
+    expect(codes(mill({ features: { ...board, width: 990, height: 1380 } }))).toEqual([]);
+    expect(codes(mill({ features: { ...board, width: 620, height: 1380 } }))).toEqual([]); // one pin header alone
+    expect(codes(mill({ features: { ...board, width: 500, height: 500 } }))).toEqual([]);
+    expect(codes(mill({ features: { ...board, width: 499, height: 1380 } }))).toContain("reject:SIZE_MIN");
+    expect(codes(mill({ features: { ...board, width: 1380, height: 499 } }))).toContain("reject:SIZE_MIN");
+  });
+
   test("more boards than the manufacturer takes per order", () => {
     expect(codes(mill({ order: { ...DEFAULT_ORDER, qty: 11 } }))).toEqual(["reject:QTY_MAX"]);
   });

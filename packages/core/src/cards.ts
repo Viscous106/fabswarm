@@ -62,7 +62,11 @@ export const MILL_CARD: RateCardV2 = {
     finish: { none: { fee: 0, offer: true } },
     mask: { none: { fee: 0, offer: true } },
   },
-  limits: { minWidth: 1000, minHeight: 1000, maxWidth: 10000, maxHeight: 7500, maxQty: 10 },
+  // 5 x 5 mm: the outline is milled out of larger clamped stock (on tabs), so the board itself is never clamped. The narrowest
+  // board this footprint library allows is 6.2 mm (a 2.6 mm pin header plus the 1.8 mm placement margin each side), and the
+  // winning boards are the smallest ones, so a 10 mm floor refused exactly the boards that win (header + 1206 side by side:
+  // 9.9 mm). Placeholder until the Ender is measured (issue #25).
+  limits: { minWidth: 500, minHeight: 500, maxWidth: 10000, maxHeight: 7500, maxQty: 10 },
   smallDrill: null,
   perHole: 100_000,
   perExtraLayer: 0,

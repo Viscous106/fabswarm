@@ -49,7 +49,7 @@
     {
       "name": "mill.pcbx.eth",
       "key": "eth.pcbx.pcb.ratecard",
-      "value": "{\"limits\":{\"maxHeight\":7500,\"maxQty\":10,\"maxWidth\":10000,\"minHeight\":1000,\"minWidth\":1000},\"offer\":null,\"options\":{\"copper\":{\"1\":{\"fee\":0,\"offer\":true}},\"finish\":{\"none\":{\"fee\":0,\"offer\":true}},\"mask\":{\"none\":{\"fee\":0,\"offer\":true}},\"thickness\":{\"160\":{\"fee\":0,\"offer\":true}}},\"perExtraLayer\":0,\"perHole\":100000,\"smallDrill\":null,\"tiers\":[{\"engineering\":60000000,\"minQty\":1,\"perM2\":7600000000}],\"v\":2}"
+      "value": "{\"limits\":{\"maxHeight\":7500,\"maxQty\":10,\"maxWidth\":10000,\"minHeight\":500,\"minWidth\":500},\"offer\":null,\"options\":{\"copper\":{\"1\":{\"fee\":0,\"offer\":true}},\"finish\":{\"none\":{\"fee\":0,\"offer\":true}},\"mask\":{\"none\":{\"fee\":0,\"offer\":true}},\"thickness\":{\"160\":{\"fee\":0,\"offer\":true}}},\"perExtraLayer\":0,\"perHole\":100000,\"smallDrill\":null,\"tiers\":[{\"engineering\":60000000,\"minQty\":1,\"perM2\":7600000000}],\"v\":2}"
     },
     {
       "name": "sim.pcbx.eth",
