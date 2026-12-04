@@ -15,20 +15,26 @@ import {
   canonicalBytes, hashBytes, Report, RemoteError,
   type Address, type FilesPort, type Hex, type JobBoardPort, type JobView, type PaymentRequirements, type PaymentVerifierPort, type RegistryPort,
 } from "@fabswarm/core";
+import { MAX_TIMEOUT_SECONDS as MAX_X402_TIMEOUT, requireX402Payment, type RequireX402PaymentOptions } from "@fabswarm/adapter-x402";
 import { requirePayment, type PaidEnv, type PaymentClaims } from "@fabswarm/core/server";
 import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { Semaphore } from "./semaphore.ts";
 import { MemoryRunCounts, type RunCounts } from "./state.ts";
 
+// x402 mode: the fee is a signed Hedera transfer that the facilitator settles AFTER the check ran (the adapter's seller).
+// network/assetId are what the 402 advertises ("hedera:testnet", "0.0.0"); claims must be the durable store, ONE per payTo.
+export type VerifierX402 = Pick<RequireX402PaymentOptions, "facilitator" | "network" | "assetId" | "claims" | "handlerBudgetSeconds" | "txStatus" | "confirmSettlement">;
+
 export interface VerifierDeps {
   board: JobBoardPort;
   registry: RegistryPort;
   files: FilesPort;
-  paymentVerifier: PaymentVerifierPort;
-  claims: PaymentClaims;
+  paymentVerifier?: PaymentVerifierPort; // the phase-1 / chain ledger path; exactly one of this (with claims) and x402
+  claims?: PaymentClaims;
+  x402?: VerifierX402;
   runCounts?: RunCounts; // pipeline runs begun per (job, designer), default in memory; main.ts passes the file-backed one so a restart does not reset the cap
   address: Address; // this verifier's own address: the only one the job board accepts scores from
   name: string; // registry name, e.g. "verifier.fabswarm.eth"
@@ -51,6 +57,13 @@ const Body = z.strictObject({
 
 const MAX_RUNS = 3;
 
+// A signed Hedera payment lives about 112-117 s from signing. The adapter refuses one with less than handlerBudgetSeconds
+// left, so the check plus the settlement must fit in it: the pipeline timeout has to be well under the budget (README
+// of adapter-x402, option D) and few checks may wait for a slot.
+export const X402_HANDLER_BUDGET_SECONDS = 70;
+export const X402_PIPELINE_TIMEOUT_MS = 45_000;
+export const X402_MAX_QUEUE = 2;
+
 class HttpError extends Error {
   readonly status: 400 | 404 | 409 | 502;
   readonly code: string;
@@ -62,6 +75,15 @@ class HttpError extends Error {
 }
 
 export function createVerifierApp(d: VerifierDeps): Hono<PaidEnv> {
+  if (d.x402 ? d.paymentVerifier || d.claims : !(d.paymentVerifier && d.claims)) {
+    throw new Error("createVerifierApp: give either x402, or paymentVerifier together with claims, not both and not neither");
+  }
+  const budgetSeconds = d.x402?.handlerBudgetSeconds ?? X402_HANDLER_BUDGET_SECONDS;
+  const timeoutMs = d.timeoutMs ?? (d.x402 ? X402_PIPELINE_TIMEOUT_MS : 180_000);
+  if (d.x402 && timeoutMs + 10_000 > budgetSeconds * 1000) {
+    throw new Error(`createVerifierApp: the pipeline timeout (${timeoutMs} ms) does not fit the x402 handler budget (${budgetSeconds} s); a payment would expire while the check runs`);
+  }
+  const maxQueue = d.maxQueue ?? (d.x402 ? X402_MAX_QUEUE : 16);
   const app = new Hono<PaidEnv>();
   const pool = new Semaphore(d.maxConcurrent ?? 2);
   const running = new Set<string>();
@@ -99,36 +121,38 @@ export function createVerifierApp(d: VerifierDeps): Hono<PaidEnv> {
     return { jobId: r.data.jobId, designer: r.data.designer.toLowerCase() as Address };
   }
 
+  const getRequirements = async (c: Context): Promise<PaymentRequirements | { status: 400 | 404 | 409; code: string }> => {
+    try {
+      const { jobId, designer } = await parse(c);
+      const job = await loadJob(jobId);
+      if (!job.reveals.some((r) => r.designer.toLowerCase() === designer)) throw new HttpError(409, "NOT_REVEALED");
+      if (job.scores.some((s) => s.designer.toLowerCase() === designer)) throw new HttpError(409, "ALREADY_SCORED");
+      if (d.now() + (d.scoreMarginSeconds ?? 20) >= job.scoreDl) throw new HttpError(409, "SCORE_CLOSED");
+      if (running.has(key(jobId, designer))) throw new HttpError(409, "VERIFY_IN_PROGRESS");
+      if (runsStarted.get(jobId, designer) >= MAX_RUNS) throw new HttpError(409, "TOO_MANY_RUNS");
+      if (pool.queued >= maxQueue) throw new HttpError(409, "BUSY");
+      scoreDls.set(c.req.raw, job.scoreDl);
+      const price = await d.registry.getText(d.name, "eth.fabswarm.verifier.price");
+      const payTo = await d.registry.getText(d.name, "eth.fabswarm.hedera-account");
+      if (!price || !payTo || !/^(0|[1-9][0-9]*)$/.test(price)) throw new HttpError(409, "NOT_CONFIGURED");
+      return {
+        scheme: "exact", network: d.x402?.network ?? d.network ?? "local", asset: d.x402?.assetId ?? d.asset ?? "HBAR", amount: price, payTo, maxTimeoutSeconds: d.x402 ? MAX_X402_TIMEOUT : 120,
+        extra: { jobId, designer },
+      };
+    } catch (e) {
+      if (e instanceof HttpError && e.status !== 502) return { status: e.status, code: e.code };
+      throw e;
+    }
+  };
+
+  const gate = d.x402
+    ? requireX402Payment({ ...d.x402, getRequirements, handlerBudgetSeconds: budgetSeconds, maxTimeoutSeconds: MAX_X402_TIMEOUT })
+    : requirePayment({ claims: d.claims!, verifier: d.paymentVerifier!, getRequirements });
+
   app.post(
     "/verify",
     bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ code: "TOO_LARGE" }, 413) }),
-    requirePayment({
-      claims: d.claims,
-      verifier: d.paymentVerifier,
-      getRequirements: async (c): Promise<PaymentRequirements | { status: 400 | 404 | 409; code: string }> => {
-        try {
-          const { jobId, designer } = await parse(c);
-          const job = await loadJob(jobId);
-          if (!job.reveals.some((r) => r.designer.toLowerCase() === designer)) throw new HttpError(409, "NOT_REVEALED");
-          if (job.scores.some((s) => s.designer.toLowerCase() === designer)) throw new HttpError(409, "ALREADY_SCORED");
-          if (d.now() + (d.scoreMarginSeconds ?? 20) >= job.scoreDl) throw new HttpError(409, "SCORE_CLOSED");
-          if (running.has(key(jobId, designer))) throw new HttpError(409, "VERIFY_IN_PROGRESS");
-          if (runsStarted.get(jobId, designer) >= MAX_RUNS) throw new HttpError(409, "TOO_MANY_RUNS");
-          if (pool.queued >= (d.maxQueue ?? 16)) throw new HttpError(409, "BUSY");
-          scoreDls.set(c.req.raw, job.scoreDl);
-          const price = await d.registry.getText(d.name, "eth.fabswarm.verifier.price");
-          const payTo = await d.registry.getText(d.name, "eth.fabswarm.hedera-account");
-          if (!price || !payTo || !/^(0|[1-9][0-9]*)$/.test(price)) throw new HttpError(409, "NOT_CONFIGURED");
-          return {
-            scheme: "exact", network: d.network ?? "local", asset: d.asset ?? "HBAR", amount: price, payTo, maxTimeoutSeconds: 120,
-            extra: { jobId, designer },
-          };
-        } catch (e) {
-          if (e instanceof HttpError && e.status !== 502) return { status: e.status, code: e.code };
-          throw e;
-        }
-      },
-    }),
+    gate,
     async (c) => {
       const { jobId, designer } = await parse(c);
       const k = key(jobId, designer);
@@ -175,7 +199,7 @@ export function createVerifierApp(d: VerifierDeps): Hono<PaidEnv> {
         "--layout-hash", reveal.layoutHash, "--draft-hash", job.draftHash, "--rules-hash", job.rulesHash,
       ];
       result = await pool.run(() =>
-        d.runPipeline(args, { mounts: [{ host: dir, container: "/work", readOnly: true }], network: "none", image: d.image, timeoutMs: d.timeoutMs ?? 180_000 }),
+        d.runPipeline(args, { mounts: [{ host: dir, container: "/work", readOnly: true }], network: "none", image: d.image, timeoutMs }),
       );
     } finally {
       await rm(dir, { recursive: true, force: true });

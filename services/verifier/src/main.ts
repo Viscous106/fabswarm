@@ -7,17 +7,21 @@
 // cap nor forgets a spent fee reference. Written atomically (temp file, fsync, rename); entries are pruned a week
 // after the job's score deadline. A file that is not valid state makes the verifier refuse to start (exit 1), never
 // reset it.
+// x402 mode: PCBX_PAYMENTS=x402 makes the fee a signed Hedera transfer settled by the facilitator after the check ran
+// (adapter-x402). Needs PCBX_X402_FACILITATOR_URL (e.g. https://x402.org/facilitator) and a state file: the claim store
+// (default <state file>.x402-claims.json, or PCBX_X402_CLAIMS_FILE) must survive restarts and be this verifier's only one.
 // Chain mode: with PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS both set, the board and the payment verifier come from
 // the chain (adapter-evm's chainPortsFromEnv, signing with PCBX_AGENT_KEY) instead of the API; files and the registry
 // still use the API. Setting only one of the two is refused.
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
+import { openX402FileClaims, X402ConfigError, x402SellerFromEnv } from "@fabswarm/adapter-x402";
 import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier } from "@fabswarm/core";
 import { MemoryClaims } from "@fabswarm/core/server";
 import { serve } from "@hono/node-server";
 import { runPipeline } from "@fabswarm/pipeline-client";
 import { privateKeyToAccount } from "viem/accounts";
-import { createVerifierApp } from "./app.ts";
+import { createVerifierApp, type VerifierX402 } from "./app.ts";
 import { openVerifierState, StateFileError, type VerifierState } from "./state.ts";
 
 const key = process.env.PCBX_AGENT_KEY ?? "";
@@ -59,15 +63,39 @@ if (stateFile) {
   }
 }
 
+const payments = (process.env.PCBX_PAYMENTS ?? "").trim();
+if (payments && payments !== "x402") {
+  console.error(`PCBX_PAYMENTS=${payments} is not known; the only value is x402 (leave it unset for the ledger / chain payments).`);
+  process.exit(1);
+}
+let x402: VerifierX402 | undefined;
+if (payments === "x402") {
+  if (!stateFile) {
+    console.error("PCBX_PAYMENTS=x402 needs PCBX_VERIFIER_STATE_FILE: the claim store of spent payments must survive a restart, or a settled payment could be replayed.");
+    process.exit(1);
+  }
+  try {
+    x402 = { ...x402SellerFromEnv(process.env), claims: await openX402FileClaims((process.env.PCBX_X402_CLAIMS_FILE ?? "").trim() || `${stateFile}.x402-claims.json`) };
+  } catch (e) {
+    if (!(e instanceof X402ConfigError)) throw e;
+    console.error(e.message);
+    process.exit(1);
+  }
+}
+
 const app = createVerifierApp({
   board: chain?.board ?? new HttpJobBoard(apiUrl),
   registry: ensRegistry ?? new HttpRegistry(apiUrl),
   files: new HttpFiles(apiUrl),
-  paymentVerifier: chain?.paymentVerifier ?? new LedgerVerifier(apiUrl),
-  claims: state?.claims ?? new MemoryClaims(), // without PCBX_VERIFIER_STATE_FILE a restart forgets consumed references and run counts
+  ...(x402
+    ? { x402 }
+    : {
+        paymentVerifier: chain?.paymentVerifier ?? new LedgerVerifier(apiUrl),
+        claims: state?.claims ?? new MemoryClaims(), // without PCBX_VERIFIER_STATE_FILE a restart forgets consumed references and run counts
+      }),
   ...(state ? { runCounts: state.runs } : {}),
   address,
-  ...(chain ? { network: chain.network, asset: chain.asset } : {}), // the fee quote names the chain; ChainPaymentVerifier insists on it
+  ...(chain && !x402 ? { network: chain.network, asset: chain.asset } : {}), // the fee quote names the chain; ChainPaymentVerifier insists on it
   name: process.env.PCBX_VERIFIER_NAME ?? "verifier.fabswarm.eth",
   image: process.env.PCBX_PIPELINE_IMAGE ?? "fabswarm-pipeline:dev",
   runPipeline,
@@ -75,4 +103,4 @@ const app = createVerifierApp({
   maxConcurrent: Number(process.env.PCBX_VERIFIER_CONCURRENCY ?? 2),
   scoreMarginSeconds: Number(process.env.PCBX_SCORE_MARGIN_SECONDS ?? 20),
 });
-serve({ fetch: app.fetch, port, hostname: process.env.PCBX_HOST ?? "127.0.0.1" }, (info) => console.log(`fabswarm verifier ${address} listening on http://localhost:${info.port} (api: ${apiUrl}${state ? `, state: ${stateFile}` : ""}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""})`));
+serve({ fetch: app.fetch, port, hostname: process.env.PCBX_HOST ?? "127.0.0.1" }, (info) => console.log(`fabswarm verifier ${address} listening on http://localhost:${info.port} (api: ${apiUrl}${state ? `, state: ${stateFile}` : ""}${x402 ? ", payments: x402 on hedera:testnet" : ""}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""})`));
