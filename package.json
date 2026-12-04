@@ -14,6 +14,7 @@
     "autopilot": "node scripts/src/autopilot.ts",
     "demo": "bash scripts/demo.sh",
     "e2e": "PCBX_DOCKER=1 pnpm -F @pcbx/e2e test",
-    "eval": "node packages/board-eval/src/cli.ts"
+    "eval": "node packages/board-eval/src/cli.ts",
+    "ens:setup": "node scripts/src/ens-setup.ts"
   }
 }

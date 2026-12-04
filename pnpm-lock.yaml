@@ -233,6 +233,9 @@ importers:
 
   scripts:
     dependencies:
+      '@pcbx/adapter-ens':
+        specifier: workspace:*
+        version: link:../packages/adapter-ens
       '@pcbx/agent-kit':
         specifier: workspace:*
         version: link:../packages/agent-kit

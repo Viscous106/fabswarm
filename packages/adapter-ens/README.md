@@ -34,3 +34,28 @@ Public RPCs cap `eth_getLogs` (publicnode: 50,000 blocks per call), so history i
 
 `pnpm -F @pcbx/adapter-ens test` runs the logic against an in-memory reader. `PCBX_ENS_LIVE=1` adds
 `test/live.test.ts`, which reads a real ENSv2 name on Sepolia (value, two-entry history with block numbers, address).
+
+## Putting the market on ENS: `pnpm ens:setup`
+
+`src/setup.ts` builds the transactions; `scripts/src/ens-setup.ts` simulates or sends them.
+
+| Name | Owner | Resolver (its only role holder) |
+|---|---|---|
+| `fabswarm.eth` | the operator (`PCBX_ENS_OPERATOR_KEY`) | the operator: the lists of manufacturers and designers, the library hash |
+| `mill.fabswarm.eth`, `sim.`, `verifier.`, `d1.`... | **that agent's own key** (a subname in our UserRegistry) | **that agent**: its rules, rate card, endpoint, address |
+
+So only the mill's key can change the mill's rate card, and each change is a `TextUpdated` log whose block the client
+agent checks a quote against. The operator pays the gas but holds no role on any agent's resolver and no unregister
+role on the subregistry. As owner of `fabswarm.eth` it could still repoint the root at another subregistry; that would
+be a public event on chain, and every agent's own resolver and history would stay as they are.
+
+```
+pnpm ens:setup              # simulate the whole thing on live Sepolia (eth_simulateV1): no key, nothing sent
+pnpm ens:setup -- --send    # send it (PCBX_ENS_OPERATOR_KEY in .env.local, a little Sepolia ETH)
+```
+
+The simulation runs every transaction in two simulated blocks 61 s apart (the registrar's commit-reveal), then resolves
+every record through the Universal Resolver and compares it with what was written. `--send` runs the same simulation
+first and sends nothing if it fails; a re-run skips what already exists. The registration fee is paid in ENS's
+MockUSDC test token, which the script mints. `PCBX_ENS_LIVE=1 pnpm -F @pcbx/scripts test` runs the simulation as a
+test, including two cases that must fail (a tampered value, a missing registration).

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { COIN_TYPE_ETH, COIN_TYPE_HEDERA_TESTNET, type EnsReader, EnsRegistry, mapKey, mapName, type TextLog, unmapNameList } from "../src/index.ts";
+import { COIN_TYPE_ETH, COIN_TYPE_HEDERA_TESTNET, type EnsReader, EnsRegistry, mapKey, mapName, mapNameList, type TextLog, unmapNameList } from "../src/index.ts";
 
 const R = "0x00000000000000000000000000000000000000e5" as const;
 const alias = { fromRoot: "pcbx.eth", toRoot: "fabswarm.eth", fromKeyPrefix: "eth.pcbx.", toKeyPrefix: "eth.fabswarm." };
@@ -106,6 +106,12 @@ describe("name aliasing", () => {
     expect(mapKey("eth.pcbx.pcb.rules", alias)).toBe("eth.fabswarm.pcb.rules");
     expect(mapKey("x.eth.pcbx.y", alias)).toBe("x.eth.pcbx.y");
     expect(mapKey("description", alias)).toBe("description");
+  });
+  test("maps name lists forward for writing, and back for reading", () => {
+    const app = "[\"mill.pcbx.eth\",\"other.eth\"]";
+    expect(mapNameList(app, alias)).toBe("[\"mill.fabswarm.eth\",\"other.eth\"]");
+    expect(unmapNameList(mapNameList(app, alias), alias)).toBe(app);
+    expect(mapNameList("{}", alias)).toBe("{}");
   });
   test("maps name lists back, and leaves anything else alone", () => {
     expect(unmapNameList("[\"fabswarm.eth\",\"d1.fabswarm.eth\"]", alias)).toBe("[\"pcbx.eth\",\"d1.pcbx.eth\"]");

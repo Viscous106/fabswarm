@@ -13,9 +13,11 @@
     "seed": "node src/seed.ts",
     "test": "vitest run",
     "typecheck": "tsc -p . --noEmit",
-    "autopilot": "node src/autopilot.ts"
+    "autopilot": "node src/autopilot.ts",
+    "ens:setup": "node src/ens-setup.ts"
   },
   "dependencies": {
+    "@pcbx/adapter-ens": "workspace:*",
     "@pcbx/agent-kit": "workspace:*",
     "@pcbx/core": "workspace:*",
     "viem": "^2.58.8"

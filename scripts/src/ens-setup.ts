@@ -1,0 +1,182 @@
+// `pnpm ens:setup`: put the market's registry on ENSv2 (Sepolia). See packages/adapter-ens/src/setup.ts for what it
+// creates and who owns what.
+//
+//   pnpm ens:setup              simulate everything against live Sepolia (eth_simulateV1): no key, nothing sent.
+//                               Proves every transaction succeeds and every record resolves through the Universal
+//                               Resolver, starting from the chain's current state.
+//   pnpm ens:setup -- --send    send it, signed by PCBX_ENS_OPERATOR_KEY (needs a little Sepolia ETH). Re-running
+//                               skips whatever already exists, so an interrupted run can simply be repeated.
+//
+// Env (from .env.local, never printed): PCBX_ENS_OPERATOR_KEY (only for --send), PCBX_ENS_RPC_URL (default publicnode),
+// PCBX_ENS_ROOT (default fabswarm.eth), PCBX_KEY_<ACTOR> (each agent's key; an agent without one is left out).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  type Agent, buildPlan, type Call, checkCall, ensRecords, MIN_COMMITMENT_AGE_S, ONE_YEAR_S, type Plan, readCheckAnswer, saltOf, SEPOLIA, setupAbi,
+} from "@pcbx/adapter-ens";
+import { createPublicClient, createWalletClient, formatEther, http, keccak256, type PublicClient, toHex, zeroAddress } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { sepolia } from "viem/chains";
+import { parseEnv } from "./keys.ts";
+
+type Hex = `0x${string}`;
+const AGENTS = ["mill", "sim", "verifier", "d1", "d2", "d3"] as const;
+const PAYEES = new Set(["mill", "sim", "verifier"]);
+const ALIAS_KEYS = { fromKeyPrefix: "eth.pcbx.", toKeyPrefix: "eth.fabswarm." };
+// A stand-in sender for a simulation without a key (simulation does not check signatures or balances).
+const SIM_OPERATOR = "0x000000000000000000000000000000000000f0b5" as const;
+
+export interface Setup {
+  client: PublicClient;
+  operator: Hex;
+  root: string;
+  agents: Agent[];
+  seed: { name: string; key: string; value: string }[];
+  secret: Hex;
+}
+
+export async function makePlan(s: Setup, skip?: Parameters<typeof buildPlan>[0]["skip"]): Promise<Plan> {
+  const records = ensRecords({ seed: s.seed, agents: s.agents, appRoot: "pcbx.eth", alias: { fromRoot: "pcbx.eth", toRoot: s.root, ...ALIAS_KEYS } });
+  const [base, premium] = await s.client.readContract({ address: SEPOLIA.ETHRegistrar, abi: setupAbi.registrar, functionName: "getRegisterPrice", args: [records.root.label, ONE_YEAR_S, SEPOLIA.MockUSDC] });
+  const now = (await s.client.getBlock()).timestamp;
+  return buildPlan({
+    operator: s.operator, records, secret: s.secret, price: base + premium, expiry: now + ONE_YEAR_S,
+    predict: (salt) => s.client.readContract({ address: SEPOLIA.VerifiableFactory, abi: setupAbi.factory, functionName: "predictProxyAddress", args: [s.operator, salt] }),
+    ...(skip ? { skip } : {}),
+  });
+}
+
+interface SimCallResult { status: string; returnData: Hex; error?: { message?: string } }
+
+// Runs the plan in two simulated blocks (the second MIN_COMMITMENT_AGE_S + 1 s after the first), then every check
+// through the Universal Resolver in a third. Returns the failures (empty: everything worked).
+export async function simulate(client: PublicClient, operator: Hex, plan: Plan, log: (l: string) => void): Promise<string[]> {
+  const t0 = (await client.getBlock()).timestamp + 12n;
+  const asCall = (c: { to: Hex; data: Hex }) => ({ from: operator, to: c.to, data: c.data });
+  const blocks = [
+    { blockOverrides: { time: toHex(t0) }, calls: plan.phases[0].map(asCall) },
+    { blockOverrides: { time: toHex(t0 + BigInt(MIN_COMMITMENT_AGE_S) + 1n) }, calls: plan.phases[1].map(asCall) },
+    { blockOverrides: { time: toHex(t0 + BigInt(MIN_COMMITMENT_AGE_S) + 13n) }, calls: plan.checks.map((c) => asCall(checkCall(c))) },
+  ];
+  const res = (await client.request({ method: "eth_simulateV1" as never, params: [{ blockStateCalls: blocks, validation: false }, "latest"] as never })) as { calls: SimCallResult[] }[];
+  const failures: string[] = [];
+  plan.phases.forEach((calls, b) => calls.forEach((c, i) => {
+    const r = res[b]!.calls[i]!;
+    const ok = r.status === "0x1";
+    log(`  ${ok ? "ok  " : "FAIL"} ${c.what}`);
+    if (!ok) failures.push(`${c.what}: reverted ${r.error?.message ?? ""} ${r.returnData}`.trim());
+  }));
+  plan.checks.forEach((c, i) => {
+    const r = res[2]!.calls[i]!;
+    let got: string;
+    try {
+      got = r.status === "0x1" ? readCheckAnswer(c, r.returnData) : `reverted ${r.returnData}`;
+    } catch (e) {
+      got = `unreadable answer (${(e as Error).message.split("\n")[0]})`;
+    }
+    if (got !== c.expect) failures.push(`${c.name} ${c.key ?? "address"}: resolved ${JSON.stringify(got.slice(0, 80))}, expected ${JSON.stringify(c.expect.slice(0, 80))}`);
+  });
+  log(`  ${plan.checks.length - failures.filter((f) => f.includes(": resolved")).length}/${plan.checks.length} records resolve to the expected value through the Universal Resolver`);
+  return failures;
+}
+
+// What already exists on chain, so a re-run sends only what is missing.
+async function existing(client: PublicClient, plan: Plan, root: string): Promise<NonNullable<Parameters<typeof buildPlan>[0]["skip"]>> {
+  const has = async (a: Hex) => ((await client.getCode({ address: a })) ?? "0x") !== "0x";
+  const label = root.split(".")[0]!;
+  const agentResolvers: string[] = [];
+  const agentNames: string[] = [];
+  for (const [id, addr] of Object.entries(plan.agentResolvers)) if (await has(addr)) agentResolvers.push(id);
+  const rootName = (await client.readContract({ address: SEPOLIA.ETHRegistry, abi: setupAbi.registry, functionName: "getResolver", args: [label] })) !== zeroAddress;
+  const subregistry = await has(plan.subregistry);
+  if (subregistry) {
+    for (const id of Object.keys(plan.agentResolvers)) {
+      const r = await client.readContract({ address: plan.subregistry, abi: setupAbi.registry, functionName: "getResolver", args: [id] });
+      if (r !== zeroAddress) agentNames.push(id);
+    }
+  }
+  return { subregistry, rootResolver: await has(plan.rootResolver), rootName, agentResolvers, agentNames };
+}
+
+async function send(client: PublicClient, key: Hex, rpc: string, s: Setup, log: (l: string) => void): Promise<void> {
+  const account = privateKeyToAccount(key);
+  const wallet = createWalletClient({ account, chain: sepolia, transport: http(rpc) });
+  const first = await makePlan(s);
+  const skip = await existing(client, first, s.root);
+  const plan = await makePlan(s, skip);
+  log(`operator ${account.address}: ${formatEther(await client.getBalance({ address: account.address }))} Sepolia ETH`);
+  log("simulating first...");
+  const failures = await simulate(client, account.address, plan, log);
+  if (failures.length) throw new Error(`the simulation failed, nothing was sent:\n  ${failures.join("\n  ")}`);
+  let firstBlock: bigint | null = null;
+  const run = async (c: Call) => {
+    const hash = await wallet.sendTransaction({ to: c.to, data: c.data });
+    const r = await client.waitForTransactionReceipt({ hash });
+    if (r.status !== "success") throw new Error(`${c.what}: transaction ${hash} reverted`);
+    firstBlock ??= r.blockNumber;
+    log(`  sent ${c.what}: block ${r.blockNumber} tx ${hash}`);
+    return r;
+  };
+  let commitTime: bigint | null = null;
+  for (const c of plan.phases[0]) {
+    const r = await run(c);
+    if (c.to === SEPOLIA.ETHRegistrar) commitTime = (await client.getBlock({ blockNumber: r.blockNumber })).timestamp;
+  }
+  if (commitTime !== null) {
+    log(`waiting ${MIN_COMMITMENT_AGE_S} s of block time after the commit...`);
+    while ((await client.getBlock()).timestamp < commitTime + BigInt(MIN_COMMITMENT_AGE_S) + 1n) await new Promise((r) => setTimeout(r, 5_000));
+  }
+  for (const c of plan.phases[1]) await run(c);
+  log(`done. Add to .env.local: PCBX_REGISTRY=ens PCBX_ENS_ROOT=${s.root}${firstBlock !== null ? ` PCBX_ENS_FROM_BLOCK=${firstBlock}` : ""}`);
+}
+
+export function agentsFromEnv(env: Record<string, string | undefined>): Agent[] {
+  const out: Agent[] = [];
+  for (const id of AGENTS) {
+    const k = env[`PCBX_KEY_${id.toUpperCase()}`];
+    if (!k || !/^0x[0-9a-fA-F]{64}$/.test(k)) continue;
+    out.push({ id, address: privateKeyToAccount(k as Hex).address.toLowerCase() as Hex, payee: PAYEES.has(id) });
+  }
+  return out;
+}
+
+if (import.meta.main) {
+  const envFile = process.env.PCBX_ENV_FILE ?? ".env.local";
+  let fileEnv: Record<string, string> = {};
+  try {
+    fileEnv = parseEnv(readFileSync(envFile, "utf8"));
+  } catch {
+    console.error(`note: no ${envFile}; only agents with PCBX_KEY_* in the environment are included`);
+  }
+  const env = { ...fileEnv, ...(process.env as Record<string, string>) };
+  const rpc = env.PCBX_ENS_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
+  const root = (env.PCBX_ENS_ROOT ?? "fabswarm.eth").toLowerCase();
+  const client = createPublicClient({ chain: sepolia, transport: http(rpc) });
+  const seedFile = join(import.meta.dirname, "..", "..", "services", "api", "registry.seed.json");
+  const seed = (JSON.parse(readFileSync(seedFile, "utf8")) as { records: Setup["seed"] }).records;
+  const agents = agentsFromEnv(env);
+  const sendIt = process.argv.includes("--send");
+  const key = env.PCBX_ENS_OPERATOR_KEY;
+  const log = (l: string) => console.log(l);
+  try {
+    if (agents.length === 0) throw new Error("no agent keys (PCBX_KEY_MILL, PCBX_KEY_SIM, ...): run `pnpm keys` first");
+    log(`${root}: ${agents.map((a) => `${a.id}.${root}`).join(", ")}`);
+    if (sendIt) {
+      if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) throw new Error("--send needs PCBX_ENS_OPERATOR_KEY in .env.local (a funded Sepolia key)");
+      await send(client, key as Hex, rpc, { client, operator: privateKeyToAccount(key as Hex).address, root, agents, seed, secret: keccak256(toHex(crypto.getRandomValues(new Uint8Array(32)))) }, log);
+    } else {
+      const operator = key && /^0x[0-9a-fA-F]{64}$/.test(key) ? privateKeyToAccount(key as Hex).address : SIM_OPERATOR;
+      const s: Setup = { client, operator, root, agents, seed, secret: keccak256(toHex("simulation")) };
+      const plan = await makePlan(s);
+      log(`simulating against Sepolia block ${await client.getBlockNumber()} as ${operator}${operator === SIM_OPERATOR ? " (a stand-in: no PCBX_ENS_OPERATOR_KEY)" : ""}:`);
+      log(`  subregistry ${plan.subregistry}, ${root} resolver ${plan.rootResolver}`);
+      for (const [id, r] of Object.entries(plan.agentResolvers)) log(`  ${id}.${root} resolver ${r} (salt ${toHex(saltOf(root.split(".")[0]!, `agent:${id}`)).slice(0, 10)}...)`);
+      const failures = await simulate(client, operator, plan, log);
+      if (failures.length) throw new Error(`simulation failed:\n  ${failures.join("\n  ")}`);
+      log("simulation passed: every transaction succeeds and every record resolves. Nothing was sent; run with --send to do it.");
+    }
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
+}
