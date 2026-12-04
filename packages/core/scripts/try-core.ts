@@ -5,6 +5,7 @@ import {
   canonicalize,
   commitment,
   decodeHeader,
+  DEFAULT_ORDER,
   Draft,
   encodeHeader,
   hashJson,
@@ -14,7 +15,7 @@ import {
   price,
   verifyQuote,
   type QuoteRequirements,
-  type RateCard,
+  type RateCardV1,
   type Report,
   type Rules,
 } from "../src/index.ts";
@@ -23,8 +24,8 @@ const hbar = (tinybars: number) => `${(tinybars / 1e8).toFixed(5)} HBAR (${tinyb
 const line = (title: string) => console.log(`\n── ${title} ${"─".repeat(Math.max(0, 70 - title.length))}`);
 
 // HLD §9.4 rate cards and §9.2 rules (A1)
-const millCard: RateCard = { v: 1, base: 50_000_000, perCm2: 2_000_000, perHole: 100_000, perExtraLayer: 30_000_000 };
-const simCard: RateCard = { v: 1, base: 30_000_000, perCm2: 1_000_000, perHole: 50_000, perExtraLayer: 30_000_000 };
+const millCard: RateCardV1 = { v: 1, base: 50_000_000, perCm2: 2_000_000, perHole: 100_000, perExtraLayer: 30_000_000 };
+const simCard: RateCardV1 = { v: 1, base: 30_000_000, perCm2: 1_000_000, perHole: 50_000, perExtraLayer: 30_000_000 };
 const a1: Rules = { v: 1, layers: 1, minTrack: 40, minClearance: 40, minDrill: 80, edgeClearance: 100, maxWidth: 10000, maxHeight: 7500 };
 
 line("1. Canonical JSON and its hash");
@@ -70,7 +71,7 @@ const report: Report = {
 };
 const reportBytes = canonicalBytes(report);
 const reportHash = hashBytes(reportBytes);
-const quote = (card: RateCard, cheat: number, payTo: string): QuoteRequirements => ({
+const quote = (card: RateCardV1, cheat: number, payTo: string): QuoteRequirements => ({
   scheme: "exact", network: "local", asset: "HBAR", payTo, maxTimeoutSeconds: 60,
   amount: String(Math.round(price(card, features).total * cheat)),
   extra: { jobId: 7, layoutHash: report.layoutHash, reportHash, rateCardHash: hashJson(card), rateCardBlock: 1, breakdown: price(card, features).breakdown },
@@ -80,7 +81,7 @@ for (const [name, card, cheat, payTo] of [["mill", millCard, 1, "0.0.1001"], ["s
   const v = verifyQuote({
     req, jobId: 7, expectedNetwork: "local", expectedAsset: "HBAR",
     winner: { layoutHash: report.layoutHash, reportHash }, reportBytes,
-    cardAtBlock: card, currentBlock: 1, expectedPayTo: payTo, jobRules: a1, mfrRules: a1,
+    cardAtBlock: card, currentBlock: 1, expectedPayTo: payTo, jobRules: a1, mfrRules: a1, order: DEFAULT_ORDER,
   });
   console.log(`${name}: quoted ${hbar(Number(req.amount))}, card says ${hbar(v.expected)} → ${v.ok ? "PAY" : `REFUSE ${v.reasons.join(", ")}`}`);
 }

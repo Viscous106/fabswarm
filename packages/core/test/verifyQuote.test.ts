@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { toBytes } from "viem";
 import { canonicalBytes, hashBytes, hashJson } from "../src/canonical.ts";
-import type { RateCard, Report, Rules } from "../src/schemas.ts";
+import { DEFAULT_ORDER, type RateCard, type Report, type Rules } from "../src/schemas.ts";
+import { price } from "../src/price.ts";
+import { JLC_STYLE_RULES, JLC_STYLE_CARD, MILL_CARD, MILL_RULES } from "../src/cards.ts";
 import { verifyQuote, type QuoteRequirements, type VerifyQuoteInput } from "../src/verifyQuote.ts";
 
 const H = (b: string) => `0x${b.repeat(32)}` as const;
@@ -23,7 +25,7 @@ function quote(card: RateCard, amount: string, over: Partial<QuoteRequirements["
     scheme: "exact", network: "local", asset: "HBAR", amount, payTo: "0.0.1001", maxTimeoutSeconds: 60,
     extra: {
       jobId: 7, layoutHash: report.layoutHash, reportHash, rateCardHash: hashJson(card), rateCardBlock: 3,
-      breakdown: { base: card.base, area: 0, holes: 0, extraLayers: 0 }, ...over,
+      breakdown: { base: card.v === 1 ? card.base : 0, area: 0, holes: 0, extraLayers: 0 }, ...over,
     },
   };
 }
@@ -33,7 +35,7 @@ function input(over: Partial<VerifyQuoteInput> = {}): VerifyQuoteInput {
     req: quote(millCard, "67640000"),
     jobId: 7, expectedNetwork: "local", expectedAsset: "HBAR",
     winner: { layoutHash: report.layoutHash, reportHash },
-    reportBytes, cardAtBlock: millCard, currentBlock: 3, expectedPayTo: "0.0.1001", jobRules: a1, mfrRules: a1,
+    reportBytes, cardAtBlock: millCard, currentBlock: 3, expectedPayTo: "0.0.1001", jobRules: a1, mfrRules: a1, order: DEFAULT_ORDER,
     ...over,
   };
 }
@@ -43,7 +45,7 @@ const untrusted = (q: unknown) => q as QuoteRequirements;
 
 describe("verifyQuote", () => {
   test("accepts the honest mill quote", () => {
-    expect(verifyQuote(input())).toEqual({ ok: true, expected: 67_640_000, reasons: [] });
+    expect(verifyQuote(input())).toEqual({ ok: true, expected: 67_640_000, reasons: [], issues: [] });
   });
 
   test("refuses the simulated cheater's ×1.4 quote with AMOUNT", () => {
@@ -144,8 +146,52 @@ describe("verifyQuote", () => {
     ];
     for (const [name, req] of cases) {
       test(name, () => {
-        expect(verifyQuote(input({ req: untrusted(req) }))).toEqual({ ok: false, expected: 0, reasons: ["MALFORMED"] });
+        expect(verifyQuote(input({ req: untrusted(req) }))).toEqual({ ok: false, expected: 0, reasons: ["MALFORMED"], issues: [] });
       });
     }
+  });
+});
+
+describe("verifyQuote with v2 rate cards (priced like a PCB fab, for the draft's order)", () => {
+  const v2 = (card: RateCard, amount: string, over: Partial<VerifyQuoteInput> = {}) =>
+    input({ req: quote(card, amount), cardAtBlock: card, jobRules: MILL_RULES, mfrRules: MILL_RULES, ...over });
+  const millPrice = price(MILL_CARD, report.features, { order: DEFAULT_ORDER, rules: MILL_RULES }).total;
+
+  test("the mill's honest quote for the default order is accepted", () => {
+    expect(verifyQuote(v2(MILL_CARD, String(millPrice)))).toEqual({ ok: true, expected: 97_856_000, reasons: [], issues: [] });
+  });
+
+  test("a JLC-style fab that publishes the $4 offer but charges x1.4 is refused, though it is the cheapest quote", () => {
+    const r = verifyQuote(v2(JLC_STYLE_CARD, "56000000", { mfrRules: JLC_STYLE_RULES }));
+    expect(r).toMatchObject({ ok: false, expected: 40_000_000, reasons: ["AMOUNT"] });
+    expect(56_000_000).toBeLessThan(millPrice);
+  });
+
+  test("the order is priced as drafted: the same quote is wrong for another order", () => {
+    const order = { ...DEFAULT_ORDER, qty: 10 };
+    expect(verifyQuote(v2(MILL_CARD, String(millPrice), { order })).reasons).toEqual(["AMOUNT"]);
+    const tenBoards = price(MILL_CARD, report.features, { order, rules: MILL_RULES }).total;
+    expect(verifyQuote(v2(MILL_CARD, String(tenBoards), { order })).ok).toBe(true);
+  });
+
+  test("an order the manufacturer cannot make is refused with RULES and the reasons, even at the right price", () => {
+    const order = { ...DEFAULT_ORDER, finish: "enig" as const, mask: "green" as const };
+    const r = verifyQuote(v2(MILL_CARD, String(millPrice), { order }));
+    expect(r.reasons).toEqual(["RULES"]);
+    expect(r.issues.map((i) => i.code)).toEqual(["OPTION", "OPTION"]);
+    expect(r.expected).toBe(0); // the card cannot price an option it does not offer
+  });
+
+  test("a refusal for capability still shows what the card says the board costs", () => {
+    const r = verifyQuote(v2(MILL_CARD, String(millPrice), { jobRules: { ...MILL_RULES, minTrack: 20 } }));
+    expect(r).toMatchObject({ ok: false, reasons: ["RULES"], expected: millPrice });
+  });
+
+  test("surcharges are reported with an accepted quote", () => {
+    const order = { ...DEFAULT_ORDER, finish: "enig" as const };
+    const amount = price(JLC_STYLE_CARD, report.features, { order, rules: MILL_RULES }).total;
+    const r = verifyQuote(v2(JLC_STYLE_CARD, String(amount), { order, mfrRules: JLC_STYLE_RULES }));
+    expect(r.ok).toBe(true);
+    expect(r.issues).toEqual([{ code: "OPTION_FEE", severity: "extra", message: "ENIG finish costs extra" }]);
   });
 });

@@ -54,6 +54,29 @@ const Net = z.strictObject({
   pins: z.array(z.string().regex(/^[A-Z]+[1-9][0-9]*\.[1-9][0-9]*$/)).min(2),
 });
 
+// What the client orders, as on a fab's order form (JLCPCB's quote page): how many boards and how they are finished.
+// It is part of the draft, so it is fixed by the job's draftHash and every quote is priced for the same order.
+// Thickness is in hundredths of a mm, copper in oz. "none" means bare copper: no surface finish, no solder mask
+// (what an isolation mill makes).
+export const THICKNESSES = [40, 60, 80, 100, 120, 160, 200] as const;
+export const FINISHES = ["none", "osp", "hasl", "hasl-lf", "enig"] as const;
+export const MASKS = ["none", "green", "red", "yellow", "blue", "white", "black", "purple"] as const;
+export type Thickness = (typeof THICKNESSES)[number];
+export type Finish = (typeof FINISHES)[number];
+export type Mask = (typeof MASKS)[number];
+
+export const Order = z.strictObject({
+  qty: pos.max(100_000),
+  thickness: z.literal(THICKNESSES),
+  copper: z.literal([1, 2]),
+  finish: z.enum(FINISHES),
+  mask: z.enum(MASKS),
+});
+export type Order = z.infer<typeof Order>;
+
+// A draft without an order asks for the smallest prototype run a mill or a fab will take: 5 bare boards, 1.6 mm, 1 oz.
+export const DEFAULT_ORDER: Order = { qty: 5, thickness: 160, copper: 1, finish: "none", mask: "none" };
+
 export const Draft = z
   .strictObject({
     v: z.literal(1),
@@ -62,6 +85,7 @@ export const Draft = z
     parts: z.array(Part).min(1),
     nets: z.array(Net).min(1),
     limits: z.strictObject({ maxWidth: pos, maxHeight: pos }),
+    order: Order.optional(),
   })
   .superRefine((d, ctx) => {
     const fpOf = new Map<string, Footprint>();
@@ -87,6 +111,8 @@ export const Draft = z
     });
   });
 export type Draft = z.infer<typeof Draft>;
+
+export const orderOf = (d: Pick<Draft, "order">): Order => d.order ?? DEFAULT_ORDER;
 
 export const Rules = z.strictObject({
   v: z.literal(1),
@@ -125,5 +151,55 @@ export const Report = z.strictObject({
 });
 export type Report = z.infer<typeof Report>;
 
-export const RateCard = z.strictObject({ v: z.literal(1), base: uint, perCm2: uint, perHole: uint, perExtraLayer: uint });
+// v1 (HLD §9.4): base + area + holes + extra layers. Still accepted, so old cards and their quotes stay checkable.
+export const RateCardV1 = z.strictObject({ v: z.literal(1), base: uint, perCm2: uint, perHole: uint, perExtraLayer: uint });
+export type RateCardV1 = z.infer<typeof RateCardV1>;
+
+// v2: priced the way a PCB fab such as JLCPCB prices an order (price.ts has the formula, checkOrder the validation).
+//   offer     a flat special price for small runs of small boards (JLCPCB: 5 or 10 boards up to 102 × 102 mm),
+//             kept only while every chosen option keeps it;
+//   tiers     otherwise an engineering fee plus a price per m² of board area, by quantity (cheaper per m² for more);
+//   options   the thicknesses, copper weights, finishes and mask colours the fab offers, each with its fee and whether
+//             it keeps the special offer; anything not listed is not offered (the order is rejected);
+//   limits    board size and quantity the fab takes; anything outside is rejected;
+//   smallDrill  a surcharge when the job allows holes below `below` (JLCPCB: under 0.3 mm);
+//   perHole   drilling per hole per board (a mill drills every hole; a fab's price does not depend on it);
+//   perExtraLayer  per order, for each copper layer beyond the first.
+// Money in tinybars, lengths in hundredths of a mm, perM2 in tinybars per square metre of board.
+const OptionFee = z.strictObject({ fee: uint, offer: z.boolean() });
+const Tier = z.strictObject({ minQty: pos, engineering: uint, perM2: uint });
+export const RateCardV2 = z
+  .strictObject({
+    v: z.literal(2),
+    offer: z
+      .strictObject({
+        maxWidth: pos,
+        maxHeight: pos,
+        prices: z.array(z.strictObject({ qty: pos, price: uint })).min(1).max(16),
+      })
+      .nullable(),
+    tiers: z.array(Tier).min(1).max(16),
+    options: z.strictObject({
+      thickness: z.partialRecord(z.enum(["40", "60", "80", "100", "120", "160", "200"]), OptionFee),
+      copper: z.partialRecord(z.enum(["1", "2"]), OptionFee),
+      finish: z.partialRecord(z.enum(FINISHES), OptionFee),
+      mask: z.partialRecord(z.enum(MASKS), OptionFee),
+    }),
+    limits: z.strictObject({ minWidth: pos, minHeight: pos, maxWidth: pos, maxHeight: pos, maxQty: pos }),
+    smallDrill: z.strictObject({ below: pos, fee: uint }).nullable(),
+    perHole: uint,
+    perExtraLayer: uint,
+  })
+  .superRefine((c, ctx) => {
+    if (c.tiers[0]!.minQty !== 1) ctx.addIssue({ code: "custom", path: ["tiers", 0, "minQty"], message: "the first tier must start at 1 board" });
+    c.tiers.forEach((t, i) => {
+      if (i > 0 && t.minQty <= c.tiers[i - 1]!.minQty) ctx.addIssue({ code: "custom", path: ["tiers", i, "minQty"], message: "tiers must rise in minQty" });
+    });
+    const qtys = c.offer?.prices.map((p) => p.qty) ?? [];
+    if (new Set(qtys).size !== qtys.length) ctx.addIssue({ code: "custom", path: ["offer", "prices"], message: "one price per quantity" });
+    if (c.limits.minWidth > c.limits.maxWidth || c.limits.minHeight > c.limits.maxHeight) ctx.addIssue({ code: "custom", path: ["limits"], message: "min size above max size" });
+  });
+export type RateCardV2 = z.infer<typeof RateCardV2>;
+
+export const RateCard = z.union([RateCardV1, RateCardV2]);
 export type RateCard = z.infer<typeof RateCard>;

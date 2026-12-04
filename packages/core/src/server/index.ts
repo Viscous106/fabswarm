@@ -58,7 +58,8 @@ export class MemoryClaims implements PaymentClaims {
 export interface RequirePaymentOptions {
   // Must give the same requirements for the same request: the paid retry is checked against a fresh call.
   // Cheap preconditions (job finalized, designer revealed) belong here, so they fail before money is asked for.
-  getRequirements(c: Context): Promise<PaymentRequirements | { status: 400 | 404 | 409; code: string }>;
+  // An error object refuses to quote: its code (and optional human-readable message) go back as JSON with the status.
+  getRequirements(c: Context): Promise<PaymentRequirements | { status: 400 | 404 | 409; code: string; message?: string }>;
   verifier: PaymentVerifierPort;
   claims: PaymentClaims;
 }
@@ -66,7 +67,7 @@ export interface RequirePaymentOptions {
 export function requirePayment(o: RequirePaymentOptions): MiddlewareHandler<PaidEnv> {
   return async (c, next) => {
     const r = await o.getRequirements(c);
-    if ("code" in r && "status" in r) return c.json({ code: r.code }, r.status);
+    if ("code" in r && "status" in r) return c.json(r.message ? { code: r.code, message: r.message } : { code: r.code }, r.status);
     const req = r as PaymentRequirements;
 
     const challenge = (error?: string) => {
