@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
-import { createCtx } from "@fabswarm/agent-kit";
+import { createCtx, X402_ASSET, X402_NETWORK, x402PaymentsFromEnv } from "@fabswarm/agent-kit";
 import { HttpFiles, HttpRegistry } from "@fabswarm/core";
 import { runPipeline } from "@fabswarm/pipeline-client";
 import { CliError, parseCli } from "./cli.ts";
@@ -37,11 +37,24 @@ try {
   console.error(e.message);
   process.exit(1);
 }
+// PCBX_PAYMENTS=x402 (chain mode only): the verifier fee is a signed Hedera transfer the verifier settles through the
+// facilitator, not a transfer this designer sends itself. Settings: see packages/agent-kit/src/x402.ts.
+let x402;
+try {
+  x402 = await x402PaymentsFromEnv(process.env, cli.key);
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
+if (x402 && !chain) {
+  console.error("PCBX_PAYMENTS=x402 needs chain mode (PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS).");
+  process.exit(1);
+}
 const home = process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {};
 const ctx = chain
   ? createCtx({
-      apiUrl: cli.apiUrl, key: cli.key, ...home, ...(registry ? { registry } : {}), network: chain.network, asset: chain.asset,
-      ports: { board: chain.board, payments: chain.payments, files: new HttpFiles(cli.apiUrl), registry: new HttpRegistry(cli.apiUrl) },
+      apiUrl: cli.apiUrl, key: cli.key, ...home, ...(registry ? { registry } : {}), network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
+      ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(cli.apiUrl), registry: new HttpRegistry(cli.apiUrl) },
     })
   : createCtx({ apiUrl: cli.apiUrl, key: cli.key, ...home, ...(registry ? { registry } : {}) });
 const workRoot = cli.workDir ?? mkdtempSync(join(tmpdir(), "fabswarm-designer-"));
@@ -53,6 +66,6 @@ const runner = createRunner({
 });
 const stop = new AbortController();
 for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => stop.abort());
-console.log(`fabswarm designer ${name} (${cli.strategy}) polling ${cli.apiUrl}${chain ? ` (chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()})` : ""} every ${cli.pollMs / 1000}s; ${cli.maxDesignsPerHour ? `at most ${cli.maxDesignsPerHour} designs per hour` : "no design cap"}; registry: ${describeRegistry(process.env)}; work in ${workRoot}`);
+console.log(`fabswarm designer ${name} (${cli.strategy}) polling ${cli.apiUrl}${x402 ? " payments: x402" : ""}${chain ? ` (chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()})` : ""} every ${cli.pollMs / 1000}s; ${cli.maxDesignsPerHour ? `at most ${cli.maxDesignsPerHour} designs per hour` : "no design cap"}; registry: ${describeRegistry(process.env)}; work in ${workRoot}`);
 await runner.loop({ signal: stop.signal, pollMs: cli.pollMs });
 console.log("designer stopped");
