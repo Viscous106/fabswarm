@@ -18,10 +18,14 @@ describe("TxLink: transaction references become links only when an explorer is c
     expect(await render(undefined, "L-7")).toBe("L-7");
   });
   it("is a link to the explorer when it is set", async () => {
-    const html = await render("https://hashscan.io/testnet/transaction/{tx}", "L-7");
-    expect(html).toContain('href="https://hashscan.io/testnet/transaction/L-7"');
+    const tx = `0x${"ab".repeat(32)}`;
+    const html = await render("https://hashscan.io/testnet/transaction/{tx}", tx);
+    expect(html).toContain(`href="https://hashscan.io/testnet/transaction/${tx}"`);
     expect(html).toContain('rel="noreferrer noopener"');
-    expect(html).toContain(">L-7");
+    expect(html).toContain(`>${tx}`);
+  });
+  it("stays plain text for a local reference even when it is set (the ledger is not on chain)", async () => {
+    expect(await render("https://hashscan.io/testnet/transaction/{tx}", "L-7")).toBe("L-7");
   });
   it("ignores a bad template", async () => {
     expect(await render("javascript:alert({tx})", "L-7")).toBe("L-7");

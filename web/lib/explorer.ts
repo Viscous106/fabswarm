@@ -1,6 +1,8 @@
-// Transaction links. Phase 1's ledger ids ("L-7") belong to no public explorer, so by default nothing is linked.
-// Set PCBX_EXPLORER_TX_URL to a template with {tx}, e.g. https://hashscan.io/testnet/transaction/{tx}, and every
-// ledger or chain transaction reference on /jobs/[id] and /flow becomes a link to it.
+// Transaction links. Set PCBX_EXPLORER_TX_URL to a template with {tx}, e.g. https://hashscan.io/testnet/transaction/{tx},
+// and every chain transaction reference on /jobs/[id] and /flow becomes a link to it. Local references (the API's
+// ledger "L-7" and job events "E-3") belong to no public explorer and are never linked, even with a template set: in
+// chain mode the board is on chain while payments may still be local, and a link to a page that cannot exist is worse
+// than none.
 
 export interface ExplorerTemplate {
   template: string | null; // null: nothing to link to
@@ -21,9 +23,15 @@ export function parseExplorerTemplate(raw: string | undefined): ExplorerTemplate
   return { template: t, problem: null };
 }
 
+// What a public explorer can show: an EVM transaction hash (32 bytes), a Hedera transaction hash (48 bytes) or a
+// Hedera transaction id (0.0.1234@1700000000.123456789, or the mirror node's 0.0.1234-1700000000-123456789).
+export function isChainTx(tx: string): boolean {
+  return /^0x(?:[0-9a-fA-F]{64}|[0-9a-fA-F]{96})$/.test(tx) || /^\d+\.\d+\.\d+(?:@\d+\.\d+|-\d+-\d+)$/.test(tx);
+}
+
 // The explorer link for one transaction reference, or null. The reference is escaped, so it cannot change the URL.
 export function explorerTxUrl(template: string | undefined | null, tx: string): string | null {
-  if (tx === "") return null;
+  if (!isChainTx(tx)) return null;
   const { template: ok } = parseExplorerTemplate(template ?? undefined);
   return ok === null ? null : ok.replaceAll("{tx}", encodeURIComponent(tx));
 }

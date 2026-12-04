@@ -122,11 +122,13 @@ export default function StackPage() {
             <dt>Transaction links</dt>
             <dd>
               {config.explorer.template ? (
-                <span className="mono">{config.explorer.template}</span>
+                <span>
+                  <span className="mono">{config.explorer.template}</span> for chain transactions; local ledger ids (L-7) stay plain text.
+                </span>
               ) : (
                 <span>
-                  none: phase 1 ledger ids belong to no public explorer. Set <code>PCBX_EXPLORER_TX_URL</code> (for example <code>https://hashscan.io/testnet/transaction/{"{tx}"}</code>) and every transaction
-                  reference on the job and money-flow pages becomes a link.
+                  none: phase 1 ledger ids belong to no public explorer. Set <code>PCBX_EXPLORER_TX_URL</code> (for example <code>https://hashscan.io/testnet/transaction/{"{tx}"}</code>) and every chain
+                  transaction reference on the job and money-flow pages becomes a link.
                 </span>
               )}
               {config.explorer.problem ? <span className="verdict--refused"> {config.explorer.problem}.</span> : null}

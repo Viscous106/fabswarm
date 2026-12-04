@@ -35,7 +35,7 @@ pnpm -F web build && pnpm -F web start
 | `PCBX_API_URL` | `http://localhost:8787` | Where this server reads the market from |
 | `PCBX_PUBLIC_API_URL` | `PCBX_API_URL` | What a visitor's browser/shell can reach: file links and the copyable commands. Set it when the site reaches the API on a private address |
 | `PCBX_ROOT_NAME` | `pcbx.eth` | The registry's parent name (the lists live on it, the verifier is `verifier.<root>`) |
-| `PCBX_EXPLORER_TX_URL` | unset | A block-explorer template with `{tx}`, e.g. `https://hashscan.io/testnet/transaction/{tx}`. Set: every ledger or chain transaction reference on `/jobs/[id]` and `/flow` is a link. Unset (phase 1): none are. |
+| `PCBX_EXPLORER_TX_URL` | unset | A block-explorer template with `{tx}`, e.g. `https://hashscan.io/testnet/transaction/{tx}`. Set: every chain transaction reference (EVM or Hedera hash, Hedera transaction id) on `/jobs/[id]` and `/flow` is a link; local ledger and event ids (`L-7`, `E-3`) never are. Unset (phase 1): nothing is linked. |
 | `PCBX_WEB_CONTROLS` | unset | `1` turns the control panel on. Anything else, or unset: `/control` only says how to enable it |
 | `PCBX_ENV_FILE` | `.env.local` here, then `../.env.local` | The env file with `PCBX_KEY_CLIENT` (what `pnpm keys` writes). Read on the server only |
 | `PCBX_KIT_HOME` | a new directory under the OS temp dir per run | The control panel's own kit home (budget file, lock). It never uses `~/.pcbx-kit` |
