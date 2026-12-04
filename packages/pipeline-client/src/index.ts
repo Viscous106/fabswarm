@@ -5,11 +5,10 @@
 // the docker client attached to it.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { isAbsolute } from "node:path";
 
 export interface Mount {
-  host: string; // absolute
-  container: string; // absolute
+  host: string; // absolute on the host: POSIX (/a), Windows drive (C:\a or C:/a) or UNC (\\server\share)
+  container: string; // absolute Linux path (starts with /)
   readOnly?: boolean;
 }
 
@@ -36,6 +35,36 @@ export interface RunResult {
   timedOut: boolean;
 }
 
+// Bind mounts use `--mount type=bind,source=,target=[,readonly]`, never `-v host:container[:ro]`: `-v` splits on
+// colons, so the drive colon of a Windows host path (C:\Users\x) is indistinguishable from the separator, and this
+// runner must work from a native Windows host (the manufacturer agent runs there to reach COM ports). Host
+// paths go to docker unchanged on every platform (no /c/... rewriting). The only separators in the `--mount`
+// value are the comma (and a quote, which CSV parsing treats specially), so those, newlines and NUL are refused
+// in both paths: a path can never end its field and smuggle in another option (`,source=/etc`, `,readonly=false`).
+// The caller passes the result to spawn as one element of an argument array; no shell is involved anywhere.
+
+/** True for a POSIX absolute path, a Windows drive path (C:\ or C:/) or a UNC path (\\server\share), on any platform. */
+export function isHostAbsolute(p: string): boolean {
+  if (p.startsWith("/")) return true;
+  if (/^[A-Za-z]:[\\/]/.test(p)) return true;
+  const unc = /^\\\\([^\\/]+)[\\/]+[^\\/]/.exec(p);
+  return unc !== null && unc[1] !== "?" && unc[1] !== "."; // \\?\ and \\.\ are device namespaces, not shares
+}
+
+function checkMountPath(label: "host" | "container", p: string): void {
+  if (p.includes(",")) throw new Error(`mount ${label} path contains a comma: ${JSON.stringify(p)}`);
+  if (p.includes('"')) throw new Error(`mount ${label} path contains a double quote: ${JSON.stringify(p)}`);
+  if (/[\u0000-\u001f\u007f]/.test(p)) throw new Error(`mount ${label} path contains a control character (newline or NUL): ${JSON.stringify(p)}`);
+}
+
+function mountSpec(m: Mount): string {
+  if (!isHostAbsolute(m.host)) throw new Error(`mount host path must be absolute: ${JSON.stringify(m.host)}`);
+  if (!m.container.startsWith("/")) throw new Error(`mount container path must be absolute (the container is Linux): ${JSON.stringify(m.container)}`);
+  checkMountPath("host", m.host);
+  checkMountPath("container", m.container);
+  return `type=bind,source=${m.host},target=${m.container}${m.readOnly ? ",readonly" : ""}`;
+}
+
 export function dockerArgs(args: string[], o: PipelineOptions): string[] {
   const user = o.user ?? `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`;
   const out = [
@@ -43,11 +72,7 @@ export function dockerArgs(args: string[], o: PipelineOptions): string[] {
     "--network", o.network ?? "none", "--cpus", o.cpus ?? "2", "--memory", o.memory ?? "2g", "--pids-limit", "256",
     "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", user,
   ];
-  for (const m of o.mounts) {
-    if (!isAbsolute(m.host) || !isAbsolute(m.container)) throw new Error(`mount paths must be absolute: ${m.host} -> ${m.container}`);
-    if (m.host.includes(":") || m.container.includes(":")) throw new Error(`mount path contains a colon: ${m.host} -> ${m.container}`);
-    out.push("-v", `${m.host}:${m.container}${m.readOnly ? ":ro" : ""}`);
-  }
+  for (const m of o.mounts) out.push("--mount", mountSpec(m));
   out.push(o.image ?? process.env.PCBX_PIPELINE_IMAGE ?? "pcbx-pipeline:dev", ...args);
   return out;
 }
