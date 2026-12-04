@@ -8,3 +8,4 @@ packages:
   - contracts
 allowBuilds:
   '@serialport/bindings-cpp': false # ships prebuilt binaries (prebuilds/); no install script needed
+  protobufjs: false # pulled in by the Hedera SDK (x402); its postinstall is optional, so no build script runs
