@@ -53,6 +53,9 @@ importers:
       '@fabswarm/adapter-evm':
         specifier: workspace:*
         version: link:../../packages/adapter-evm
+      '@fabswarm/adapter-x402':
+        specifier: workspace:*
+        version: link:../../packages/adapter-x402
       '@fabswarm/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -167,6 +170,9 @@ importers:
       '@fabswarm/adapter-evm':
         specifier: workspace:*
         version: link:../adapter-evm
+      '@fabswarm/adapter-x402':
+        specifier: workspace:*
+        version: link:../adapter-x402
       '@fabswarm/core':
         specifier: workspace:*
         version: link:../core
@@ -347,6 +353,9 @@ importers:
       '@fabswarm/adapter-evm':
         specifier: workspace:*
         version: link:../../packages/adapter-evm
+      '@fabswarm/adapter-x402':
+        specifier: workspace:*
+        version: link:../../packages/adapter-x402
       '@fabswarm/core':
         specifier: workspace:*
         version: link:../../packages/core
