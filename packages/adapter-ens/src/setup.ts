@@ -51,7 +51,15 @@ export const setupAbi = {
     "function register(string label, address owner, bytes32 secret, address subregistry, address resolver, uint64 duration, address paymentToken, bytes32 referrer) returns (uint256)",
     "function getRegisterPrice(string label, uint64 duration, address paymentToken) view returns (uint256 base, uint256 premium)",
   ]),
-  registry: parseAbi(["function getResolver(string label) view returns (address)", "function getSubregistry(string label) view returns (address)"]),
+  registry: parseAbi([
+    "function getResolver(string label) view returns (address)",
+    "function getSubregistry(string label) view returns (address)",
+    "function findTokenId(string label) view returns (uint256)",
+    "function getOwner(uint256 anyId) view returns (address)",
+    "function getExpiry(uint256 anyId) view returns (uint64)",
+    "function setResolver(uint256 anyId, address resolver)",
+    "function setSubregistry(uint256 anyId, address registry)",
+  ]),
   factory: parseAbi([
     "function deployProxy(address implementation, uint256 salt, bytes data) returns (address)",
     "function predictProxyAddress(address deployer, uint256 salt) view returns (address)",
@@ -134,7 +142,7 @@ export interface Plan {
   commitment: Hex;
 }
 
-export const saltOf = (rootLabel: string, part: string): bigint => BigInt(keccak256(stringToHex(`mergit:${rootLabel}:${part}:v1`)));
+export const saltOf = (rootLabel: string, part: string): bigint => BigInt(keccak256(stringToHex(`fabswarm:${rootLabel}:${part}:v1`)));
 
 function recordCalls(r: NameRecords): Hex[] {
   const name = dns(r.name);
@@ -156,6 +164,10 @@ export interface PlanInput {
   expiry: bigint; // unix seconds: how long each agent's subname lasts
   predict: (salt: bigint) => Promise<Hex>; // VerifiableFactory.predictProxyAddress(operator, salt)
   skip?: { subregistry?: boolean; rootResolver?: boolean; rootName?: boolean; agentResolvers?: string[]; agentNames?: string[] };
+  // The root name is already registered to the operator (e.g. through the ENS app): instead of registering it, the operator
+  // points it at our subregistry and root resolver (ETHRegistry.setSubregistry / setResolver), only where it does not yet.
+  // No fee, no commit and no 60 s wait.
+  adopt?: { tokenId: bigint; subregistry: Hex; resolver: Hex };
 }
 
 export async function buildPlan(i: PlanInput): Promise<Plan> {
@@ -188,7 +200,15 @@ export async function buildPlan(i: PlanInput): Promise<Plan> {
   }
 
   const commitment = encodeCommitment(root.label, i.operator, i.secret, subregistry, rootResolver, duration);
-  if (!skip.rootName) {
+  if (i.adopt) {
+    const same = (x: Hex, y: Hex) => x.toLowerCase() === y.toLowerCase();
+    if (!same(i.adopt.subregistry, subregistry)) {
+      p0.push({ to: a.ETHRegistry, what: `point ${root.name} at our subregistry (it already belongs to the operator)`, data: encodeFunctionData({ abi: setupAbi.registry, functionName: "setSubregistry", args: [i.adopt.tokenId, subregistry] }) });
+    }
+    if (!same(i.adopt.resolver, rootResolver)) {
+      p0.push({ to: a.ETHRegistry, what: `point ${root.name} at its resolver`, data: encodeFunctionData({ abi: setupAbi.registry, functionName: "setResolver", args: [i.adopt.tokenId, rootResolver] }) });
+    }
+  } else if (!skip.rootName) {
     p0.push({ to: a.MockUSDC, what: `mint ${i.price} MockUSDC (test token) for the registration fee`, data: encodeFunctionData({ abi: setupAbi.usdc, functionName: "mint", args: [i.operator, i.price] }) });
     p0.push({ to: a.MockUSDC, what: "approve the registrar to take the fee", data: encodeFunctionData({ abi: setupAbi.usdc, functionName: "approve", args: [a.ETHRegistrar, i.price] }) });
     p0.push({ to: a.ETHRegistrar, what: `commit to ${root.name}`, data: encodeFunctionData({ abi: setupAbi.registrar, functionName: "commit", args: [commitment] }) });

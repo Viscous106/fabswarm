@@ -9,8 +9,8 @@ describe("prepareValue", () => {
     const v = prepareValue("eth.pcbx.pcb.ratecard", messy);
     expect(v).not.toContain("\n");
     expect(JSON.parse(v)).toEqual(MILL_CARD);
-    expect(prepareValue("eth.mergit.pcb.ratecard", messy)).toBe(v);
-    expect(JSON.parse(prepareValue("eth.mergit.pcb.rules", JSON.stringify(MILL_RULES)))).toEqual(MILL_RULES);
+    expect(prepareValue("eth.fabswarm.pcb.ratecard", messy)).toBe(v);
+    expect(JSON.parse(prepareValue("eth.fabswarm.pcb.rules", JSON.stringify(MILL_RULES)))).toEqual(MILL_RULES);
   });
   test("an invalid card is refused before anything is signed", () => {
     expect(() => prepareValue("eth.pcbx.pcb.ratecard", "{\"v\":2}")).toThrow(PublishError);

@@ -13,7 +13,7 @@ const client = createPublicClient({ chain: sepolia, transport: http(process.env.
 const env = Object.fromEntries(["MILL", "SIM", "VERIFIER", "D1"].map((id) => [`PCBX_KEY_${id}`, generatePrivateKey()]));
 // A fresh root label each run, so the test never depends on (or collides with) a name someone registered.
 const setup = (): Setup => ({
-  client: client as never, operator: "0x000000000000000000000000000000000000f0b5", root: `mergit-test-${Date.now().toString(36)}.eth`,
+  client: client as never, operator: "0x000000000000000000000000000000000000f0b5", root: `fabswarm-test-${Date.now().toString(36)}.eth`,
   agents: agentsFromEnv(env), seed: seedFile.records, secret: keccak256(toHex("test")),
 });
 
@@ -39,7 +39,7 @@ describe.skipIf(!live)("ens:setup simulated on live Sepolia", () => {
   test("a wrong value or a wrong address is caught", async () => {
     const s = setup();
     const plan = await makePlan(s);
-    const cardKey = `eth.${s.root.split(".")[0]}.pcb.ratecard`; // keys follow the root (eth.mergit.* for mergit.eth)
+    const cardKey = `eth.${s.root.split(".")[0]}.pcb.ratecard`; // keys follow the root (eth.fabswarm.* for fabswarm.eth)
     plan.checks.find((c) => c.key === cardKey)!.expect = "tampered";
     plan.checks.find((c) => c.key === null)!.expect = "0x0000000000000000000000000000000000000bad";
     const failures = await simulate(client as never, s.operator, plan, () => {});

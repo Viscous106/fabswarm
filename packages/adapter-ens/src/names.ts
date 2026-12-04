@@ -1,12 +1,12 @@
-// The app still calls its names *.pcbx.eth and its keys eth.pcbx.* (the rename to Mergit is one later commit). On
-// ENS the records live under the real root, e.g. mergit.eth with keys eth.mergit.*. An alias maps one onto the
+// The app still calls its names *.pcbx.eth and its keys eth.pcbx.* (the rename to FabSwarm is one later commit). On
+// ENS the records live under the real root, e.g. fabswarm.eth with keys eth.fabswarm.*. An alias maps one onto the
 // other at the adapter boundary, so nothing else changes and, after the rename, the alias is simply dropped.
 
 export interface Alias {
   fromRoot: string; // e.g. "pcbx.eth"
-  toRoot: string; // e.g. "mergit.eth"
+  toRoot: string; // e.g. "fabswarm.eth"
   fromKeyPrefix?: string; // e.g. "eth.pcbx."
-  toKeyPrefix?: string; // e.g. "eth.mergit."
+  toKeyPrefix?: string; // e.g. "eth.fabswarm."
 }
 
 export function mapName(name: string, a: Alias | undefined): string {

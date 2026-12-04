@@ -5,9 +5,9 @@
 //   pnpm ens:publish -- mill eth.pcbx.pcb.ratecard @card.json            simulate (no gas, nothing sent)
 //   pnpm ens:publish -- mill eth.pcbx.pcb.ratecard @card.json --send     send, signed by PCBX_KEY_MILL
 //
-// The key may be given in the app's spelling (eth.pcbx.*) or the ENS one (eth.mergit.*). Rate cards and rules are
+// The key may be given in the app's spelling (eth.pcbx.*) or the ENS one (eth.fabswarm.*). Rate cards and rules are
 // checked against core's schemas and written as canonical JSON, the bytes the quote check hashes.
-// Env: PCBX_KEY_<AGENT>, PCBX_ENS_ROOT (mergit.eth), PCBX_ENS_RPC_URL.
+// Env: PCBX_KEY_<AGENT>, PCBX_ENS_ROOT (fabswarm.eth), PCBX_ENS_RPC_URL.
 import { readFileSync } from "node:fs";
 import { DEFAULT_SEPOLIA_RPC, dns, mapKey, mapName, SEPOLIA, setupAbi, universalResolverAbi } from "@pcbx/adapter-ens";
 import { canonicalize, RateCard, Rules } from "@pcbx/core";
@@ -40,7 +40,7 @@ export interface PublishInput {
   client: PublicClient;
   agent: string; // mill, sim, ...
   from: Hex; // the agent's address
-  root: string; // mergit.eth
+  root: string; // fabswarm.eth
   key: string;
   value: string;
 }
@@ -82,7 +82,7 @@ if (import.meta.main) {
     const value = prepareValue(key, raw.trim());
     const rpc = env.PCBX_ENS_RPC_URL ?? DEFAULT_SEPOLIA_RPC;
     const client = createPublicClient({ chain: sepolia, transport: http(rpc) });
-    const p = await preparePublish({ client: client as never, agent, from: account.address, root: (env.PCBX_ENS_ROOT ?? "mergit.eth").toLowerCase(), key, value });
+    const p = await preparePublish({ client: client as never, agent, from: account.address, root: (env.PCBX_ENS_ROOT ?? "fabswarm.eth").toLowerCase(), key, value });
     console.log(`${p.name} ${p.key} on resolver ${p.resolver}`);
     console.log(p.current === value ? "unchanged: the new value equals the current one" : `simulated as ${account.address}: allowed`);
     if (!sendIt) {

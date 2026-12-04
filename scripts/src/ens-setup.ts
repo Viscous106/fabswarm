@@ -9,7 +9,7 @@
 //   ... --send --fund-agents   also tops the mill and the sim up to 0.003 Sepolia ETH, for `pnpm ens:publish`.
 //
 // Env (from .env.local, never printed): PCBX_ENS_OPERATOR_KEY (only for --send), PCBX_ENS_RPC_URL (default publicnode),
-// PCBX_ENS_ROOT (default mergit.eth), PCBX_KEY_<ACTOR> (each agent's key; an agent without one is left out).
+// PCBX_ENS_ROOT (default fabswarm.eth), PCBX_KEY_<ACTOR> (each agent's key; an agent without one is left out).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -23,7 +23,7 @@ import { parseEnv } from "./keys.ts";
 type Hex = `0x${string}`;
 const AGENTS = ["mill", "sim", "verifier", "d1", "d2", "d3"] as const;
 const PAYEES = new Set(["mill", "sim", "verifier"]);
-// The app's eth.pcbx.* keys live under eth.<root label>.* on ENS (eth.mergit.* for mergit.eth).
+// The app's eth.pcbx.* keys live under eth.<root label>.* on ENS (eth.fabswarm.* for fabswarm.eth).
 const aliasFor = (root: string) => ({ fromRoot: "pcbx.eth", toRoot: root, fromKeyPrefix: "eth.pcbx.", toKeyPrefix: `eth.${root.split(".")[0]}.` });
 // A stand-in sender for a simulation without a key (simulation does not check signatures or balances).
 const SIM_OPERATOR = "0x000000000000000000000000000000000000f0b5" as const;
@@ -37,14 +37,41 @@ export interface Setup {
   secret: Hex;
 }
 
+// Who holds the root name now. A name already registered (e.g. through the ENS app) is adopted by its owner; a name owned by
+// someone else cannot be set up with this operator.
+export interface RootState {
+  label: string;
+  tokenId: bigint;
+  owner: Hex | null; // null: not registered (or expired)
+  subregistry: Hex;
+  resolver: Hex;
+}
+export async function rootState(client: PublicClient, root: string): Promise<RootState> {
+  const label = root.split(".")[0]!;
+  const rd = <T>(functionName: "findTokenId" | "getSubregistry" | "getResolver", args: [string]) =>
+    client.readContract({ address: SEPOLIA.ETHRegistry, abi: setupAbi.registry, functionName, args } as never) as Promise<T>;
+  const tokenId = await rd<bigint>("findTokenId", [label]);
+  const owner = (await client.readContract({ address: SEPOLIA.ETHRegistry, abi: setupAbi.registry, functionName: "getOwner", args: [tokenId] })) as Hex;
+  const expiry = (await client.readContract({ address: SEPOLIA.ETHRegistry, abi: setupAbi.registry, functionName: "getExpiry", args: [tokenId] })) as bigint;
+  const now = (await client.getBlock()).timestamp;
+  const held = owner !== zeroAddress && expiry > now;
+  return { label, tokenId, owner: held ? owner : null, subregistry: await rd<Hex>("getSubregistry", [label]), resolver: await rd<Hex>("getResolver", [label]) };
+}
+
 export async function makePlan(s: Setup, skip?: Parameters<typeof buildPlan>[0]["skip"]): Promise<Plan> {
+  const state = await rootState(s.client, s.root);
+  if (state.owner && state.owner.toLowerCase() !== s.operator.toLowerCase()) {
+    throw new Error(`${s.root} is registered to ${state.owner}, not to the operator ${s.operator}: set PCBX_ENS_OPERATOR_KEY to that wallet's key (or transfer the name to the operator)`);
+  }
   const records = ensRecords({ seed: s.seed, agents: s.agents, appRoot: "pcbx.eth", alias: aliasFor(s.root) });
-  const [base, premium] = await s.client.readContract({ address: SEPOLIA.ETHRegistrar, abi: setupAbi.registrar, functionName: "getRegisterPrice", args: [records.root.label, ONE_YEAR_S, SEPOLIA.MockUSDC] });
+  // A registered name has no price (the registrar refuses to quote it): adopting it costs nothing.
+  const [base, premium] = state.owner ? [0n, 0n] : await s.client.readContract({ address: SEPOLIA.ETHRegistrar, abi: setupAbi.registrar, functionName: "getRegisterPrice", args: [records.root.label, ONE_YEAR_S, SEPOLIA.MockUSDC] });
   const now = (await s.client.getBlock()).timestamp;
   return buildPlan({
     operator: s.operator, records, secret: s.secret, price: base + premium, expiry: now + ONE_YEAR_S,
     predict: (salt) => s.client.readContract({ address: SEPOLIA.VerifiableFactory, abi: setupAbi.factory, functionName: "predictProxyAddress", args: [s.operator, salt] }),
     ...(skip ? { skip } : {}),
+    ...(state.owner ? { adopt: { tokenId: state.tokenId, subregistry: state.subregistry, resolver: state.resolver } } : {}),
   });
 }
 
@@ -228,7 +255,7 @@ if (import.meta.main) {
   }
   const env = { ...fileEnv, ...(process.env as Record<string, string>) };
   const rpc = env.PCBX_ENS_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
-  const root = (env.PCBX_ENS_ROOT ?? "mergit.eth").toLowerCase();
+  const root = (env.PCBX_ENS_ROOT ?? "fabswarm.eth").toLowerCase();
   const client = createPublicClient({ chain: sepolia, transport: http(rpc) });
   const seedFile = join(import.meta.dirname, "..", "..", "services", "api", "registry.seed.json");
   const seed = (JSON.parse(readFileSync(seedFile, "utf8")) as { records: Setup["seed"] }).records;
@@ -243,7 +270,10 @@ if (import.meta.main) {
       if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) throw new Error("--send needs PCBX_ENS_OPERATOR_KEY in .env.local (a funded Sepolia key)");
       await send(client, key as Hex, rpc, { client, operator: privateKeyToAccount(key as Hex).address, root, agents, seed, secret: keccak256(toHex(crypto.getRandomValues(new Uint8Array(32)))) }, log, process.argv.includes("--fund-agents"));
     } else {
-      const operator = key && /^0x[0-9a-fA-F]{64}$/.test(key) ? privateKeyToAccount(key as Hex).address : SIM_OPERATOR;
+      // Without a key: simulate as the name's current owner when it is registered (adopting it), else as a stand-in.
+      const owner = (await rootState(client as never, root)).owner;
+      const operator = key && /^0x[0-9a-fA-F]{64}$/.test(key) ? privateKeyToAccount(key as Hex).address : (owner ?? SIM_OPERATOR);
+      if (!key && owner) log(`${root} is registered to ${owner}: simulating as that owner (adopting the name, no registration)`);
       const s: Setup = { client, operator, root, agents, seed, secret: keccak256(toHex("simulation")) };
       const plan = await makePlan(s);
       log(`simulating against Sepolia block ${await client.getBlockNumber()} as ${operator}${operator === SIM_OPERATOR ? " (a stand-in: no PCBX_ENS_OPERATOR_KEY)" : ""}:`);
