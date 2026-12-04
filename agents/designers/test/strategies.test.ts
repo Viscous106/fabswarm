@@ -60,7 +60,7 @@ describe("designOnce: greedy", () => {
     const p = fakePipeline({ route: ({ n }) => (n < 3 ? fail(4) : undefined) });
     const r = await designOnce("greedy", draft, rules, dir(), base(p));
     expect(gaps(p)).toEqual([240, 340, 440]);
-    expect(r?.layoutPath).toMatch(/try-3\/board\.kicad_pcb$/);
+    expect(r?.layoutPath).toMatch(/try-3[\\/]board\.kicad_pcb$/);
     expect(p.of("verify")).toHaveLength(1); // only the board that routed is checked
   });
 

@@ -1,3 +1,4 @@
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { envFileCandidates, kitHomeFor } from "../lib/control/config.ts";
 import { createControlLoaders } from "../lib/control/loaders.ts";
@@ -36,7 +37,7 @@ describe("createControlLoaders.loadOverview", () => {
 describe("env file and kit home", () => {
   it("PCBX_ENV_FILE wins; otherwise .env.local here, then one directory up (the repo root when run from web/)", () => {
     expect(envFileCandidates({ PCBX_ENV_FILE: "/x/keys.env" }, "/repo/web")).toEqual(["/x/keys.env"]);
-    expect(envFileCandidates({}, "/repo/web")).toEqual(["/repo/web/.env.local", "/repo/.env.local"]);
+    expect(envFileCandidates({}, "/repo/web")).toEqual([join("/repo/web", ".env.local"), join(dirname(resolve("/repo/web")), ".env.local")]);
   });
 
   it("the kit home is PCBX_KIT_HOME, never the default ~/.pcbx-kit, and otherwise a fresh temp directory", () => {

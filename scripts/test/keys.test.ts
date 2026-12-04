@@ -55,7 +55,8 @@ describe("writeEnvFile", () => {
   test("writes a private file (0600) that parses back", () => {
     const f = join(dir(), "pcbx.env");
     writeEnvFile(f);
-    expect(statSync(f).mode & 0o777).toBe(0o600);
+    // POSIX permission bits do not exist on Windows (chmod only toggles read-only).
+    if (process.platform !== "win32") expect(statSync(f).mode & 0o777).toBe(0o600);
     expect(Object.keys(parseEnv(readFileSync(f, "utf8")))).toContain("PCBX_KEY_CLIENT");
   });
 

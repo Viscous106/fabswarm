@@ -1,14 +1,14 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, describe, expect, test } from "vitest";
 import { acquireHomeLock, HomeLockedError } from "../src/lock.ts";
 import { commitLayout, createCtx, doctor, payAndPrint, postJob } from "../src/index.ts";
 import { cleanup, DRAFT, DURATIONS, KEY_CLIENT, KEY_DESIGNER, setup, tmpDir } from "./harness.ts";
 
 afterAll(cleanup);
-const lockModule = fileURLToPath(new URL("../src/lock.ts", import.meta.url));
+const lockModule = pathToFileURL(fileURLToPath(new URL("../src/lock.ts", import.meta.url))).href;
 const children: ChildProcess[] = [];
 afterAll(() => children.forEach((c) => c.kill()));
 

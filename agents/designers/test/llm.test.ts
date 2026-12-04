@@ -133,7 +133,7 @@ describe("designOnce: llm", () => {
     const r = await result;
     expect(lastUser(llm.requests[1]!)).toContain("PLACEMENT_REFS");
     expect(p.of("build").map((c) => argOf(c.args, "-o"))).toEqual(["/work/try-1", "/work/try-2"]);
-    expect(r?.layoutPath).toMatch(/try-2\/board\.kicad_pcb$/);
+    expect(r?.layoutPath).toMatch(/try-2[\\/]board\.kicad_pcb$/);
   });
 
   test("a board that does not route is sent back with the number of unconnected pins", async () => {

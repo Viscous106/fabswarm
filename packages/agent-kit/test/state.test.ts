@@ -104,7 +104,8 @@ describe("loadState / saveState", () => {
     expect(() => loadState(home)).toThrow(/corrupt/);
   });
 
-  test("the state file is private (salts are secret until reveal)", () => {
+  // POSIX permission bits do not exist on Windows (chmod only toggles read-only), so this is checked on POSIX only.
+  test.skipIf(process.platform === "win32")("the state file is private (salts are secret until reveal)", () => {
     const home = tmpDir();
     saveState(home, emptyState());
     expect(statSyncMode(join(home, "state.json")) & 0o077).toBe(0);

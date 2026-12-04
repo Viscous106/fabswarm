@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { Draft, JobView, Report, Rules } from "@pcbx/core";
 import { createRunner, type Kit, type RunnerOptions } from "../src/run.ts";
@@ -40,7 +41,7 @@ describe("tick: designing and committing", () => {
     const s = setup([job(1)]);
     await s.runner.tick();
     expect(s.designs).toEqual([1]);
-    expect(s.events).toEqual(["commit 1 /work-root/job-1/board.kicad_pcb"]);
+    expect(s.events).toEqual([`commit 1 ${join("/work-root", "job-1")}/board.kicad_pcb`]);
     await s.runner.tick();
     expect(s.designs).toEqual([1]); // not designed again
     expect(s.events).toHaveLength(1);
