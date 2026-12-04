@@ -15,7 +15,7 @@ Owners (from `CLAUDE.md`): **Yash = market software** (this page), **Shreyansh =
 | A funded Hedera **ECDSA** testnet account (the deployer) | deploying the contract | portal.hedera.com, 100 HBAR/day per account. ED25519 accounts cannot deploy |
 | The market's seven actor keys, **new keys for a live network** | the demo stack | `pnpm keys --force`, then fund each address (the check prints the table) |
 | The Hashio RPC URL `https://testnet.hashio.io/api`, chain id 296 | everything on-chain | rate-limited; a keyed provider is safer for judging |
-| A funded Sepolia key (`PCBX_ENS_OPERATOR_KEY`) | ENS | only for #12 (the project name is chosen: `fabswarm.eth`) |
+| A funded Sepolia key (`PCBX_ENS_OPERATOR_KEY`) | ENS | only for #12 (the project name is chosen: `mergit.eth`) |
 | Network access from wherever you run this | all of it | the build sandbox had none |
 
 ## Order of work (each step gives something visible; stop at any point and the demo still works)

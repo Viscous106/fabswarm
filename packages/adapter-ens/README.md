@@ -21,11 +21,11 @@ const client = createPublicClient({ chain: sepolia, transport: http(RPC_URL) });
 const registry = new EnsRegistry({
   reader: viemReader({ client }),
   fromBlock: 12_300_000n, // the block our records were first written in
-  alias: { fromRoot: "pcbx.eth", toRoot: "fabswarm.eth", fromKeyPrefix: "eth.pcbx.", toKeyPrefix: "eth.fabswarm." },
+  alias: { fromRoot: "pcbx.eth", toRoot: "mergit.eth", fromKeyPrefix: "eth.pcbx.", toKeyPrefix: "eth.mergit." },
 });
 ```
 
-`alias` lets the app keep calling its names `*.pcbx.eth` until the FabSwarm rename while the records live under the
+`alias` lets the app keep calling its names `*.pcbx.eth` until the Mergit rename while the records live under the
 real root; drop it after the rename.
 
 Public RPCs cap `eth_getLogs` (publicnode: 50,000 blocks per call), so history is read in windows of `maxLogRange`.
@@ -41,12 +41,12 @@ Public RPCs cap `eth_getLogs` (publicnode: 50,000 blocks per call), so history i
 
 | Name | Owner | Resolver (its only role holder) |
 |---|---|---|
-| `fabswarm.eth` | the operator (`PCBX_ENS_OPERATOR_KEY`) | the operator: the lists of manufacturers and designers, the library hash |
-| `mill.fabswarm.eth`, `sim.`, `verifier.`, `d1.`... | **that agent's own key** (a subname in our UserRegistry) | **that agent**: its rules, rate card, endpoint, address |
+| `mergit.eth` | the operator (`PCBX_ENS_OPERATOR_KEY`) | the operator: the lists of manufacturers and designers, the library hash |
+| `mill.mergit.eth`, `sim.`, `verifier.`, `d1.`... | **that agent's own key** (a subname in our UserRegistry) | **that agent**: its rules, rate card, endpoint, address |
 
 So only the mill's key can change the mill's rate card, and each change is a `TextUpdated` log whose block the client
 agent checks a quote against. The operator pays the gas but holds no role on any agent's resolver and no unregister
-role on the subregistry. As owner of `fabswarm.eth` it could still repoint the root at another subregistry; that would
+role on the subregistry. As owner of `mergit.eth` it could still repoint the root at another subregistry; that would
 be a public event on chain, and every agent's own resolver and history would stay as they are.
 
 ```

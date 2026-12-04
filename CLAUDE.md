@@ -42,7 +42,7 @@ Each message is a comment with a human line on top and a JSON payload; the sende
 6. **Merges:**
    - Never hand-merge `pnpm-lock.yaml`. Take either side, run `pnpm install`, and commit the regenerated file.
    - In `package.json`, keep both sides' entries.
-   - No reformatting or renames outside your claim. The `pcbx` -> `fabswarm` rename waits for an agreed answer in #23.
+   - No reformatting or renames outside your claim. The `pcbx` -> `mergit` rename waits for an agreed answer in #23.
 7. **Home areas** (who to ask, not a lock; you still claim before editing):
 
    | Who | Areas |
@@ -84,10 +84,10 @@ Each message is a comment with a human line on top and a JSON payload; the sende
   tightness, routing, finest features) without KiCad or Docker.
 - **ENS registry** (`packages/adapter-ens`, `pnpm ens:setup`, issue #12): `PCBX_REGISTRY=ens` makes the kit, designers,
   manufacturers, verifier, autopilot and website read names, rules and rate cards straight from ENSv2 on Sepolia (each
-  program reads the chain itself, never through our API). `fabswarm.eth` is the root; each agent owns its own subname
+  program reads the chain itself, never through our API). `mergit.eth` is the root; each agent owns its own subname
   (our UserRegistry) and its own PermissionedResolver, so only the mill's key can change the mill's rate card, and a
   quote's `rateCardBlock` is the Sepolia block of that record's latest `TextUpdated` log. An alias maps the app's
-  `*.pcbx.eth` / `eth.pcbx.*` onto `fabswarm.eth` / `eth.fabswarm.*` until the rename. ENSv2 role scope is per
+  `*.pcbx.eth` / `eth.pcbx.*` onto `mergit.eth` / `eth.mergit.*` until the rename. ENSv2 role scope is per
   (resolver, key), not per name: never share one resolver between agents. Verified ABIs and the simulated flow are in
   the adapter's README; re-check docs.ens.domains/learn/deployments before the demo (beta contracts get redeployed).
 - **Machine driver** (`packages/machine`): GRBL (`grbl.ts`) and, for the Ender, **`firmware: "marlin"`** (`marlin.ts`, issue
@@ -108,7 +108,8 @@ Each message is a comment with a human line on top and a JSON payload; the sende
      fresh, funded, plain wallet (`PCBX_ENS_OPERATOR_KEY`): ENS names are ERC-1155, so an account with code cannot hold one.
    - **Not done:** the Hedera testnet deploy and x402 payments (#10, #11, Yash). Until they and the ENS send are live, the
      submission has no live public chain component.
-3. **Project name:** FabSwarm is chosen (Shreyansh, 2 Dec). Rename `pcbx` -> `fabswarm` (`@pcbx/*`, `eth.pcbx.*`, the image)
+3. **Project name:** the ENS root is **mergit.eth** (Shreyansh, 2 Dec: FabSwarm cannot be used, so it replaces the earlier
+   FabSwarm choice). Rename `pcbx` -> `mergit` (`@pcbx/*`, `eth.pcbx.*`, the image)
    in ONE commit at a moment agreed with Yash, to avoid conflicts with his in-flight work. ENS is built against the
    configurable root name meanwhile.
 4. **Real machine:** the Marlin driver above, plus measured rules (min track, clearance, drill, board size) replacing the
