@@ -6,7 +6,7 @@ part of #21). **Every item marked UNVERIFIED LIVE has never run against the real
 bugs, and budget time for it.
 
 Owners (from `CLAUDE.md`): **Yash = market software** (this page), **Shreyansh = hardware, the mill and the website**
-(issue #23 for the real machine).
+(issue #25 for the real machine).
 
 ## What you need before starting
 
@@ -15,12 +15,12 @@ Owners (from `CLAUDE.md`): **Yash = market software** (this page), **Shreyansh =
 | A funded Hedera **ECDSA** testnet account (the deployer) | deploying the contract | portal.hedera.com, 100 HBAR/day per account. ED25519 accounts cannot deploy |
 | The market's seven actor keys, **new keys for a live network** | the demo stack | `pnpm keys --force`, then fund each address (the check prints the table) |
 | The Hashio RPC URL `https://testnet.hashio.io/api`, chain id 296 | everything on-chain | rate-limited; a keyed provider is safer for judging |
-| A funded Sepolia key (`PCBX_ENS_OPERATOR_KEY`) | ENS | only for #12 (the project name is chosen: `fabswarm.eth`) |
+| A funded Sepolia key (`PCBX_ENS_OPERATOR_KEY`) | ENS | done: the owner of `fabswarm.eth` sent the setup on 2 Dec (#12) |
 | Network access from wherever you run this | all of it | the build sandbox had none |
 
 ## Order of work (each step gives something visible; stop at any point and the demo still works)
 
-1. **Hedera, board and payments as they are today (issue #10). DONE through finalize on 2 Dec 2026** (contract `0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038`, block 43839889; see "First live run" in `HEDERA-RUNBOOK.md`; what is left is the mill's payment and the print). Follow [`HEDERA-RUNBOOK.md`](HEDERA-RUNBOOK.md): deploy
+1. **Hedera, board and payments as they are today (issue #10). DONE on 2 Dec 2026, through the paid print** (contract `0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038`, block 43839889; job 2's mill paid in `0xe243951908f29f40d2484405014ff0dcbafce5bb183a64a1d205b82ebd39851d`, block 43843589; see "First live run" in `HEDERA-RUNBOOK.md`). Follow [`HEDERA-RUNBOOK.md`](HEDERA-RUNBOOK.md): deploy
    `JobBoard` with `contracts/script/deploy.sh`, set `PCBX_CHAIN_UNITS=hedera` and the **exact deployment block**, run
    `make demo-external`. Payments are native transfers (not x402). Success = `make autopilot-chain` completes a cycle and
    `/flow` shows transactions you can open on HashScan (set `PCBX_EXPLORER_TX_URL=https://hashscan.io/testnet/transaction/{tx}`).
@@ -32,11 +32,11 @@ Owners (from `CLAUDE.md`): **Yash = market software** (this page), **Shreyansh =
      1,000 per request (`maxBlockRange` in `packages/adapter-evm/src/events.ts`); if Hashio answers with a range error, lower it.
      Also: `wait-health --pid` may not see a Git Bash process on Windows (bash's pid is not the Windows pid Node checks), and
      `scripts/demo.sh` does not pass `PCBX_ROOT_NAME` / `PCBX_VERIFIER_NAME` to the API (the defaults match the seed).
-2. **ENS names and records (issue #12).** The adapter is Shreyansh's `packages/adapter-ens` (read its README): `pnpm ens:setup`
-   simulates the whole registration against live Sepolia state with no key; `pnpm ens:setup -- --send` sends it
-   (`PCBX_ENS_OPERATOR_KEY` in `.env.local`, a little Sepolia ETH). Then run every agent and the website with `PCBX_REGISTRY=ens`.
-   - UNVERIFIED LIVE: the sending path (only simulated so far), and ENSv2 beta contracts get redeployed (re-check
-     docs.ens.domains/learn/deployments before the demo).
+2. **ENS names and records (issue #12). DONE on 2 Dec 2026:** `fabswarm.eth` on Sepolia, records from block 12257822. Run every
+   agent and the website with `PCBX_REGISTRY=ens PCBX_ENS_ROOT=fabswarm.eth PCBX_ENS_FROM_BLOCK=12257822`.
+   - Left: the live names list the agent keys on Shreyansh's machine. The hosted demo runs Yash's keys, so once those six
+     addresses are final, a fresh setup hands each name to them (and prints a new `PCBX_ENS_FROM_BLOCK`).
+   - ENSv2 beta contracts get redeployed: re-check docs.ens.domains/learn/deployments before the demo.
    - An earlier offline adapter written overnight (MOCK-resolver tests, incremental log cache with reorg handling) is archived at
      `rough/adapter-ens-offline` (local, not committed); take pieces from it only if the live adapter needs them.
 3. **x402 on Hedera (issue #11).** `packages/adapter-x402` has the seller middleware, the buyer, the claim stores and a mock
