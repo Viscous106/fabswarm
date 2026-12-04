@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ApiDown, Empty } from "../../../components/Empty.tsx";
 import { Hash } from "../../../components/Hash.tsx";
 import { Hbar } from "../../../components/Hbar.tsx";
+import { Icon } from "../../../components/Icons.tsx";
 import { PartyName } from "../../../components/PartyName.tsx";
 import { PhaseStrip } from "../../../components/PhaseStrip.tsx";
 import { ReceiptCard } from "../../../components/ReceiptCard.tsx";
@@ -26,7 +27,13 @@ export default async function JobPage({ params }: Props) {
   const { id } = await params;
   if (!/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(Number(id))) notFound();
   const r = await guard(() => loaders.loadJob(Number(id)));
-  if (r.down) return <ApiDown apiUrl={config.apiUrl} />;
+  if (r.down) {
+    return (
+      <div className="page wrap">
+        <ApiDown apiUrl={config.apiUrl} />
+      </div>
+    );
+  }
   if (r.value === null) notFound();
   const { job, steps, receipts, winnerReport, winnerReportHash, names } = r.value;
 
@@ -36,94 +43,122 @@ export default async function JobPage({ params }: Props) {
   const headline = quoteHeadline(receipts);
 
   return (
-    <>
+    <div className="page wrap">
       <header className="page__head">
-        <Link className="backlink" href="/">
+        <Link className="backlink" href="/#jobs">
           All jobs
         </Link>
-        <div className="titlerow">
+        <p className="eyebrow enter" style={{ ["--i" as string]: 0 }}>
+          Job board
+        </p>
+        <div className="titlerow enter" style={{ ["--i" as string]: 1 }}>
           <h1 className="title">Job {job.jobId}</h1>
           <StateChip state={job.state} />
         </div>
-        <dl className="job-facts">
-          <div className="facts__item">
-            <dt className="facts__label">Bounty</dt>
-            <dd>
-              <Hbar tinybars={job.bounty} />
-            </dd>
-          </div>
-          <div className="facts__item">
-            <dt className="facts__label">Client</dt>
-            <dd>
-              <PartyName party={describeAddress(names, job.client)} />
-            </dd>
-          </div>
-          <div className="facts__item">
-            <dt className="facts__label">Draft</dt>
-            <dd>
-              <Hash value={job.draftHash} file label="draft hash" />
-            </dd>
-          </div>
-          <div className="facts__item">
-            <dt className="facts__label">Rules</dt>
-            <dd>
-              <Hash value={job.rulesHash} file label="rules hash" />
-            </dd>
-          </div>
-          {job.winner ? (
-            <div className="facts__item">
-              <dt className="facts__label">Winner</dt>
-              <dd>
-                <PartyName party={describeAddress(names, job.winner)} />
-                {winnerReport ? <span className="muted num"> {winnerReport.report.features.areaMm2} mm&sup2;</span> : null}
-              </dd>
-            </div>
-          ) : null}
-        </dl>
-        <PhaseStrip job={job} />
       </header>
 
-      <section className="section" id="quotes" aria-labelledby="quotes-heading">
-        <div className="section__head">
-          <h2 className="heading" id="quotes-heading">
-            Quote check
-          </h2>
-        </div>
-        {receipts.length === 0 ? (
-          <Empty title="No quotes">
-            {job.state === "Refunded" ? (
-              <p>No layout passed, so the bounty went back to the client and there is no board to print.</p>
+      <div className="book-layout">
+        <div>
+          <section className="panel enter" style={{ ["--i" as string]: 2 }} id="quotes" aria-labelledby="quotes-heading">
+            <h2 className="panel-title" id="quotes-heading">
+              <span className="step-num" aria-hidden="true">
+                1
+              </span>
+              Quote check
+            </h2>
+            {receipts.length === 0 ? (
+              <Empty title="No quotes yet">
+                {job.state === "Refunded" ? (
+                  <p>No layout passed, so the bounty went back to the client and there is no board to print.</p>
+                ) : (
+                  <p>
+                    Once the job is finalized, the client agent asks every listed manufacturer for a quote and recomputes each price from that manufacturer&apos;s own
+                    rate card. Every verdict it signs appears here.
+                  </p>
+                )}
+              </Empty>
             ) : (
-              <p>
-                The client agent asks every listed manufacturer for a quote once the job is finalized, then recomputes each price from the manufacturer&apos;s own
-                rate card. Every verdict it signs appears here.
-              </p>
+              <>
+                {headline ? <p className="panel-help">{headline}</p> : null}
+                <div className="receipts">
+                  {receipts.map((rc) => (
+                    <ReceiptCard key={rc.seq} r={rc} board={board} />
+                  ))}
+                </div>
+              </>
             )}
-          </Empty>
-        ) : (
-          <>
-            {headline ? <p className="lede">{headline}</p> : null}
-            <div className="receipts">
-              {receipts.map((rc) => (
-                <ReceiptCard key={rc.seq} r={rc} board={board} />
-              ))}
-            </div>
-          </>
-        )}
-      </section>
+          </section>
 
-      <section className="section" aria-labelledby="timeline-heading">
-        <h2 className="heading" id="timeline-heading">
-          Timeline
-        </h2>
-        {steps.length === 0 ? (
-          <Empty title="Nothing has happened to this job yet">
-            <p>Designers commit to a layout before the commit deadline. Each step shows up here with the proof for it as it happens.</p>
-          </Empty>
-        ) : (
-          <Timeline steps={steps} />
-        )}
-      </section>
-    </>
+          <section className="panel" aria-labelledby="timeline-heading">
+            <h2 className="panel-title" id="timeline-heading">
+              <span className="step-num" aria-hidden="true">
+                2
+              </span>
+              Timeline
+            </h2>
+            <p className="panel-help">One step per change, oldest first, with the proof for each: a hash you can re-hash, a ledger transaction, or a command to re-run.</p>
+            {steps.length === 0 ? (
+              <Empty title="Nothing has happened yet">
+                <p>Designers commit to a layout before the commit deadline. Each step shows up here with its proof as it happens.</p>
+              </Empty>
+            ) : (
+              <Timeline steps={steps} />
+            )}
+          </section>
+        </div>
+
+        <aside className="summary summary--sticky enter" style={{ ["--i" as string]: 3 }} aria-labelledby="summary-h">
+          <h2 id="summary-h">Job summary</h2>
+          <dl className="job-facts">
+            <div className="facts__item">
+              <dt>Client</dt>
+              <dd>
+                <PartyName party={describeAddress(names, job.client)} />
+              </dd>
+            </div>
+            <div className="facts__item">
+              <dt>Draft</dt>
+              <dd>
+                <Hash value={job.draftHash} file label="draft hash" />
+              </dd>
+            </div>
+            <div className="facts__item">
+              <dt>Rules</dt>
+              <dd>
+                <Hash value={job.rulesHash} file label="rules hash" />
+              </dd>
+            </div>
+            <div className="facts__item">
+              <dt>Winner</dt>
+              <dd>
+                {job.winner ? (
+                  <>
+                    <PartyName party={describeAddress(names, job.winner)} />
+                    {winnerReport ? <span className="muted num"> {winnerReport.report.features.areaMm2} mm&sup2;</span> : null}
+                  </>
+                ) : (
+                  <span className="muted">{job.state === "Refunded" ? "none, refunded" : "not decided"}</span>
+                )}
+              </dd>
+            </div>
+            <div className="facts__item facts__item--total">
+              <dt>Bounty</dt>
+              <dd>
+                <Hbar tinybars={job.bounty} />
+              </dd>
+            </div>
+          </dl>
+          <PhaseStrip job={job} />
+          <div className="summary__actions">
+            <Link className="btn btn-primary btn-block" href={`/control?job=${job.jobId}`}>
+              Drive this job <Icon name="arrow" />
+            </Link>
+            <Link className="btn btn-ghost btn-block" href="/flow">
+              Money flow
+            </Link>
+          </div>
+        </aside>
+      </div>
+    </div>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ApiDown, Empty } from "../../components/Empty.tsx";
 import { Hbar } from "../../components/Hbar.tsx";
+import { Icon } from "../../components/Icons.tsx";
 import { PartyName } from "../../components/PartyName.tsx";
 import { TxLink } from "../../components/TxLink.tsx";
 import { formatUtc } from "../../lib/format.ts";
@@ -40,7 +41,7 @@ function Row({ row }: { row: FlowRow }) {
             <Link href={`/jobs/${row.jobId}#quotes`}>See the arithmetic</Link> <span className="muted num">signed {formatUtc(row.at)} UTC</span>
           </p>
         </div>
-        <div className="ledger__amount small muted">nothing moved</div>
+        <div className="ledger__amount small verdict--refused">nothing moved</div>
       </li>
     );
   }
@@ -67,20 +68,29 @@ function Row({ row }: { row: FlowRow }) {
 
 export default async function FlowPage() {
   const r = await guard(() => loaders.loadFlow());
-  if (r.down) return <ApiDown apiUrl={config.apiUrl} />;
-  const { groups, balances } = r.value;
 
   return (
-    <>
+    <div className="page wrap">
       <header className="page__head">
-        <h1 className="title">Money flow</h1>
-        <p className="lede">
-          Every payment on the ledger, as who paid whom, and every quote the client agent refused. Amounts are HBAR; hover one for the exact tinybars. Names
-          come from the registry; an address it does not list is shown as it is, marked unlisted.
+        <p className="eyebrow enter" style={{ ["--i" as string]: 0 }}>
+          Money flow
         </p>
+        <h1 className="title enter" style={{ ["--i" as string]: 1 }}>
+          Who paid whom, and why
+        </h1>
+        <p className="lede enter" style={{ ["--i" as string]: 2 }}>
+          Every payment on the ledger, and every quote the client agent refused. Amounts are HBAR; hover one for the exact tinybars. Names come from the registry;
+          an address it does not list is shown as it is, marked unlisted.
+        </p>
+        <div className="demo-note enter" style={{ ["--i" as string]: 3 }}>
+          <Icon name="info" />
+          <p>
+            <strong>Phase 1 ledger.</strong> These are local ledger transactions, not chain transactions. Phase 2 moves the same payments to x402 on Hedera.
+          </p>
+        </div>
         <ul className="legend" aria-label="What each mark means">
-          {LEGEND.map((l) => (
-            <li className="legend__item" key={l.mark}>
+          {LEGEND.map((l, i) => (
+            <li className="legend__item reveal" style={{ ["--i" as string]: i }} key={l.mark}>
               <span className={l.mark === "✗" ? "mark mark--refusal" : "mark"}>{l.mark}</span>
               <p>{l.text}</p>
             </li>
@@ -88,48 +98,52 @@ export default async function FlowPage() {
         </ul>
       </header>
 
-      {groups.length === 0 ? (
+      {r.down ? (
+        <ApiDown apiUrl={config.apiUrl} />
+      ) : r.value.groups.length === 0 ? (
         <Empty title="No payments yet">
           <p>Nothing has moved on the ledger. Fund a client with the dev faucet and post a job, or run the demo data script:</p>
           <pre className="mono">node web/scripts/demo-data.ts</pre>
         </Empty>
       ) : (
-        groups.map((g) => (
-          <section className="section" key={g.jobId} aria-labelledby={`group-${g.jobId}`}>
-            <div className="section__head">
-              <h2 className="heading" id={`group-${g.jobId}`}>
-                {g.jobId === 0 ? "Funding" : <Link href={`/jobs/${g.jobId}`}>Job {g.jobId}</Link>}
-              </h2>
-              {g.paidOut > 0 ? (
-                <p className="muted">
-                  Paid for services: <Hbar tinybars={g.paidOut} />
-                </p>
-              ) : null}
-            </div>
-            <ol className="ledger">
-              {g.rows.map((row) => (
-                <Row key={row.seq} row={row} />
-              ))}
-            </ol>
-          </section>
-        ))
-      )}
+        <>
+          {r.value.groups.map((g) => (
+            <section className="section" key={g.jobId} aria-labelledby={`group-${g.jobId}`}>
+              <div className="section__head">
+                <h2 className="heading" id={`group-${g.jobId}`}>
+                  {g.jobId === 0 ? "Funding" : <Link href={`/jobs/${g.jobId}`}>Job {g.jobId}</Link>}
+                </h2>
+                {g.paidOut > 0 ? (
+                  <p className="muted">
+                    Paid for services: <Hbar tinybars={g.paidOut} />
+                  </p>
+                ) : null}
+              </div>
+              <ol className="ledger">
+                {g.rows.map((row) => (
+                  <Row key={row.seq} row={row} />
+                ))}
+              </ol>
+            </section>
+          ))}
 
-      {balances.length > 0 ? (
-        <section className="section" aria-labelledby="balances-heading">
-          <h2 className="heading" id="balances-heading">
-            Where the money is now
-          </h2>
-          <ul className="balances">
-            {balances.map((b) => (
-              <li className="balances__row" key={b.party.address ?? b.party.label}>
-                <PartyName party={b.party} />
-                <Hbar tinybars={b.balance} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-    </>
+          {r.value.balances.length > 0 ? (
+            <section className="section" aria-labelledby="balances-heading">
+              <h2 className="heading" id="balances-heading">
+                Where the money is now
+              </h2>
+              <ul className="balances">
+                {r.value.balances.map((b) => (
+                  <li className="balances__row" key={b.party.address ?? b.party.label}>
+                    <PartyName party={b.party} />
+                    <Hbar tinybars={b.balance} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </>
+      )}
+    </div>
   );
 }

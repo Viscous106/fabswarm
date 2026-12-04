@@ -56,10 +56,15 @@ const SAME = [
 
 export default function StackPage() {
   return (
-    <>
+    <div className="page wrap">
       <header className="page__head">
-        <h1 className="title">Stack</h1>
-        <p className="lede">
+        <p className="eyebrow enter" style={{ ["--i" as string]: 0 }}>
+          Stack
+        </p>
+        <h1 className="title enter" style={{ ["--i" as string]: 1 }}>
+          Three ports, swapped one at a time
+        </h1>
+        <p className="lede enter" style={{ ["--i" as string]: 2 }}>
           Phase 1 is the whole market with no chain: a <strong>local ledger, local job board and local registry</strong>. Application code only talks to ports, so the later phases swap one adapter each and
           rewrite nothing.
         </p>
@@ -76,7 +81,7 @@ export default function StackPage() {
             <span role="columnheader">What later phases change</span>
           </div>
           {ADAPTERS.map((a) => (
-            <div className="stack__row" role="row" key={a.port}>
+            <div className="stack__row reveal" role="row" key={a.port}>
               <span role="cell" className="stack__port">
                 <strong className="mono">{a.port}</strong>
                 <span className="small muted">{a.does}</span>
@@ -133,6 +138,6 @@ export default function StackPage() {
           </div>
         </dl>
       </section>
-    </>
+    </div>
   );
 }

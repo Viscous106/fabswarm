@@ -25,25 +25,39 @@ const FIELD_LABEL: Record<string, string> = { base: "base", perCm2: "area, per c
 export default async function NamePage({ params }: Props) {
   const name = decodeURIComponent((await params).name);
   const r = await guard(() => loaders.loadName(name));
-  if (r.down) return <ApiDown apiUrl={config.apiUrl} />;
+  if (r.down) {
+    return (
+      <div className="page wrap">
+        <ApiDown apiUrl={config.apiUrl} />
+      </div>
+    );
+  }
   if (r.value === null) notFound();
   const p = r.value;
   const history = [...p.history].reverse(); // newest first
   const newest = p.history.at(-1)?.block;
 
   return (
-    <>
+    <div className="page wrap">
       <header className="page__head">
         <Link className="backlink" href="/">
           All jobs
         </Link>
-        <div className="titlerow">
-          <h1 className="title" style={{ overflowWrap: "anywhere" }}>
-            {p.name}
-          </h1>
-          {p.party.simulated ? <SimulatedBadge /> : null}
+        <p className="eyebrow enter" style={{ ["--i" as string]: 0 }}>
+          {p.party.role ?? "Registry name"}
+        </p>
+        <div className="person name-card enter" style={{ ["--i" as string]: 1 }}>
+          <div className={p.party.simulated ? "monogram monogram--sim" : "monogram"} aria-hidden="true">
+            {p.name.slice(0, 2)}
+          </div>
+          <div>
+            <div className="titlerow">
+              <h1 className="title">{p.name}</h1>
+              {p.party.simulated ? <SimulatedBadge /> : null}
+            </div>
+            {p.context ? <p className="lede">{p.context}</p> : null}
+          </div>
         </div>
-        {p.context ? <p className="lede">{p.context}</p> : null}
       </header>
 
       <section className="section" aria-labelledby="records-heading">
@@ -124,6 +138,7 @@ export default async function NamePage({ params }: Props) {
         </section>
       ) : null}
 
+      <div className="split">
       {p.rulesRaw !== null ? (
         <section className="section" aria-labelledby="rules-heading">
           <h2 className="heading" id="rules-heading">
@@ -184,6 +199,8 @@ export default async function NamePage({ params }: Props) {
           )}
         </section>
       ) : null}
+
+      </div>
 
       {history.length > 0 ? (
         <section className="section" aria-labelledby="history-heading">
@@ -247,6 +264,6 @@ export default async function NamePage({ params }: Props) {
           </ul>
         </section>
       ) : null}
-    </>
+    </div>
   );
 }
