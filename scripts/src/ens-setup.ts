@@ -148,6 +148,18 @@ async function existing(client: PublicClient, plan: Plan, root: string): Promise
 const AGENT_GAS_TOPUP = 3_000_000_000_000_000n; // 0.003 ETH
 const AGENT_GAS_FLOOR = 1_000_000_000_000_000n; // 0.001 ETH
 
+// ENSv2 names are ERC-1155 tokens: minting one to an account with code (a contract, or an EOA with an EIP-7702 delegation,
+// which public test keys such as anvil's often have on Sepolia) reverts with ERC1155InvalidReceiver. The operator receives
+// the root name and each agent its subname, so all must be plain accounts. Found by sending the setup on a Sepolia fork.
+export async function accountsWithCode(client: Pick<PublicClient, "getCode">, accounts: { who: string; address: Hex }[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const a of accounts) {
+    const code = (await client.getCode({ address: a.address })) ?? "0x";
+    if (code !== "0x") out.push(`${a.who} ${a.address} has code${code.startsWith("0xef0100") ? " (an EIP-7702 delegation)" : ""}`);
+  }
+  return out;
+}
+
 async function send(client: PublicClient, key: Hex, rpc: string, s: Setup, log: (l: string) => void, fundAgents: boolean): Promise<void> {
   const account = privateKeyToAccount(key);
   const wallet = createWalletClient({ account, chain: sepolia, transport: http(rpc) });
@@ -155,6 +167,11 @@ async function send(client: PublicClient, key: Hex, rpc: string, s: Setup, log: 
   const skip = await existing(client, first, s.root);
   const plan = await makePlan(s, skip);
   log(`operator ${account.address}: ${formatEther(await client.getBalance({ address: account.address }))} Sepolia ETH`);
+  const coded = await accountsWithCode(client, [{ who: "the operator", address: account.address }, ...s.agents.map((a) => ({ who: a.id, address: a.address }))]);
+  if (coded.length) {
+    const list = coded.map((c) => `\n  ${c}`).join("");
+    throw new Error(`these accounts cannot hold ENS names (ENSv2 names are ERC-1155 tokens, refused by an account with code), nothing was sent:${list}\nUse a fresh wallet for the operator (and \`pnpm keys -- --force\` for fresh agent keys).`);
+  }
   log("simulating first...");
   const failures = await simulate(client, account.address, plan, log, ownershipFor(plan, s));
   if (failures.length) throw new Error(`the simulation failed, nothing was sent:\n  ${failures.join("\n  ")}`);

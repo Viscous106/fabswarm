@@ -62,6 +62,24 @@ first and sends nothing if it fails; a re-run skips what already exists. The reg
 MockUSDC test token, which the script mints. `PCBX_ENS_LIVE=1 pnpm -F @pcbx/scripts test` runs the simulation as a
 test, including two cases that must fail (a tampered value, a missing registration).
 
+### Sent for real on a Sepolia fork (2 Dec 2026)
+
+The whole `--send` path was run against an anvil fork of Sepolia (`anvil --fork-url <sepolia rpc> --chain-id 11155111
+--block-time 2`), so the transactions ran against the real ENSv2 contracts:
+
+- the simulation, 20 transactions, the 60 s commit wait and the agent funding all ran;
+- `ens:publish` changed the mill's rate card with the mill's own key at a later block, and the sim's key was refused;
+- `registryFromEnv` read it all back with the app's own names: the manufacturer list, the addresses, and a 2-version
+  rate-card history with its blocks;
+- the website with `PCBX_REGISTRY=ens` showed that history on `/m/mill.pcbx.eth`.
+
+It also found a real trap. **The operator and every agent must be plain accounts with no code.** ENSv2 names are ERC-1155
+tokens, and minting one to an account with code reverts with `ERC1155InvalidReceiver`. Anvil's well-known test key 0 has an
+EIP-7702 delegation on Sepolia, so it cannot be used. `ens:setup --send` now checks every account first and refuses with
+the reason.
+
+To repeat it: start the fork, fund a fresh key with `anvil_setBalance`, then run with `PCBX_ENS_RPC_URL=http://127.0.0.1:8546`.
+
 ## Changing a record: `pnpm ens:publish`
 
 An agent changes one of its own records, signed by its own key (`PCBX_KEY_<AGENT>`), the only key its resolver accepts:

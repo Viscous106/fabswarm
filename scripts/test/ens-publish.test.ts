@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { MILL_CARD, MILL_RULES } from "@pcbx/core";
 import { prepareValue, PublishError } from "../src/ens-publish.ts";
+import { accountsWithCode } from "../src/ens-setup.ts";
 
 describe("prepareValue", () => {
   test("a rate card or rules are schema-checked and written as canonical JSON, in either key spelling", () => {
@@ -18,5 +19,14 @@ describe("prepareValue", () => {
   });
   test("other records are written as given", () => {
     expect(prepareValue("description", "a desktop mill")).toBe("a desktop mill");
+  });
+});
+
+describe("accountsWithCode (ENS names are ERC-1155: an account with code cannot receive one)", () => {
+  test("a plain account passes; a contract or an EIP-7702 delegation is named", async () => {
+    const codes: Record<string, string> = { "0x00000000000000000000000000000000000000a1": "0x", "0x00000000000000000000000000000000000000a2": "0x6080", "0x00000000000000000000000000000000000000a3": "0xef0100ff0bdcd00357eacf612ddc449aa590b90215a013" };
+    const client = { getCode: async ({ address }: { address: string }) => (codes[address] === "0x" ? undefined : codes[address]) as `0x${string}` | undefined };
+    const out = await accountsWithCode(client, Object.keys(codes).map((a, i) => ({ who: `acct${i}`, address: a as `0x${string}` })));
+    expect(out).toEqual(["acct1 0x00000000000000000000000000000000000000a2 has code", "acct2 0x00000000000000000000000000000000000000a3 has code (an EIP-7702 delegation)"]);
   });
 });
