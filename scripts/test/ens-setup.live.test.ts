@@ -6,7 +6,7 @@ import { generatePrivateKey } from "viem/accounts";
 import { sepolia } from "viem/chains";
 import { describe, expect, test } from "vitest";
 import seedFile from "../../services/api/registry.seed.json" with { type: "json" };
-import { agentsFromEnv, makePlan, type Setup, simulate } from "../src/ens-setup.ts";
+import { agentsFromEnv, makePlan, ownershipFor, type Setup, simulate } from "../src/ens-setup.ts";
 
 const live = process.env.PCBX_ENS_LIVE === "1";
 const client = createPublicClient({ chain: sepolia, transport: http(process.env.PCBX_ENS_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com") });
@@ -23,6 +23,17 @@ describe.skipIf(!live)("ens:setup simulated on live Sepolia", () => {
     const plan = await makePlan(s);
     expect(plan.checks.length).toBeGreaterThan(20);
     expect(await simulate(client as never, s.operator, plan, () => {})).toEqual([]);
+  });
+
+  test("only the mill's own key can change the mill's rate card: not another agent, not the operator", async () => {
+    const s = setup();
+    const plan = await makePlan(s);
+    const own = ownershipFor(plan, s)!;
+    expect(own.intruders).toHaveLength(2);
+    expect(await simulate(client as never, s.operator, plan, () => {}, own)).toEqual([]);
+    // And the check itself works: with the mill's address among the intruders it must report that the write went through.
+    const failures = await simulate(client as never, s.operator, plan, () => {}, { ...own, intruders: [own.owner] });
+    expect(failures.join(" | ")).toMatch(/could change mill\./);
   });
 
   test("a wrong value or a wrong address is caught", async () => {

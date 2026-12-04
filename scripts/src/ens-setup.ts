@@ -12,9 +12,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  type Agent, buildPlan, type Call, checkCall, ensRecords, MIN_COMMITMENT_AGE_S, ONE_YEAR_S, type Plan, readCheckAnswer, saltOf, SEPOLIA, setupAbi,
+  type Agent, buildPlan, type Call, checkCall, dns, ensRecords, MIN_COMMITMENT_AGE_S, ONE_YEAR_S, type Plan, readCheckAnswer, saltOf, SEPOLIA, setupAbi,
 } from "@pcbx/adapter-ens";
-import { createPublicClient, createWalletClient, formatEther, http, keccak256, type PublicClient, toHex, zeroAddress } from "viem";
+import { createPublicClient, createWalletClient, encodeFunctionData, formatEther, http, keccak256, type PublicClient, toHex, zeroAddress } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "viem/chains";
 import { parseEnv } from "./keys.ts";
@@ -48,9 +48,32 @@ export async function makePlan(s: Setup, skip?: Parameters<typeof buildPlan>[0][
 
 interface SimCallResult { status: string; returnData: Hex; error?: { message?: string } }
 
+// After the setup, prove who can change an agent's records: the agent itself can, nobody else can (not another agent,
+// not the operator who paid for everything). Then the new value must be what resolves.
+export interface Ownership {
+  owner: Hex; // the agent's address
+  intruders: Hex[];
+  resolver: Hex; // the agent's resolver
+  name: string;
+  key: string;
+  value: string; // the new value the owner writes
+}
+
+export function ownershipFor(plan: Plan, s: Setup, id = "mill"): Ownership | null {
+  const agent = s.agents.find((a) => a.id === id);
+  const resolver = plan.agentResolvers[id];
+  const card = plan.checks.find((c) => c.name === `${id}.${s.root}` && c.key === "eth.fabswarm.pcb.ratecard");
+  if (!agent || !resolver || !card) return null;
+  // The same card with a higher setup fee: what a manufacturer raising its price publishes.
+  const next = JSON.parse(card.expect) as { tiers?: { engineering: number }[] };
+  if (next.tiers?.[0]) next.tiers[0].engineering += 10_000_000;
+  const intruders = [s.operator, ...s.agents.filter((a) => a.id !== id).slice(0, 1).map((a) => a.address)];
+  return { owner: agent.address, intruders, resolver, name: card.name, key: card.key!, value: JSON.stringify(next) };
+}
+
 // Runs the plan in two simulated blocks (the second MIN_COMMITMENT_AGE_S + 1 s after the first), then every check
 // through the Universal Resolver in a third. Returns the failures (empty: everything worked).
-export async function simulate(client: PublicClient, operator: Hex, plan: Plan, log: (l: string) => void): Promise<string[]> {
+export async function simulate(client: PublicClient, operator: Hex, plan: Plan, log: (l: string) => void, own?: Ownership | null): Promise<string[]> {
   const t0 = (await client.getBlock()).timestamp + 12n;
   const asCall = (c: { to: Hex; data: Hex }) => ({ from: operator, to: c.to, data: c.data });
   const blocks = [
@@ -58,6 +81,14 @@ export async function simulate(client: PublicClient, operator: Hex, plan: Plan, 
     { blockOverrides: { time: toHex(t0 + BigInt(MIN_COMMITMENT_AGE_S) + 1n) }, calls: plan.phases[1].map(asCall) },
     { blockOverrides: { time: toHex(t0 + BigInt(MIN_COMMITMENT_AGE_S) + 13n) }, calls: plan.checks.map((c) => asCall(checkCall(c))) },
   ];
+  const write = own ? encodeFunctionData({ abi: setupAbi.resolver, functionName: "setText", args: [dns(own.name), own.key, own.value] }) : null;
+  if (own && write) {
+    blocks.push({
+      blockOverrides: { time: toHex(t0 + BigInt(MIN_COMMITMENT_AGE_S) + 25n) },
+      calls: [...own.intruders.map((from) => ({ from, to: own.resolver, data: write })), { from: own.owner, to: own.resolver, data: write }],
+    });
+    blocks.push({ blockOverrides: { time: toHex(t0 + BigInt(MIN_COMMITMENT_AGE_S) + 37n) }, calls: [asCall(checkCall({ name: own.name, key: own.key, expect: own.value }))] });
+  }
   const res = (await client.request({ method: "eth_simulateV1" as never, params: [{ blockStateCalls: blocks, validation: false }, "latest"] as never })) as { calls: SimCallResult[] }[];
   const failures: string[] = [];
   plan.phases.forEach((calls, b) => calls.forEach((c, i) => {
@@ -77,6 +108,21 @@ export async function simulate(client: PublicClient, operator: Hex, plan: Plan, 
     if (got !== c.expect) failures.push(`${c.name} ${c.key ?? "address"}: resolved ${JSON.stringify(got.slice(0, 80))}, expected ${JSON.stringify(c.expect.slice(0, 80))}`);
   });
   log(`  ${plan.checks.length - failures.filter((f) => f.includes(": resolved")).length}/${plan.checks.length} records resolve to the expected value through the Universal Resolver`);
+  if (own) {
+    const w = res[3]!.calls;
+    own.intruders.forEach((who, i) => {
+      const refused = w[i]!.status !== "0x1";
+      log(`  ${refused ? "ok  " : "FAIL"} ${who} cannot change ${own.name}'s ${own.key}`);
+      if (!refused) failures.push(`${who} could change ${own.name}'s ${own.key}: it must be refused`);
+    });
+    const ownerOk = w[own.intruders.length]!.status === "0x1";
+    log(`  ${ownerOk ? "ok  " : "FAIL"} ${own.name}'s own key changes its ${own.key}`);
+    if (!ownerOk) failures.push(`${own.name}'s own key could not change its ${own.key}`);
+    const after = res[4]!.calls[0]!;
+    const got = after.status === "0x1" ? readCheckAnswer({ name: own.name, key: own.key, expect: own.value }, after.returnData) : "reverted";
+    log(`  ${got === own.value ? "ok  " : "FAIL"} the new ${own.key} is what resolves`);
+    if (got !== own.value) failures.push(`after the owner's change ${own.name} resolved ${JSON.stringify(got.slice(0, 60))}`);
+  }
   return failures;
 }
 
@@ -171,7 +217,7 @@ if (import.meta.main) {
       log(`simulating against Sepolia block ${await client.getBlockNumber()} as ${operator}${operator === SIM_OPERATOR ? " (a stand-in: no PCBX_ENS_OPERATOR_KEY)" : ""}:`);
       log(`  subregistry ${plan.subregistry}, ${root} resolver ${plan.rootResolver}`);
       for (const [id, r] of Object.entries(plan.agentResolvers)) log(`  ${id}.${root} resolver ${r} (salt ${toHex(saltOf(root.split(".")[0]!, `agent:${id}`)).slice(0, 10)}...)`);
-      const failures = await simulate(client, operator, plan, log);
+      const failures = await simulate(client, operator, plan, log, ownershipFor(plan, s));
       if (failures.length) throw new Error(`simulation failed:\n  ${failures.join("\n  ")}`);
       log("simulation passed: every transaction succeeds and every record resolves. Nothing was sent; run with --send to do it.");
     }

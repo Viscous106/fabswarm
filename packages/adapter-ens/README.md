@@ -55,7 +55,9 @@ pnpm ens:setup -- --send    # send it (PCBX_ENS_OPERATOR_KEY in .env.local, a li
 ```
 
 The simulation runs every transaction in two simulated blocks 61 s apart (the registrar's commit-reveal), then resolves
-every record through the Universal Resolver and compares it with what was written. `--send` runs the same simulation
+every record through the Universal Resolver and compares it with what was written. It then proves the ownership: the operator
+and another agent both try to change the mill's rate card and must be refused, the mill's own key changes it, and the
+new card must be what resolves. `--send` runs the same simulation
 first and sends nothing if it fails; a re-run skips what already exists. The registration fee is paid in ENS's
 MockUSDC test token, which the script mints. `PCBX_ENS_LIVE=1 pnpm -F @pcbx/scripts test` runs the simulation as a
 test, including two cases that must fail (a tampered value, a missing registration).
