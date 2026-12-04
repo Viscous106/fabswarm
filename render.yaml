@@ -1,8 +1,7 @@
-# Render Blueprint: two services. fabswarm-web is the public website (free plan). fabswarm-api is the market API in chain mode
-# (Starter plan: a disk needs a paid plan) with its SQLite database on a persistent disk. The agents (designers, mill, verifier)
-# stay on the demo laptop: Render cannot run their `docker run` pipeline. See docs/HOSTING.md. Render builds this from the pushed
-# commit on main; every push to main redeploys both services.
-# web/test/render-blueprint.test.ts pins the rules below (plans, disk, control panel and faucet off, API URLs not in git).
+# Render Blueprint: the public WEBSITE only (free plan). The market API runs on the always-on Hetzner box in its own Docker project
+# behind a Cloudflare quick tunnel (deploy/hetzner, docs/HOSTING.md); the agents (designers, mill, verifier) stay on the demo laptop
+# because Render cannot run their `docker run` pipeline. Render builds this from the pushed commit on main; every push to main
+# redeploys. web/test/render-blueprint.test.ts pins the rules below (free plan, no disk, control panel and faucet off, API URLs not in git).
 services:
   - type: web
     name: fabswarm-web
@@ -17,8 +16,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "24"
-      # Set these two in the Render dashboard to the API service's URL, https://<fabswarm-api>.onrender.com, no trailing slash
-      # (sync: false = asked for, never stored in git). PCBX_PUBLIC_API_URL is what visitors' browsers use for file links.
+      # Set these two in the Render dashboard to the tunnel URL of the API on the Hetzner box (https://<words>.trycloudflare.com, no
+      # trailing slash; `docker compose logs tunnel` there prints it, and it changes when the tunnel container restarts). sync: false =
+      # asked for, never stored in git. PCBX_PUBLIC_API_URL is what visitors' browsers use for file links.
       - key: PCBX_API_URL
         sync: false
       - key: PCBX_PUBLIC_API_URL
@@ -27,7 +27,7 @@ services:
       # are exported in the shell that starts `make demo-external`. When it does, add the same values in the Render dashboard (Environment):
       #   PCBX_REGISTRY=ens  PCBX_ENS_ROOT=fabswarm.eth  PCBX_ENS_FROM_BLOCK=<block of the live setup; blank or wrong fails the deploy>
       #   PCBX_PAYMENTS=x402 (makes /flow and /stack say x402)
-      # Until then the site reads names and rate cards from the API service, like the demo does.
+      # Until then the site reads names and rate cards from the API, like the demo does.
       - key: PCBX_EXPLORER_TX_URL
         value: https://hashscan.io/testnet/transaction/{tx}
       # Chain mode: /flow reads every party's balance straight from Hedera (web/lib/chainBalances.ts). Hashio's public
@@ -37,47 +37,3 @@ services:
       - key: PCBX_CHAIN_UNITS
         value: hedera
       # PCBX_WEB_CONTROLS is deliberately NOT set: the control panel can spend, and must stay off on a public site.
-
-  - type: web
-    name: fabswarm-api
-    runtime: node
-    plan: starter
-    # Only the API and the workspace packages it imports. No `next build`, so no heap cap.
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter @fabswarm/api...
-    # Restores $DATA_DIR/snapshot.sqlite into the disk once (the laptop's database, copied over SSH), then starts the API.
-    startCommand: bash scripts/render-api-start.sh
-    # Not /health: in chain mode it answers 503 while the indexer lags, which would fail every deploy until it has caught up.
-    healthCheckPath: /ledger/balances
-    # Redeploy only when the API's own code changes. A service with a disk stops the old instance before starting the new one (a
-    # short outage), and a boot exits if the public relay does not answer, so a website-only push must not touch it.
-    buildFilter:
-      paths:
-        - services/api/**
-        - packages/core/**
-        - packages/adapter-evm/**
-        - scripts/render-api-start.sh
-        - pnpm-lock.yaml
-    disk:
-      name: api-data
-      mountPath: /var/data
-      sizeGB: 1
-    envVars:
-      - key: NODE_VERSION
-        value: "24"
-      # The API listens on 127.0.0.1 by default (it has no authentication); Render needs it on all interfaces. PORT comes from Render.
-      - key: PCBX_HOST
-        value: 0.0.0.0
-      - key: PCBX_DB
-        value: /var/data/live.sqlite
-      # Chain mode on Hedera testnet: the JobBoard of the 3 Dec redeploy (verified with scripts/src/external-check.ts), the units
-      # (weibars over JSON-RPC, tinybars in the contract) and the block the indexer started from. The saved cursor in the snapshot
-      # wins over the start block; the API refuses a database that was indexed for another contract.
-      - key: PCBX_CHAIN_RPC_URL
-        value: https://testnet.hashio.io/api
-      - key: PCBX_JOBBOARD_ADDRESS
-        value: "0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d"
-      - key: PCBX_CHAIN_UNITS
-        value: hedera
-      - key: PCBX_CHAIN_START_BLOCK
-        value: "43872549"
-      # The faucet and the operator token are deliberately NOT set: chain mode refuses job and money writes, and registry writes stay off.
