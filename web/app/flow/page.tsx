@@ -144,13 +144,33 @@ export default async function FlowPage() {
               <h2 className="heading" id="balances-heading">
                 Where the money is now
               </h2>
-              <div className="demo-note">
-                <Icon name="info" />
-                <p>
-                  Balances are on the chain (chain {chain.chainId}, escrow contract <span className="mono">{chain.contract}</span>), not on a ledger this site keeps. Follow the transaction references
-                  above to see what each one moved.
-                </p>
-              </div>
+              {r.value.chainBalances ? (
+                <>
+                  <p className="prose muted">
+                    Read from the chain just now (chain {chain.chainId}, block {r.value.chainBalances.block}), not from a ledger this site keeps. The escrow is the JobBoard contract{" "}
+                    <span className="mono">{chain.contract}</span>.
+                  </p>
+                  <ul className="balances">
+                    {r.value.chainBalances.rows.map((b) => (
+                      <li className="balances__row" key={b.party.address ?? b.party.label}>
+                        <PartyName party={b.party} />
+                        <span title={b.exact ? undefined : "rounded down: this account also holds less than one tinybar (gas costs on a local chain)"}>
+                          <Hbar tinybars={b.balance} />
+                          {b.exact ? null : <span className="small muted"> (rounded)</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <div className="demo-note">
+                  <Icon name="info" />
+                  <p>
+                    Balances are on the chain (chain {chain.chainId}, escrow contract <span className="mono">{chain.contract}</span>), not on a ledger this site keeps.{" "}
+                    {r.value.chainBalancesNote ? `They could not be read just now: ${r.value.chainBalancesNote}. ` : ""}Follow the transaction references above to see what each one moved.
+                  </p>
+                </div>
+              )}
             </section>
           ) : r.value.balances.length > 0 ? (
             <section className="section" aria-labelledby="balances-heading">

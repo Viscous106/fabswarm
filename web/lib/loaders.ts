@@ -4,6 +4,7 @@
 // page share one events fetch per request; tests pass the default, which does not cache.
 import { Draft, hashBytes, orderOf, RemoteError, Rules, type JobView, type Order, type RateCard } from "@pcbx/core";
 import { ApiUnavailable, type Api, type ChainInfo } from "./api.ts";
+import type { ChainBalances } from "./chainBalances.ts";
 import { boardRows, type BoardRow } from "./board.ts";
 import { asPayment, lastSeq, quotesOf, type PaymentData, type QuoteEvent } from "./events.ts";
 import { buildFlow, type FlowGroup } from "./flow.ts";
@@ -19,6 +20,7 @@ import {
 export interface LoaderConfig {
   publicApiUrl: string; // what a person's browser or shell can reach (links, copyable commands)
   rootName: string; // pcbx.eth
+  chainBalances?: ChainBalances | null; // chain mode: balances read from the node (lib/chainBalances.ts); null = not configured
 }
 
 export type Memo = <T>(fn: () => Promise<T>) => () => Promise<T>;
@@ -48,7 +50,10 @@ export interface JobPage {
 export interface FlowPage {
   groups: FlowGroup[];
   balances: { party: Party; balance: number }[];
-  chain: ChainInfo | null; // chain mode: balances are on the chain, not on the (empty) local ledger, so none are listed
+  chain: ChainInfo | null; // chain mode: balances are on the chain, not on the (empty) local ledger
+  // chain mode: what the node says, at `block`; null when this server cannot ask a node (no RPC URL) or the node failed (`note`)
+  chainBalances: { block: number; rows: { party: Party; balance: number; exact: boolean }[] } | null;
+  chainBalancesNote: string | null;
   lastSeq: number;
 }
 export interface NamePage {
@@ -179,9 +184,30 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
     async loadFlow(): Promise<FlowPage> {
       const [evs, book, c] = await Promise.all([events(), names(), chain()]);
       const balances = c ? [] : await api.balances();
+      const groups = buildFlow(evs, book);
+      let chainBalances: FlowPage["chainBalances"] = null;
+      let chainBalancesNote: string | null = null;
+      if (c && cfg.chainBalances) {
+        // every party that sent or received in the flow, and the escrow contract
+        const addrs = [c.contract, ...groups.flatMap((g) => g.rows.flatMap((row) => [row.from.address, row.to?.address]))].filter((a): a is string => typeof a === "string");
+        try {
+          const r = await cfg.chainBalances(addrs, c);
+          chainBalances = {
+            block: r.block,
+            rows: r.balances
+              .filter((b) => b.balance > 0 || b.address === c.contract.toLowerCase())
+              .sort((a, b) => b.balance - a.balance)
+              .map((b) => ({ party: describeAddress(book, b.address), balance: b.balance, exact: b.exact })),
+          };
+        } catch (e) {
+          chainBalancesNote = e instanceof Error ? e.message : "the chain node did not answer";
+        }
+      }
       return {
-        groups: buildFlow(evs, book),
+        groups,
         chain: c,
+        chainBalances,
+        chainBalancesNote,
         balances: balances
           .filter((b) => b.balance > 0)
           .sort((a, b) => b.balance - a.balance)
