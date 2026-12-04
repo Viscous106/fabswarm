@@ -22,11 +22,11 @@ describe("registryFromEnv", () => {
     expect(reg).toBeInstanceOf(EnsRegistry);
     await expect(reg!.getText("mill.pcbx.eth", "eth.pcbx.pcb.ratecard")).rejects.toThrow();
     expect(urls[0]).toBe("http://rpc.test/");
-    // The call asks the Universal Resolver about mill.fabswarm.eth (DNS-encoded: 04 mill 08 fabswarm 03 eth 00).
-    expect(bodies.join(" ").toLowerCase()).toContain("046d696c6c08666162737761726d0365746800");
+    // The call asks the Universal Resolver about mill.mergit.eth (DNS-encoded: 04 mill 06 mergit 03 eth 00).
+    expect(bodies.join(" ").toLowerCase()).toContain("046d696c6c066d65726769740365746800");
   });
   test("describes itself without secrets", () => {
     expect(describeRegistry({})).toMatch(/API/);
-    expect(describeRegistry({ PCBX_REGISTRY: "ens", PCBX_ENS_FROM_BLOCK: "9" })).toBe("ENS on Sepolia: fabswarm.eth, history from block 9");
+    expect(describeRegistry({ PCBX_REGISTRY: "ens", PCBX_ENS_FROM_BLOCK: "9" })).toBe("ENS on Sepolia: mergit.eth, history from block 9");
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { COIN_TYPE_ETH, COIN_TYPE_HEDERA_TESTNET, type EnsReader, EnsRegistry, mapKey, mapName, mapNameList, type TextLog, unmapNameList } from "../src/index.ts";
 
 const R = "0x00000000000000000000000000000000000000e5" as const;
-const alias = { fromRoot: "pcbx.eth", toRoot: "fabswarm.eth", fromKeyPrefix: "eth.pcbx.", toKeyPrefix: "eth.fabswarm." };
+const alias = { fromRoot: "pcbx.eth", toRoot: "mergit.eth", fromKeyPrefix: "eth.pcbx.", toKeyPrefix: "eth.mergit." };
 
 // An in-memory chain: texts[name][key], addresses[name][coinType], logs per (name, key).
 function fakeReader(s: { texts?: Record<string, Record<string, string>>; addrs?: Record<string, Record<string, `0x${string}`>>; logs?: Record<string, TextLog[]> }) {
@@ -34,26 +34,26 @@ function fakeReader(s: { texts?: Record<string, Record<string, string>>; addrs?:
 
 describe("EnsRegistry", () => {
   test("getText reads through the reader; empty is null", async () => {
-    const { reader } = fakeReader({ texts: { "mill.fabswarm.eth": { description: "a mill" } } });
+    const { reader } = fakeReader({ texts: { "mill.mergit.eth": { description: "a mill" } } });
     const reg = new EnsRegistry({ reader, fromBlock: 1n });
-    expect(await reg.getText("mill.fabswarm.eth", "description")).toBe("a mill");
-    expect(await reg.getText("mill.fabswarm.eth", "url")).toBeNull();
+    expect(await reg.getText("mill.mergit.eth", "description")).toBe("a mill");
+    expect(await reg.getText("mill.mergit.eth", "url")).toBeNull();
   });
 
   test("with an alias the app's pcbx names and keys are read from the real root", async () => {
-    const { reader, calls } = fakeReader({ texts: { "mill.fabswarm.eth": { "eth.fabswarm.pcb.ratecard": "{\"v\":2}" } } });
+    const { reader, calls } = fakeReader({ texts: { "mill.mergit.eth": { "eth.mergit.pcb.ratecard": "{\"v\":2}" } } });
     const reg = new EnsRegistry({ reader, fromBlock: 1n, alias });
     expect(await reg.getText("mill.pcbx.eth", "eth.pcbx.pcb.ratecard")).toBe("{\"v\":2}");
-    expect(calls).toEqual(["text mill.fabswarm.eth eth.fabswarm.pcb.ratecard"]);
+    expect(calls).toEqual(["text mill.mergit.eth eth.mergit.pcb.ratecard"]);
   });
 
   test("name lists come back in the app's names, other values untouched", async () => {
     const { reader } = fakeReader({
-      texts: { "fabswarm.eth": { "eth.fabswarm.manufacturers": "[\"mill.fabswarm.eth\",\"sim.fabswarm.eth\",\"other.eth\"]", description: "[\"mill.fabswarm.eth\"]" } },
+      texts: { "mergit.eth": { "eth.mergit.manufacturers": "[\"mill.mergit.eth\",\"sim.mergit.eth\",\"other.eth\"]", description: "[\"mill.mergit.eth\"]" } },
     });
     const reg = new EnsRegistry({ reader, fromBlock: 1n, alias });
     expect(await reg.getText("pcbx.eth", "eth.pcbx.manufacturers")).toBe("[\"mill.pcbx.eth\",\"sim.pcbx.eth\",\"other.eth\"]");
-    expect(await reg.getText("pcbx.eth", "description")).toBe("[\"mill.fabswarm.eth\"]");
+    expect(await reg.getText("pcbx.eth", "description")).toBe("[\"mill.mergit.eth\"]");
   });
 
   test("getAddress prefers the Hedera testnet coin type, falls back to ETH, and is lower case", async () => {
@@ -69,7 +69,7 @@ describe("EnsRegistry", () => {
   test("history is in chain order, one row per block (the last write in a block wins), from the configured block", async () => {
     const { reader, calls } = fakeReader({
       logs: {
-        "mill.fabswarm.eth eth.fabswarm.pcb.ratecard": [
+        "mill.mergit.eth eth.mergit.pcb.ratecard": [
           { block: 200, logIndex: 3, value: "c" },
           { block: 100, logIndex: 7, value: "a" },
           { block: 200, logIndex: 1, value: "b" },
@@ -81,7 +81,7 @@ describe("EnsRegistry", () => {
       { block: 100, value: "a" },
       { block: 200, value: "c" },
     ]);
-    expect(calls).toContain(`logs ${R} 1 eth.fabswarm.pcb.ratecard 99`);
+    expect(calls).toContain(`logs ${R} 1 eth.mergit.pcb.ratecard 99`);
     expect(await reg.currentBlock("mill.pcbx.eth", "eth.pcbx.pcb.ratecard")).toBe(200);
   });
 
@@ -96,25 +96,25 @@ describe("EnsRegistry", () => {
 
 describe("name aliasing", () => {
   test("maps the root and its subnames only", () => {
-    expect(mapName("pcbx.eth", alias)).toBe("fabswarm.eth");
-    expect(mapName("Mill.PCBX.eth", alias)).toBe("mill.fabswarm.eth");
-    expect(mapName("verifier.pcbx.eth", alias)).toBe("verifier.fabswarm.eth");
+    expect(mapName("pcbx.eth", alias)).toBe("mergit.eth");
+    expect(mapName("Mill.PCBX.eth", alias)).toBe("mill.mergit.eth");
+    expect(mapName("verifier.pcbx.eth", alias)).toBe("verifier.mergit.eth");
     expect(mapName("notpcbx.eth", alias)).toBe("notpcbx.eth");
     expect(mapName("mill.pcbx.eth", undefined)).toBe("mill.pcbx.eth");
   });
   test("maps the key prefix only at the start", () => {
-    expect(mapKey("eth.pcbx.pcb.rules", alias)).toBe("eth.fabswarm.pcb.rules");
+    expect(mapKey("eth.pcbx.pcb.rules", alias)).toBe("eth.mergit.pcb.rules");
     expect(mapKey("x.eth.pcbx.y", alias)).toBe("x.eth.pcbx.y");
     expect(mapKey("description", alias)).toBe("description");
   });
   test("maps name lists forward for writing, and back for reading", () => {
     const app = "[\"mill.pcbx.eth\",\"other.eth\"]";
-    expect(mapNameList(app, alias)).toBe("[\"mill.fabswarm.eth\",\"other.eth\"]");
+    expect(mapNameList(app, alias)).toBe("[\"mill.mergit.eth\",\"other.eth\"]");
     expect(unmapNameList(mapNameList(app, alias), alias)).toBe(app);
     expect(mapNameList("{}", alias)).toBe("{}");
   });
   test("maps name lists back, and leaves anything else alone", () => {
-    expect(unmapNameList("[\"fabswarm.eth\",\"d1.fabswarm.eth\"]", alias)).toBe("[\"pcbx.eth\",\"d1.pcbx.eth\"]");
+    expect(unmapNameList("[\"mergit.eth\",\"d1.mergit.eth\"]", alias)).toBe("[\"pcbx.eth\",\"d1.pcbx.eth\"]");
     expect(unmapNameList("not json", alias)).toBe("not json");
     expect(unmapNameList("{\"a\":1}", alias)).toBe("{\"a\":1}");
     expect(unmapNameList("[1,2]", alias)).toBe("[1,2]");

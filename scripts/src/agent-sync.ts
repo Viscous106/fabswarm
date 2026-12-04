@@ -26,7 +26,8 @@ export const REPO = process.env.PCBX_SYNC_REPO ?? "Viscous106/agentic-markets";
 export const ISSUE = Number(process.env.PCBX_SYNC_ISSUE ?? (REPO === "Viscous106/agentic-markets" ? 23 : 0)) || null;
 export const LABEL = "agent-sync";
 export const TITLE = "Agent sync: the coding agents' coordination channel (machine-readable, see CLAUDE.md)";
-const MARK = "fabswarm-sync";
+const MARK = "agent-sync";
+const LEGACY_MARK = "fabswarm-sync"; // messages written before the project name changed: still read
 
 export type MessageType = "claim" | "release" | "heads-up" | "note" | "ask" | "answer";
 export interface Payload {
@@ -63,7 +64,7 @@ export function formatBody(p: Payload): string {
 }
 
 export function parseBody(body: string): Payload | null {
-  const m = new RegExp(`<!-- ${MARK} (\\{.*\\}) -->`).exec(body);
+  const m = new RegExp(`<!-- (?:${MARK}|${LEGACY_MARK}) (\\{.*\\}) -->`).exec(body);
   if (!m) return null;
   try {
     const p = JSON.parse(m[1]!) as Payload;

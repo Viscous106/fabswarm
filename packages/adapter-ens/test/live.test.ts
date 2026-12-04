@@ -30,7 +30,7 @@ describe.skipIf(!live)("EnsRegistry on live Sepolia (ENSv2)", () => {
   });
 
   test("a name with no resolver has no records and no history", async () => {
-    const nobody = `fabswarm-nobody-${Date.now()}.eth`;
+    const nobody = `mergit-nobody-${Date.now()}.eth`;
     expect(await reg.getText(nobody, "description")).toBeNull();
     expect(await reg.textHistory(nobody, "description")).toEqual([]);
     expect(await reg.getAddress(nobody)).toBeNull();

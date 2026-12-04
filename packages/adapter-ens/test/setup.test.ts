@@ -5,7 +5,7 @@ import { AGENT_NAME_ROLES, buildPlan, ensRecords, OPERATOR_REGISTRY_ROLES, RESOL
 const OP = "0x00000000000000000000000000000000000000a1" as const;
 const MILL = "0x00000000000000000000000000000000000000b1" as const;
 const D1 = "0x00000000000000000000000000000000000000b2" as const;
-const alias = { fromRoot: "pcbx.eth", toRoot: "fabswarm.eth", fromKeyPrefix: "eth.pcbx.", toKeyPrefix: "eth.fabswarm." };
+const alias = { fromRoot: "pcbx.eth", toRoot: "mergit.eth", fromKeyPrefix: "eth.pcbx.", toKeyPrefix: "eth.mergit." };
 const seed = [
   { name: "pcbx.eth", key: "eth.pcbx.manufacturers", value: "[\"mill.pcbx.eth\"]" },
   { name: "pcbx.eth", key: "description", value: "market" },
@@ -21,12 +21,12 @@ const plan = () => buildPlan({ operator: OP, records, secret: `0x${"5".repeat(64
 describe("ensRecords", () => {
   test("ENS names and keys, name lists mapped, addr left to the address record, hedera-account for payees only", () => {
     expect(records.root).toEqual({
-      name: "fabswarm.eth", label: "fabswarm", address: null,
-      texts: [{ key: "eth.fabswarm.manufacturers", value: "[\"mill.fabswarm.eth\"]" }, { key: "description", value: "market" }],
+      name: "mergit.eth", label: "mergit", address: null,
+      texts: [{ key: "eth.mergit.manufacturers", value: "[\"mill.mergit.eth\"]" }, { key: "description", value: "market" }],
     });
     expect(records.agents).toEqual([
-      { id: "mill", name: "mill.fabswarm.eth", label: "mill", address: MILL, texts: [{ key: "eth.fabswarm.pcb.ratecard", value: "{\"v\":2}" }, { key: "eth.fabswarm.hedera-account", value: MILL }] },
-      { id: "d1", name: "d1.fabswarm.eth", label: "d1", address: D1, texts: [{ key: "class", value: "Agent" }] },
+      { id: "mill", name: "mill.mergit.eth", label: "mill", address: MILL, texts: [{ key: "eth.mergit.pcb.ratecard", value: "{\"v\":2}" }, { key: "eth.mergit.hedera-account", value: MILL }] },
+      { id: "d1", name: "d1.mergit.eth", label: "d1", address: D1, texts: [{ key: "class", value: "Agent" }] },
     ]);
   });
 });
@@ -35,13 +35,13 @@ describe("buildPlan", () => {
   test("phase 0 deploys and commits, phase 1 registers; addresses are the factory's predictions", async () => {
     const p = await plan();
     expect(p.phases[0].map((c) => c.what.split(" ").slice(0, 2).join(" "))).toEqual([
-      "deploy the", "deploy fabswarm.eth's", "deploy mill.fabswarm.eth's", "deploy d1.fabswarm.eth's", "mint 8000021", "approve the", "commit to",
+      "deploy the", "deploy mergit.eth's", "deploy mill.mergit.eth's", "deploy d1.mergit.eth's", "mint 8000021", "approve the", "commit to",
     ]);
     expect(p.phases[1].map((c) => c.what)).toEqual([
-      "register fabswarm.eth for 365 days", "name the subregistry's parent (fabswarm.eth)", `register mill.fabswarm.eth to ${MILL}`, `register d1.fabswarm.eth to ${D1}`,
+      "register mergit.eth for 365 days", "name the subregistry's parent (mergit.eth)", `register mill.mergit.eth to ${MILL}`, `register d1.mergit.eth to ${D1}`,
     ]);
-    expect(p.subregistry).toBe(await predict(saltOf("fabswarm", "registry")));
-    expect(p.agentResolvers.mill).toBe(await predict(saltOf("fabswarm", "agent:mill")));
+    expect(p.subregistry).toBe(await predict(saltOf("mergit", "registry")));
+    expect(p.agentResolvers.mill).toBe(await predict(saltOf("mergit", "agent:mill")));
   });
 
   test("each agent's resolver grants roles to that agent only; the operator gets none", async () => {
@@ -65,8 +65,8 @@ describe("buildPlan", () => {
 
   test("checks cover every text and every address", async () => {
     const p = await plan();
-    expect(p.checks).toContainEqual({ name: "mill.fabswarm.eth", key: "eth.fabswarm.pcb.ratecard", expect: "{\"v\":2}" });
-    expect(p.checks).toContainEqual({ name: "d1.fabswarm.eth", key: null, expect: D1 });
+    expect(p.checks).toContainEqual({ name: "mill.mergit.eth", key: "eth.mergit.pcb.ratecard", expect: "{\"v\":2}" });
+    expect(p.checks).toContainEqual({ name: "d1.mergit.eth", key: null, expect: D1 });
     expect(p.checks).toHaveLength(2 + 2 + 1 + 1 + 1);
   });
 
@@ -75,7 +75,7 @@ describe("buildPlan", () => {
       operator: OP, records, secret: `0x${"5".repeat(64)}`, price: 1n, expiry: 1n, predict,
       skip: { subregistry: true, rootResolver: true, rootName: true, agentResolvers: ["mill"], agentNames: ["mill"] },
     });
-    expect(p.phases[0].map((c) => c.what)).toEqual([expect.stringMatching(/^deploy d1\.fabswarm\.eth's resolver/)]);
-    expect(p.phases[1].map((c) => c.what)).toEqual([`register d1.fabswarm.eth to ${D1}`]);
+    expect(p.phases[0].map((c) => c.what)).toEqual([expect.stringMatching(/^deploy d1\.mergit\.eth's resolver/)]);
+    expect(p.phases[1].map((c) => c.what)).toEqual([`register d1.mergit.eth to ${D1}`]);
   });
 });

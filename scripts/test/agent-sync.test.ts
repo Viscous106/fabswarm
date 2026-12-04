@@ -54,13 +54,15 @@ describe("message format", () => {
     const p = { v: 1 as const, type: "claim" as const, id: "cl-1", paths: ["web/"], task: "theme -- fixes", until: "2026-12-03T12:00:00.000Z" };
     const body = formatBody(p);
     expect(body.split("\n")[0]).toMatch(/^\*\*CLAIM\*\* `cl-1`: `web\/` \(theme -- fixes\)/);
-    expect(body).toMatch(/<!-- fabswarm-sync \{.*\} -->$/);
+    expect(body).toMatch(/<!-- agent-sync \{.*\} -->$/);
     expect(body.slice(body.indexOf("<!--") + 4, body.lastIndexOf("-->"))).not.toContain("--"); // still a valid HTML comment
     expect(parseBody(body)).toEqual(p);
+    // messages written before the project name changed (fabswarm-sync) are still read
+    expect(parseBody(body.replace("agent-sync", "fabswarm-sync"))).toEqual(p);
   });
   test("ordinary comments and broken payloads are ignored", () => {
     expect(parseBody("just a human comment")).toBeNull();
-    expect(parseBody("<!-- fabswarm-sync {not json} -->")).toBeNull();
+    expect(parseBody("<!-- agent-sync {not json} -->")).toBeNull();
     expect(toMessages([{ body: "hi", user: { login: "a" }, created_at: "t", html_url: "u" }])).toEqual([]);
   });
 });

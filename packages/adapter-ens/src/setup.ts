@@ -134,7 +134,7 @@ export interface Plan {
   commitment: Hex;
 }
 
-export const saltOf = (rootLabel: string, part: string): bigint => BigInt(keccak256(stringToHex(`fabswarm:${rootLabel}:${part}:v1`)));
+export const saltOf = (rootLabel: string, part: string): bigint => BigInt(keccak256(stringToHex(`mergit:${rootLabel}:${part}:v1`)));
 
 function recordCalls(r: NameRecords): Hex[] {
   const name = dns(r.name);

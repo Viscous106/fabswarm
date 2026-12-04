@@ -9,7 +9,7 @@
 //   ... --send --fund-agents   also tops the mill and the sim up to 0.003 Sepolia ETH, for `pnpm ens:publish`.
 //
 // Env (from .env.local, never printed): PCBX_ENS_OPERATOR_KEY (only for --send), PCBX_ENS_RPC_URL (default publicnode),
-// PCBX_ENS_ROOT (default fabswarm.eth), PCBX_KEY_<ACTOR> (each agent's key; an agent without one is left out).
+// PCBX_ENS_ROOT (default mergit.eth), PCBX_KEY_<ACTOR> (each agent's key; an agent without one is left out).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -23,7 +23,8 @@ import { parseEnv } from "./keys.ts";
 type Hex = `0x${string}`;
 const AGENTS = ["mill", "sim", "verifier", "d1", "d2", "d3"] as const;
 const PAYEES = new Set(["mill", "sim", "verifier"]);
-const ALIAS_KEYS = { fromKeyPrefix: "eth.pcbx.", toKeyPrefix: "eth.fabswarm." };
+// The app's eth.pcbx.* keys live under eth.<root label>.* on ENS (eth.mergit.* for mergit.eth).
+const aliasFor = (root: string) => ({ fromRoot: "pcbx.eth", toRoot: root, fromKeyPrefix: "eth.pcbx.", toKeyPrefix: `eth.${root.split(".")[0]}.` });
 // A stand-in sender for a simulation without a key (simulation does not check signatures or balances).
 const SIM_OPERATOR = "0x000000000000000000000000000000000000f0b5" as const;
 
@@ -37,7 +38,7 @@ export interface Setup {
 }
 
 export async function makePlan(s: Setup, skip?: Parameters<typeof buildPlan>[0]["skip"]): Promise<Plan> {
-  const records = ensRecords({ seed: s.seed, agents: s.agents, appRoot: "pcbx.eth", alias: { fromRoot: "pcbx.eth", toRoot: s.root, ...ALIAS_KEYS } });
+  const records = ensRecords({ seed: s.seed, agents: s.agents, appRoot: "pcbx.eth", alias: aliasFor(s.root) });
   const [base, premium] = await s.client.readContract({ address: SEPOLIA.ETHRegistrar, abi: setupAbi.registrar, functionName: "getRegisterPrice", args: [records.root.label, ONE_YEAR_S, SEPOLIA.MockUSDC] });
   const now = (await s.client.getBlock()).timestamp;
   return buildPlan({
@@ -63,7 +64,7 @@ export interface Ownership {
 export function ownershipFor(plan: Plan, s: Setup, id = "mill"): Ownership | null {
   const agent = s.agents.find((a) => a.id === id);
   const resolver = plan.agentResolvers[id];
-  const card = plan.checks.find((c) => c.name === `${id}.${s.root}` && c.key === "eth.fabswarm.pcb.ratecard");
+  const card = plan.checks.find((c) => c.name === `${id}.${s.root}` && c.key === `eth.${s.root.split(".")[0]}.pcb.ratecard`);
   if (!agent || !resolver || !card) return null;
   // The same card with a higher setup fee: what a manufacturer raising its price publishes.
   const next = JSON.parse(card.expect) as { tiers?: { engineering: number }[] };
@@ -227,7 +228,7 @@ if (import.meta.main) {
   }
   const env = { ...fileEnv, ...(process.env as Record<string, string>) };
   const rpc = env.PCBX_ENS_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
-  const root = (env.PCBX_ENS_ROOT ?? "fabswarm.eth").toLowerCase();
+  const root = (env.PCBX_ENS_ROOT ?? "mergit.eth").toLowerCase();
   const client = createPublicClient({ chain: sepolia, transport: http(rpc) });
   const seedFile = join(import.meta.dirname, "..", "..", "services", "api", "registry.seed.json");
   const seed = (JSON.parse(readFileSync(seedFile, "utf8")) as { records: Setup["seed"] }).records;
