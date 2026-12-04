@@ -1,6 +1,6 @@
 // HTTP surface of the job board, the event log (JSON and server-sent events) and the signed quote logs.
 // Bodies are validated with zod; board rule violations come back as 409 { code } from BoardError.
-import { Hex32, QuoteLogEntry, quoteLogDigest, type Address, type BoardEvent } from "@pcbx/core";
+import { Hex32, QuoteLogEntry, quoteLogDigest, type Address, type BoardEvent, type JobBoardPort } from "@pcbx/core";
 import type { Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { verifyMessage } from "viem";
@@ -8,7 +8,6 @@ import { z } from "zod";
 import { tx, type Db } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { appendEvent, eventsSince, onEvent } from "./events.ts";
-import type { LocalJobBoard } from "./jobBoard.ts";
 
 const EVENTS_PAGE = 1000;
 const EVENTS_MAX = 5000;
@@ -45,7 +44,7 @@ function jobId(c: Context): number {
   return Number(raw);
 }
 
-export function registerJobRoutes(app: Hono, db: Db, board: LocalJobBoard): void {
+export function registerJobRoutes(app: Hono, db: Db, board: JobBoardPort): void {
   app.post("/jobs", async (c) => c.json(await board.postJob(await parse(c, PostJob))));
   app.get("/jobs", async (c) => c.json(await board.listJobs()));
   app.get("/jobs/:id", async (c) => c.json(await board.getJob(jobId(c))));

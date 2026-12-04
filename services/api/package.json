@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@pcbx/adapter-evm": "workspace:*",
     "@pcbx/core": "workspace:*",
     "hono": "^4.13.23",
     "viem": "^2.58.8",

@@ -3,10 +3,12 @@
 import { timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import type { JobBoardPort } from "@pcbx/core";
+import type { ChainMode } from "./chain/mode.ts";
+import { registerChainRoutes } from "./chain/routes.ts";
 import type { Db } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { getFile, MAX_FILE_BYTES, putFile } from "./files.ts";
-import type { LocalJobBoard } from "./jobBoard.ts";
 import { registerJobRoutes } from "./jobRoutes.ts";
 import type { LocalLedger } from "./ledger.ts";
 import type { LocalRegistry } from "./registry.ts";
@@ -15,9 +17,10 @@ export interface ApiDeps {
   db: Db;
   ledger: LocalLedger;
   registry: LocalRegistry;
-  board: LocalJobBoard;
+  board: JobBoardPort; // LocalJobBoard; in chain mode ChainBoardView (reads the contract, refuses writes)
   faucet: boolean; // PCBX_DEV_FAUCET=1
   operatorToken: string; // PCBX_OPERATOR_TOKEN; empty disables registry writes over HTTP
+  chain?: Pick<ChainMode, "health">; // chain mode (chain/mode.ts): board and ledger writes refused, /health reports the chain
 }
 
 const EVM = /^0x[0-9a-fA-F]{40}$/;
@@ -33,6 +36,7 @@ export function createApp(d: ApiDeps): Hono {
   });
   app.notFound((c) => c.json({ code: "NOT_FOUND" }, 404));
   app.use("*", bodyLimit({ maxSize: MAX_FILE_BYTES, onError: (c) => c.json({ code: "TOO_LARGE" }, 413) }));
+  if (d.chain) registerChainRoutes(app, d.chain); // first, so its answers win
 
   app.get("/health", (c) => c.json({ ok: true }));
 
