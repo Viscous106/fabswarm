@@ -1,0 +1,27 @@
+{
+  "name": "@pcbx/adapter-x402",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "x402 v2 payments on Hedera: a seller middleware that settles through a facilitator only after the handler succeeds, and a buyer PaymentsPort that signs and never submits. Tested against a local MOCK facilitator only.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "dependencies": {
+    "@pcbx/core": "workspace:*",
+    "@x402/core": "2.32.0",
+    "@x402/hedera": "2.32.0",
+    "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@x402/fetch": "2.32.0",
+    "@x402/hono": "2.32.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
