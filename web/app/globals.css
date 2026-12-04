@@ -525,7 +525,7 @@ pre.mono {
 }
 .chapter-num {
   font: 700 6rem/0.8 var(--font-heading);
-  color: var(--color-primary);
+  color: var(--color-primary-strong); /* 4.4:1 on the peach chapter card; the lighter orange was 2.6:1 */
 }
 .chapter-art {
   width: 140px;

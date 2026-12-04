@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { EmptyArt } from "./Art.tsx";
 
-export function Empty({ title, children }: { title: string; children: ReactNode }) {
+// `level={1}` when the empty state is the whole page (404, error), so the page still has its one h1.
+export function Empty({ title, children, level = 2 }: { title: string; children: ReactNode; level?: 1 | 2 }) {
+  const Heading = level === 1 ? "h1" : "h2";
   return (
     <div className="empty">
       <EmptyArt />
-      <h2 className="subheading">{title}</h2>
+      <Heading className="subheading">{title}</Heading>
       {children}
     </div>
   );
