@@ -31,6 +31,21 @@ describe("accountsWithCode (ENS names are ERC-1155: an account with code cannot 
   });
 });
 
+describe("agentsFromEnv: the payee's Hedera account (x402 pays an account id)", () => {
+  const KEY = `0x${"11".repeat(32)}`;
+  test("PCBX_HEDERA_ACCOUNT_<PAYEE> is carried on the agent, and absent otherwise", () => {
+    const agents = agentsFromEnv({ PCBX_KEY_MILL: KEY, PCBX_HEDERA_ACCOUNT_MILL: "0.0.11711136", PCBX_KEY_VERIFIER: KEY, PCBX_KEY_D1: KEY });
+    expect(agents.find((a) => a.id === "mill")).toMatchObject({ payee: true, hederaAccount: "0.0.11711136" });
+    expect(agents.find((a) => a.id === "verifier")!.hederaAccount).toBeUndefined();
+    expect(agents.find((a) => a.id === "d1")!.hederaAccount).toBeUndefined();
+  });
+
+  test("a malformed id, or one on a designer, is refused", () => {
+    expect(() => agentsFromEnv({ PCBX_KEY_MILL: KEY, PCBX_HEDERA_ACCOUNT_MILL: "0xabc" })).toThrow(/Hedera account id/);
+    expect(() => agentsFromEnv({ PCBX_KEY_D1: KEY, PCBX_HEDERA_ACCOUNT_D1: "0.0.5" })).toThrow(/only the payees/);
+  });
+});
+
 describe("agentsFromEnv: the addresses ENS publishes", () => {
   const KEY = `0x${"11".repeat(32)}`;
   test("a public address (another machine's agent) wins over a local key; neither means the agent is left out", () => {

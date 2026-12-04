@@ -94,6 +94,9 @@ export interface Agent {
   id: string; // mill, sim, verifier, d1...
   address: Hex;
   payee: boolean; // is paid (gets the hedera-account record too)
+  // x402 pays a Hedera ACCOUNT ID ("0.0.x"), not an EVM address: when given, it is the hedera-account record, so the payee a
+  // client checks is the one the seller advertises as payTo. Without it the record is the EVM address (native transfers).
+  hederaAccount?: string;
 }
 
 export interface NameRecords {
@@ -117,7 +120,7 @@ export function ensRecords(o: { seed: SeedRecord[]; agents: Agent[]; appRoot: st
     root: { name: ensRoot, label: ensRoot.split(".")[0]!, texts: textsOf(o.appRoot), address: null },
     agents: o.agents.map((a) => {
       const appName = `${a.id}.${o.appRoot}`;
-      const extra = a.payee ? [{ key: mapKey("eth.fabswarm.hedera-account", o.alias), value: a.address }] : [];
+      const extra = a.payee ? [{ key: mapKey("eth.fabswarm.hedera-account", o.alias), value: a.hederaAccount ?? a.address }] : [];
       return { id: a.id, name: mapName(appName, o.alias), label: a.id, texts: textsOf(appName, extra), address: a.address };
     }),
   };

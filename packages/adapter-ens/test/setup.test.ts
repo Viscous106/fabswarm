@@ -31,6 +31,16 @@ describe("ensRecords", () => {
   });
 });
 
+describe("ensRecords: the payee's hedera-account", () => {
+  test("a Hedera account id replaces the EVM address as the record (x402 pays an account id); the address record is unchanged", () => {
+    const r = ensRecords({ seed, agents: [{ id: "mill", address: MILL, payee: true, hederaAccount: "0.0.11711136" }, { id: "d1", address: D1, payee: false, hederaAccount: "0.0.5" }], appRoot: "fabswarm.eth", alias });
+    const mill = r.agents.find((a) => a.id === "mill")!;
+    expect(mill.texts).toContainEqual({ key: "eth.acme.hedera-account", value: "0.0.11711136" });
+    expect(mill.address).toBe(MILL); // the ENS address record still names the agent that owns the name
+    expect(r.agents.find((a) => a.id === "d1")!.texts.some((t) => t.key === "eth.acme.hedera-account")).toBe(false); // never for a non-payee
+  });
+});
+
 describe("buildPlan", () => {
   test("phase 0 deploys and commits, phase 1 registers; addresses are the factory's predictions", async () => {
     const p = await plan();

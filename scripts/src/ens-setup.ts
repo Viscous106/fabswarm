@@ -14,7 +14,8 @@
 // refused, never silently skipped: an existing name keeps its old owner.
 //
 // Env (from .env.local, never printed): PCBX_ENS_OPERATOR_KEY (only for --send), PCBX_ENS_RPC_URL (default publicnode),
-// PCBX_ENS_ROOT (default fabswarm.eth), PCBX_ENS_SETUP_VERSION (default 1), PCBX_ADDR_<AGENT> or PCBX_KEY_<AGENT> (each agent's address, or its key; an agent
+// PCBX_ENS_ROOT (default fabswarm.eth), PCBX_ENS_SETUP_VERSION (default 1), PCBX_HEDERA_ACCOUNT_<MILL|SIM|VERIFIER> (the payee's
+// 0.0.x account, published as its hedera-account record: required for x402), PCBX_ADDR_<AGENT> or PCBX_KEY_<AGENT> (each agent's address, or its key; an agent
 // with neither is left out). Publish the addresses of the agents that run the live demo.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -281,14 +282,25 @@ export function agentsFromEnv(env: Record<string, string | undefined>): Agent[] 
     const addr = env[`PCBX_ADDR_${id.toUpperCase()}`]?.trim();
     if (addr) {
       if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) throw new Error(`PCBX_ADDR_${id.toUpperCase()} must be a 0x-prefixed 20-byte address`);
-      out.push({ id, address: addr.toLowerCase() as Hex, payee: PAYEES.has(id) });
+      out.push({ id, address: addr.toLowerCase() as Hex, payee: PAYEES.has(id), ...hederaAccountOf(env, id) });
       continue;
     }
     const k = env[`PCBX_KEY_${id.toUpperCase()}`];
     if (!k || !/^0x[0-9a-fA-F]{64}$/.test(k)) continue;
-    out.push({ id, address: privateKeyToAccount(k as Hex).address.toLowerCase() as Hex, payee: PAYEES.has(id) });
+    out.push({ id, address: privateKeyToAccount(k as Hex).address.toLowerCase() as Hex, payee: PAYEES.has(id), ...hederaAccountOf(env, id) });
   }
   return out;
+}
+
+// PCBX_HEDERA_ACCOUNT_<AGENT> (public, "0.0.x"): the payee's Hedera account, published as its hedera-account record instead of
+// the EVM address. Needed when the market pays with x402, whose payTo is an account id. Only the payees (mill, sim, verifier) have one.
+function hederaAccountOf(env: Record<string, string | undefined>, id: string): { hederaAccount?: string } {
+  const name = `PCBX_HEDERA_ACCOUNT_${id.toUpperCase()}`;
+  const v = env[name]?.trim();
+  if (!v) return {};
+  if (!PAYEES.has(id)) throw new Error(`${name} is set, but only the payees (${[...PAYEES].join(", ")}) have a hedera-account record`);
+  if (!/^\d+\.\d+\.\d+$/.test(v)) throw new Error(`${name} must be a Hedera account id like 0.0.12345`);
+  return { hederaAccount: v };
 }
 
 if (import.meta.main) {
