@@ -92,7 +92,15 @@ export default async function FlowPage() {
           <Icon name="info" />
           {chain ? (
             <p>
-              <strong>Chain mode.</strong> These are native transfers on chain {chain.chainId}; the escrow is the JobBoard contract. This is not x402: the buyer still pays first.
+              {process.env.PCBX_PAYMENTS === "x402" ? (
+                <>
+                  <strong>Chain mode with x402.</strong> The bounty and the winner&apos;s payout are the JobBoard contract on chain {chain.chainId}. The verifier fee and the print are x402 payments: the buyer signs a Hedera transfer, the seller delivers (the print after settlement), and the facilitator submits it. The rows below come from contract events, so those two payments are not listed here yet; each has its own Hedera transaction on HashScan.
+                </>
+              ) : (
+                <>
+                  <strong>Chain mode.</strong> These are native transfers on chain {chain.chainId}; the escrow is the JobBoard contract. This is not x402: the buyer still pays first.
+                </>
+              )}
             </p>
           ) : (
             <p>

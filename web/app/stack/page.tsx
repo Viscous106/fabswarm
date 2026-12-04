@@ -69,8 +69,15 @@ function adaptersFor(chain: { chainId: number; contract: string } | null) {
       : a.port === "PaymentsPort"
         ? {
             ...a,
-            now: `Native transfers on chain ${chain.chainId} with the quote's memo as calldata (ChainPayments); the seller's ChainPaymentVerifier reads the transaction back. Deliberately not x402: the buyer still pays first.`,
-            later: "x402 over native HBAR, which settles only after delivery.",
+            ...(process.env.PCBX_PAYMENTS === "x402"
+              ? {
+                  now: `x402 on Hedera testnet (adapter-x402): the buyer signs a HBAR transfer, the seller settles it through the facilitator (the verifier fee after the check, the print before it starts). The bounty and the payout stay on the JobBoard contract (chain ${chain.chainId}).`,
+                  later: "More facilitators, and a refund path for a settled print that fails.",
+                }
+              : {
+                  now: `Native transfers on chain ${chain.chainId} with the quote's memo as calldata (ChainPayments); the seller's ChainPaymentVerifier reads the transaction back. Deliberately not x402: the buyer still pays first.`,
+                  later: "x402 over native HBAR, which settles only after delivery.",
+                }),
           }
         : a,
   );
