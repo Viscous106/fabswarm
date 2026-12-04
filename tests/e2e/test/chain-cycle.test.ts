@@ -9,8 +9,10 @@
 // sum(gasUsed * effectiveGasPrice) over the receipts of every transaction the account sent. Gas is not zeroed
 // (anvil's normal EIP-1559 base fee applies), so the test also proves that the fees are where we think they are.
 //
+//   PCBX_E2E_ENS=1 pnpm -F @fabswarm/e2e test   also the cycle with the registry on ENSv2, on a fork of Sepolia (ensFork.ts)
+//
 // NOT proven here: Hedera (Hashio, chain 296, tinybar/weibar split, hollow accounts, mirror node), x402 and its
-// facilitator, ENS. Nothing leaves this machine.
+// facilitator. Nothing is sent to a public network (the ENS test only READS Sepolia, through its fork).
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
@@ -126,7 +128,8 @@ const entryOf = (ctx: KitCtx, kind: "bounty" | "verify" | "print", jobId: number
 
 // parallelVerify: the three designers ask for verification at the same time, so the verifier (maxConcurrent 2) sends
 // postScore transactions from its one key concurrently (the nonce race fixed in adapter-evm's oneAtATime).
-async function runChainCycle(m: ChainMarket, design: Design, o: { parallelVerify?: boolean } = {}): Promise<void> {
+// afterQuotes: runs once the quotes are checked, before anything is paid (the ENS test changes the mill's card there).
+async function runChainCycle(m: ChainMarket, design: Design, o: { parallelVerify?: boolean; afterQuotes?: (jobId: number) => Promise<void> } = {}): Promise<void> {
   const { by } = m;
   const lower = (a: string) => a.toLowerCase();
   const client = m.ctxOf("client");
@@ -205,6 +208,8 @@ async function runChainCycle(m: ChainMarket, design: Design, o: { parallelVerify
   expect(toSim(await m.history()), "no transaction to the sim before it was refused").toEqual([]);
   await expect(payAndPrint(client, jobId, "sim.fabswarm.eth")).rejects.toThrow(/unverified quote/);
   expect(toSim(await m.history()), "no transaction to the sim after it was refused").toEqual([]);
+
+  if (o.afterQuotes) await o.afterQuotes(jobId);
 
   // ---- pay the honest mill (②) on chain; it marks printing on chain, exports, and marks done on chain
   const bought = await payAndPrint(client, jobId, "mill.fabswarm.eth");
@@ -307,6 +312,68 @@ describe("the market on a local EVM chain (fake pipeline, no Docker)", () => {
   test("posts, competes, verifies, refuses the cheater, pays the mill and prints, with every wei on chain accounted for", async () => {
     m = await chainMarket({ runPipeline: fakePipeline(), image: "fabswarm-pipeline:test" });
     await runChainCycle(m, async (d) => ({ layoutPath: fakeLayout(d.id), areaMm2: FAKE_FEATURES[d.id].areaMm2 }), { parallelVerify: true });
+  });
+});
+
+// Issue #12: the same cycle with every name, rule, rate card and address read from ENSv2 (a Sepolia fork set up by the
+// real setup plan), then the mill changes its rate card ON ENS: a quote made on the old card is refused CARD_STALE by
+// the client's own check, and a fresh quote names the new block.
+describe.skipIf(!process.env.PCBX_E2E_ENS)("the market with the registry on ENS (a Sepolia fork; fake pipeline, no Docker)", () => {
+  let m: ChainMarket | undefined;
+  afterEach(async () => {
+    await m?.stop();
+    m = undefined;
+  });
+
+  test("names, rules and rate cards come from ENS; a quote on the mill's old card is refused CARD_STALE", { timeout: 600_000 }, async () => {
+    m = await chainMarket({ runPipeline: fakePipeline(), image: "fabswarm-pipeline:test", ens: true });
+    const market = m;
+    const ens = market.ens!;
+    const MILL = "mill.fabswarm.eth";
+    const CARD = "eth.fabswarm.pcb.ratecard";
+    // What the market reads is what the setup plan wrote on ENS: the agents' own addresses and the seed's records.
+    expect(await market.registry.getAddress(MILL)).toBe(market.by("mill").address);
+    expect(await market.registry.getText(MILL, "eth.fabswarm.hedera-account")).toBe(market.by("mill").address);
+    const firstCard = (await market.registry.getText(MILL, CARD))!;
+    const [v1] = await market.registry.textHistory(MILL, CARD);
+    expect(v1!.block).toBeGreaterThanOrEqual(Number(ens.fromBlock));
+
+    // Keep the mill's last quote (its 402) exactly as served, to replay it later.
+    let last: { status: number; headers: [string, string][]; body: string } | null = null;
+    const millOrigin = "http://localhost:8791";
+    market.serve(millOrigin, {
+      request: async (url, init) => {
+        const r = await market.mill.app.request(url, init);
+        if (r.status === 402) last = { status: r.status, headers: [...r.headers], body: await r.clone().text() };
+        return r;
+      },
+    });
+
+    await runChainCycle(market, async (d) => ({ layoutPath: fakeLayout(d.id), areaMm2: FAKE_FEATURES[d.id].areaMm2 }), {
+      afterQuotes: async (jobId) => {
+        const client = market.ctxOf("client");
+        expect(last, "the mill's quote was captured").not.toBeNull();
+        // The mill publishes its card again, signed by its own key on its own resolver: a new version, a new block.
+        const { block } = await ens.publish(market.by("mill"), CARD, firstCard);
+        expect(block).toBeGreaterThan(v1!.block);
+        expect(await market.registry.currentBlock(MILL, CARD)).toBe(block);
+        expect((await market.registry.textHistory(MILL, CARD)).map((h) => h.block)).toEqual([v1!.block, block]);
+
+        // A quote on the old card, replayed as it was served: the client's check refuses it, and nothing is paid.
+        const old = last!;
+        const restore = market.serve(millOrigin, { request: () => new Response(old.body, { status: old.status, headers: old.headers }) });
+        const stale = (await getQuotes(client, jobId)).find((x) => x.manufacturer === MILL)!;
+        restore();
+        expect((stale.req?.extra as { rateCardBlock?: number } | undefined)?.rateCardBlock, "the replayed quote names the old card's block").toBe(v1!.block);
+        expect(stale.verdict?.ok, stale.error).toBe(false);
+        expect(stale.verdict?.reasons).toContain("CARD_STALE");
+
+        // A fresh quote names the new block and passes (the card's content, and so the price, did not change).
+        const fresh = (await getQuotes(client, jobId)).find((x) => x.manufacturer === MILL)!;
+        expect(fresh.verdict, fresh.error).toMatchObject({ ok: true });
+        expect((fresh.req?.extra as { rateCardBlock?: number } | undefined)?.rateCardBlock).toBe(block);
+      },
+    });
   });
 });
 

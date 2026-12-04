@@ -14,7 +14,8 @@
 //     latest block's timestamp, re-read before EVERY HTTP hop (the routed fetch syncs it), so whatever an agent
 //     decides is decided on the chain's time as of that moment.
 //
-// Nothing here touches Hedera, x402, ENS or a mirror node.
+// Nothing here touches Hedera, x402 or a mirror node. With `ens: true` the registry is ENSv2 on a fork of Sepolia
+// (ensFork.ts) instead of the local API: every name, rule, rate card and address is read from ENS.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,13 +26,14 @@ import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, testClients, ty
 import { createCtx, type KitCtx } from "@fabswarm/agent-kit";
 import { makeApi } from "@fabswarm/api/testing";
 import seedFile from "@fabswarm/api/seed" with { type: "json" };
-import { HttpFiles, HttpRegistry, type Address, type Hex } from "@fabswarm/core";
+import { HttpFiles, HttpRegistry, type Address, type Hex, type RegistryPort } from "@fabswarm/core";
 import { MemoryClaims } from "@fabswarm/core/server";
 import { createManufacturer } from "@fabswarm/manufacturer";
 import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
 import { generateEnv, parseActors, parseEnv, type Actor, type ActorId } from "@fabswarm/scripts/keys";
 import { createVerifierApp } from "@fabswarm/verifier";
 import { privateKeyToAccount } from "viem/accounts";
+import { ensFork, type EnsFork } from "./ensFork.ts";
 
 export const API = "http://api.test";
 export const UNITS: Units = Object.freeze({ rpcPerUnit: 10n ** 10n, contractPerUnit: 10n ** 10n });
@@ -87,6 +89,7 @@ export interface MarketOptions {
   runPipeline: RunPipeline; // for the verifier's `verify` and the manufacturers' `export`
   image: string;
   contractVerifier?: ActorId; // whose address the contract accepts scores from (default: the verifier actor)
+  ens?: boolean; // the registry is ENS on a Sepolia fork (needs a Sepolia RPC), not the local API
 }
 
 export async function chainMarket(o: MarketOptions) {
@@ -137,7 +140,8 @@ export async function chainMarket(o: MarketOptions) {
   }) as typeof fetch;
   apps[API] = { request: (u, i) => api.fetch(u, i) };
   const files = new HttpFiles(API, routed);
-  const registry = new HttpRegistry(API, routed);
+  const ens: EnsFork | null = o.ens ? await ensFork({ actors, seed: seedFile.records }).catch(async (e: unknown) => (await anvil.stop(), Promise.reject(e))) : null;
+  const registry: RegistryPort = ens ? ens.registry : new HttpRegistry(API, routed);
 
   const chain = { rpcUrl: anvil.rpcUrl, chainId: ANVIL_CHAIN_ID, units: UNITS, pollingInterval: POLL_MS };
   const boardOf = (id: ActorId) => new EvmJobBoard({ ...chain, contractAddress: deployed.address, fromBlock: deployed.blockNumber, privateKey: by(id).key });
@@ -193,9 +197,18 @@ export async function chainMarket(o: MarketOptions) {
 
   return {
     anvil, c, actors, by, network, asset, contract: deployed.address, fromBlock: deployed.blockNumber, clock, setTime, api, files, registry, reader, boardOf, paymentsOf,
-    verifier, mill, sim, ctxOf, routed, balance, history, feesOf,
+    verifier, mill, sim, ctxOf, routed, balance, history, feesOf, ens,
+    // Put another app behind an endpoint (e.g. one that replays an old quote); returns a function that puts the old one back.
+    serve(origin: string, app: (typeof apps)[string]): () => void {
+      const before = apps[origin];
+      apps[origin] = app;
+      return () => {
+        if (before) apps[origin] = before;
+        else delete apps[origin];
+      };
+    },
     async stop() {
-      await anvil.stop();
+      await Promise.all([anvil.stop(), ens?.stop()]);
     },
   };
 }

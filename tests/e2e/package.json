@@ -9,6 +9,7 @@
     "typecheck": "tsc -p . --noEmit"
   },
   "dependencies": {
+    "@fabswarm/adapter-ens": "workspace:*",
     "@fabswarm/adapter-evm": "workspace:*",
     "@fabswarm/agent-kit": "workspace:*",
     "@fabswarm/api": "workspace:*",

@@ -381,6 +381,9 @@ importers:
 
   tests/e2e:
     dependencies:
+      '@fabswarm/adapter-ens':
+        specifier: workspace:*
+        version: link:../../packages/adapter-ens
       '@fabswarm/adapter-evm':
         specifier: workspace:*
         version: link:../../packages/adapter-evm

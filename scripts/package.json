@@ -7,7 +7,9 @@
     "./keys": "./src/keys.ts",
     "./seed": "./src/seed.ts",
     "./autopilot": "./src/autopilot.ts",
-    "./chain-setup": "./src/chain-setup.ts"
+    "./chain-setup": "./src/chain-setup.ts",
+    "./ens-setup": "./src/ens-setup.ts",
+    "./ens-publish": "./src/ens-publish.ts"
   },
   "scripts": {
     "keys": "node src/keys.ts",
