@@ -21,6 +21,7 @@ export interface ApiDeps {
   faucet: boolean; // PCBX_DEV_FAUCET=1
   operatorToken: string; // PCBX_OPERATOR_TOKEN; empty disables registry writes over HTTP
   chain?: Pick<ChainMode, "health">; // chain mode (chain/mode.ts): board and ledger writes refused, /health reports the chain
+  readOnly?: boolean; // PCBX_READ_ONLY=1: every request that is not GET, HEAD or OPTIONS answers 405 READ_ONLY (the public snapshot API)
 }
 
 const EVM = /^0x[0-9a-fA-F]{40}$/;
@@ -35,6 +36,14 @@ export function createApp(d: ApiDeps): Hono {
     return c.json({ code: "INTERNAL" }, 500);
   });
   app.notFound((c) => c.json({ code: "NOT_FOUND" }, 404));
+  // First of all, before the body is even read: a public API that has no authentication must not accept uploads (POST /files fills the
+  // disk) or log rows (POST /logs/quote). The indexer writes to the database directly, never over HTTP, so reads and indexing are unaffected.
+  if (d.readOnly) {
+    app.use("*", async (c, next) => {
+      if (c.req.method === "GET" || c.req.method === "HEAD" || c.req.method === "OPTIONS") return next();
+      return c.json({ code: "READ_ONLY" }, 405);
+    });
+  }
   app.use("*", bodyLimit({ maxSize: MAX_FILE_BYTES, onError: (c) => c.json({ code: "TOO_LARGE" }, 413) }));
   if (d.chain) registerChainRoutes(app, d.chain); // first, so its answers win
 

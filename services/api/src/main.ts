@@ -1,7 +1,8 @@
 // Start the market API: `pnpm -F @fabswarm/api start`.
 // Env: PORT (8787), PCBX_DB (data/api.sqlite; data/api-chain.sqlite in chain mode), PCBX_DEV_FAUCET=1 to enable
 // /ledger/faucet, PCBX_OPERATOR_TOKEN to allow registry writes over HTTP,
-// PCBX_HOST (127.0.0.1: the API has no authentication, keep it local), PCBX_VERIFIER_ADDRESS (required) = the only address allowed to post scores.
+// PCBX_HOST (127.0.0.1: the API has no authentication, keep it local), PCBX_VERIFIER_ADDRESS (required) = the only address allowed to post scores,
+// PCBX_READ_ONLY=1 to refuse every non-read request (405 READ_ONLY; the public snapshot API).
 // Chain mode: PCBX_CHAIN_RPC_URL + PCBX_JOBBOARD_ADDRESS (both), PCBX_CHAIN_START_BLOCK (required except on anvil),
 // optional PCBX_CHAIN_ID, PCBX_CHAIN_UNITS, PCBX_CHAIN_CONFIRMATIONS, PCBX_CHAIN_POLL_MS, PCBX_CHAIN_MAX_LAG,
 // PCBX_CHAIN_INDEX_WAIT_SECONDS
@@ -57,7 +58,7 @@ if (chain) {
     console.error(`chain mode: ${(e as Error).message}`);
     process.exit(1);
   }
-  app = createApp({ db, ledger, registry, board: mode.board, faucet: false, operatorToken: process.env.PCBX_OPERATOR_TOKEN ?? "", chain: mode });
+  app = createApp({ db, ledger, registry, board: mode.board, faucet: false, operatorToken: process.env.PCBX_OPERATOR_TOKEN ?? "", chain: mode, readOnly: process.env.PCBX_READ_ONLY === "1" });
   const h = await mode.health();
   console.log(`chain mode: chain ${h.body.chainId}, JobBoard ${h.body.contract}, indexing from block ${h.body.indexedBlock + 1}`);
   chainMode = mode; // the indexer is started below, once the API listens and the payees are registered
@@ -70,6 +71,7 @@ if (chain) {
     board,
     faucet: process.env.PCBX_DEV_FAUCET === "1",
     operatorToken: process.env.PCBX_OPERATOR_TOKEN ?? "",
+    readOnly: process.env.PCBX_READ_ONLY === "1",
   });
 }
 // The phase-1 API has no authentication (anyone may move ledger funds or post scores), so it listens on localhost only
