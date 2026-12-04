@@ -1,6 +1,6 @@
 # @pcbx/machine: the real mill
 
-Drives a desktop CNC mill (GRBL over USB serial) for the manufacturer agent (issue #13, assumptions A1/A2/A3 in `docs/HLD.md`
+Drives a desktop CNC mill (GRBL over USB serial, or the Ender 3 with Marlin and a relay spindle: see "Marlin (Ender 3)") for the manufacturer agent (issue #13, assumptions A1/A2/A3 in `docs/HLD.md`
 section 2.3, section 6.7 "Make", section 11.5). It implements the manufacturer's `Machine` interface:
 `print(fab) -> Promise<Hex>` returns the hash of a photo of the finished board, which the agent writes to the job board with
 `markDone`.
@@ -209,6 +209,86 @@ bad line by editing a copy of the toolpath (expect: the clamp refuses it before 
 Press the machine's e-stop.
 
 Rehearse on test jobs before the filmed run (issue #13): the filmed job's `jobId` must be on screen.
+
+## Marlin (Ender 3): `firmware: "marlin"` (issue #25)
+
+The real machine is an **Ender 3 (Marlin 2.1.x, CH340 USB at 115200)** with a 775 spindle on the print head, switched by an
+**Arduino relay on its own serial port** (`ON` / `OFF` at 9600 baud). `marlin.ts` drives it; everything before the controller
+(pcb2gcode, the clamp, the preview, the arm switch, the photo) is shared with GRBL.
+
+**Safety rules for this machine** (repo `CLAUDE.md`): nothing moves without Shreyansh's explicit "go" for that motion; the
+machine is **never homed** (the head carries a cutting bit) and **nothing is ever heated** (thermal protection is off);
+approach and retract **5 mm above the work** (`toolpath.zsafe >= 5` is enforced for this firmware).
+
+```sh
+pnpm -F @pcbx/manufacturer start -- --name mill.pcbx.eth --machine marlin    # natively on Windows: Docker cannot open COM ports
+```
+
+```json
+{
+  "firmware": "marlin",
+  "serial": { "device": "COM5", "baud": 115200 },
+  "marlin": { "relay": { "device": "COM6" } },
+  "toolpath": { "zsafe": 5 }
+}
+```
+
+The config's `firmware` must match `--machine`; a Marlin config is refused without `marlin.relay.device`, with the relay on the
+printer's own port, with `zsafe` under 5 mm, or with `grbl.home`.
+
+| `marlin.*` | default | meaning |
+|---|---|---|
+| `startTimeoutMs` | `8000` | wait for Marlin's `start` after the port opens (the CH340 resets the board on open) |
+| `connectTimeoutMs` | `5000` | `M110` / `M115` answered within this; `M115` must report `FIRMWARE_NAME:Marlin` |
+| `ackTimeoutMs` | `600000` | longest an `ok` may take (`M400` holds it until every queued move is done) |
+| `rapidFeed` | `600` | mm/min for `G0` travel (Marlin would otherwise reuse the last cutting feed) (M) |
+| `arcSegmentMm` | `0.2` | arcs are cut into straight segments no longer than this |
+| `zeroAtStart` | `"xyz"` | what the first operation's `G92` zeroes at the touched-off point |
+| `relay.device` / `baud` | required / `9600` | the Arduino's port |
+| `relay.bootMs` | `2500` | the Arduino resets when its port opens; wait before the first command |
+| `relay.onCommand` / `offCommand` | `"ON"` / `"OFF"` | the lines sent (letters, digits, `_`, space only) |
+| `relay.reply` / `replyTimeoutMs` | unset / `1500` | a regex every answer must match; unset = the relay is not expected to answer (`"sent"`, not `"confirmed"`) |
+
+### Operator procedure (per job)
+
+1. Clamp the board. With the printer's own screen (Prepare > Move axis), bring the bit to the board's **origin corner** and
+   down until it **touches the copper** (touch-off). This software does not jog.
+2. Arm (`touch ARMED`, or the dead-man loop). The driver then sends `G92 X0 Y0 Z0` (here is the origin), and the first move of
+   every program is up to `zsafe` (the clamp refuses XY motion before Z is known).
+3. Between operations (a new bit): let the arm lapse, change the bit, touch off again at the current XY, arm again. The driver
+   sends `G92 Z0` only, so XY stays where the first operation put it. `M84 S0` keeps the steppers powered for the whole job (a
+   stepper timeout would lose the position).
+
+### What the driver sends
+
+The clamp's output is translated (table at the top of `marlin.ts`): every `G0`/`G1` carries its own feed, arcs become `G1`
+segments (no dependence on `ARC_SUPPORT`), `G4 P` becomes milliseconds, `M3`/`M5` become **`M400` (wait for every queued move)
+then relay ON/OFF**, and the program end (`M2`/`M30`, where Marlin's `M30` would delete an SD file) becomes `M400` + relay OFF.
+Every line passes an **allow-list** (`G0 G1 G4 G90 G92 M17 M84 S0 M110 M114 M115 M400 M410`): no heater, fan, extruder, homing,
+tool or SD command can be sent, whatever the input. Lines are numbered and checksummed (`N12 G1 X5 F100*57`); `Resend:` is
+honoured (at most 5 times per line).
+
+### Abort
+
+On `Unknown command` (never ignored: a skipped line would change the board), any `Error:` other than a checksum/line-number one,
+a kill, a reset (`start` mid-job), the printer's own screen cancelling or pausing (`//action:`), a timeout, a write failure or
+`cancel()`: stop sending, **relay OFF** (its own port, so the spindle stops even if Marlin is wedged), then `M410` (quickstop),
+and throw a `MarlinError` with `abort: { relayOff: "confirmed" | "sent" | "unknown", quickstop }`.
+
+**Marlin has no feed hold.** A pause (the arm lapsing) stops sending, but the moves already in the planner (up to 16 short
+segments) still run. `M410` stops at once only if the firmware has `EMERGENCY_PARSER`; otherwise it runs after the queued
+moves. **The e-stop is the power switch.** If the agent process dies, the relay keeps its last state: an Arduino-side watchdog
+(relay OFF when no command for N seconds) is recommended before unattended use.
+
+### To confirm on the real Ender (not verified: tested on `FakeMarlin` / `FakeRelay` only)
+
+1. `M115` answers `FIRMWARE_NAME:Marlin`, and whether `EMERGENCY_PARSER` and `HOST_KEEPALIVE_FEATURE` are compiled in.
+2. That the CH340 resets the board on open (`start`), and the Arduino too (`relay.bootMs`), and whether the relay answers.
+3. **Software endstops** (`M211`): an unhomed Ender may clip moves below its idea of Z0. Check with the Z-raised air cut; this
+   driver does not change `M211`.
+4. That `G92` + absolute moves land where the air cut says (mirroring, origin corner, Z0 at the copper).
+5. That Marlin accepts `G4 P<ms>`, `M84 S0`, `M17`, `M400` and `M410` on this build (an `Unknown command` aborts the job).
+6. Real feeds the 775 + bit can take on the Ender's Z (its lead screw is slow): `rapidFeed`, the `*Feed` values, `limits.maxFeed`.
 
 ## Tool changes
 

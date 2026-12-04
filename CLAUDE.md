@@ -86,10 +86,12 @@ Each message is a comment with a human line on top and a JSON payload; the sende
   `*.pcbx.eth` / `eth.pcbx.*` onto `fabswarm.eth` / `eth.fabswarm.*` until the rename. ENSv2 role scope is per
   (resolver, key), not per name: never share one resolver between agents. Verified ABIs and the simulated flow are in
   the adapter's README; re-check docs.ens.domains/learn/deployments before the demo (beta contracts get redeployed).
-- **Machine driver** (`packages/machine`): written for GRBL and tested only on a fake port. For the Ender it needs a
-  Marlin path: strip or translate what Marlin will not do (spindle `M3/M5` goes to the Arduino relay, no `$H`/`$X`/`?`
-  realtime commands, `M6` tool changes become a manual pause with re-zero), zero Z by touch-off and `G92`, and run
-  natively on Windows (Docker cannot open COM ports). The safety clamp, arm switch and dry-run preview stay.
+- **Machine driver** (`packages/machine`): GRBL (`grbl.ts`) and, for the Ender, **`firmware: "marlin"`** (`marlin.ts`, issue
+  #25, `--machine marlin`). The Marlin path translates the clamp's output (feeds on every move, arcs to segments, dwell in ms,
+  `M3`/`M5` -> `M400` then the Arduino relay), sends only an allow-listed set of commands (no heat, fan, extruder, homing),
+  numbers and checksums every line, treats `Unknown command` as an abort, and aborts with relay OFF then `M410`. It zeroes with
+  `G92` at the operator's touch-off and enforces `zsafe >= 5`. Tested on `FakeMarlin`/`FakeRelay` only; the README lists what
+  to confirm on the real Ender. Runs natively on Windows (Docker cannot open COM ports).
 
 ## Open risks (keep this list current)
 
