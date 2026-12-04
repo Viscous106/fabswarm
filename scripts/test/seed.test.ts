@@ -23,6 +23,18 @@ describe("seed", () => {
     for (const id of ["mill", "sim", "verifier"]) expect(await s.api.registry.getText(s.by(id).name!, "eth.pcbx.hedera-account"), id).toBe(s.by(id).address);
   });
 
+  test("writes the verifier's hedera-account last: the API's indexer starts when it appears, so the mill's and sim's must be there first", async () => {
+    const s = setup();
+    const puts: string[] = [];
+    const spy = (url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "PUT" && String(url).endsWith("/text/eth.pcbx.hedera-account")) puts.push(decodeURIComponent(String(url).split("/registry/")[1]!.split("/")[0]!));
+      return s.api.fetch(url, init);
+    };
+    await seed({ apiUrl: "http://api.test", token: OPERATOR, actors: s.actors, fetch: spy as typeof fetch, log: () => {} });
+    expect(puts).toHaveLength(3);
+    expect(puts[2]).toBe(s.by("verifier").name);
+  });
+
   test("funds the client and the designers, and nobody else", async () => {
     const s = setup();
     await s.run();
@@ -66,5 +78,17 @@ describe("seed", () => {
     const rows = await s.run();
     expect(rows).toContainEqual({ name: "mill.pcbx.eth", address: s.by("mill").address });
     expect(rows.map((r) => r.name)).not.toContain(undefined);
+  });
+
+  describe("without the faucet (chain mode: the actors are funded on the chain by chain-setup)", () => {
+    test("writes the registry and neither reads the ledger nor calls the faucet", async () => {
+      const s = setup({ faucet: false });
+      const urls: string[] = [];
+      const spy = ((input: string | URL | Request, init?: RequestInit) => (urls.push(`${init?.method ?? "GET"} ${new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url).pathname}`), s.api.fetch(input, init))) as typeof fetch;
+      const rows = await seed({ apiUrl: "http://api.test", token: OPERATOR, actors: s.actors, fetch: spy, log: () => {}, faucet: false });
+      for (const a of s.actors.filter((x) => x.name)) expect(await s.api.registry.getAddress(a.name!), a.name).toBe(a.address);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(urls.filter((u) => u.includes("/ledger/"))).toEqual([]);
+    });
   });
 });

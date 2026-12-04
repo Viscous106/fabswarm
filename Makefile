@@ -11,8 +11,19 @@
 ENV_FILE ?= .env.local
 IMAGE ?= pcbx-pipeline:dev
 export PCBX_ENV_FILE := $(ENV_FILE)
+# The API listens on 8790, not 8787: other tools commonly hold 8787 (the website once crashed answering to one). Every make
+# target below agrees on this port; override with `PCBX_API_PORT=9000 make demo` (the URL follows) or set PCBX_API_URL yourself.
+PCBX_API_PORT ?= 8790
+export PCBX_API_PORT
+export PCBX_API_URL ?= http://localhost:$(PCBX_API_PORT)
 
-.PHONY: help install image keys seed demo autopilot web test check typecheck test-pipeline smoke e2e test-all web-build clean
+# The phase-1 targets (demo, autopilot, web) must not follow chain settings that happen to be exported in the shell: an exported
+# PCBX_CHAIN_RPC_URL would make `make autopilot` post on that chain with the client key, and `make demo` hand it to the seed (which then
+# skips the faucet). They run under this prefix instead. The chain targets (demo-chain, demo-external) keep the shell's settings on
+# purpose; autopilot-chain starts clean and takes exactly what .env.chain says.
+NOCHAIN := env -u PCBX_CHAIN -u PCBX_CHAIN_EXTERNAL -u PCBX_CHAIN_RPC_URL -u PCBX_JOBBOARD_ADDRESS -u PCBX_CHAIN_ID -u PCBX_CHAIN_UNITS -u PCBX_CHAIN_START_BLOCK -u PCBX_CHAIN_POLL_MS -u PCBX_CHAIN_MAX_LAG -u PCBX_CHAIN_CONFIRMATIONS -u PCBX_CHAIN_JOBS_CACHE_MS -u PCBX_CHAIN_INDEX_WAIT_SECONDS -u PCBX_CHAIN_PORT -u PCBX_ALLOW_MAINNET -u PCBX_EXPLORER_TX_URL
+
+.PHONY: help install image keys seed demo demo-chain demo-external autopilot autopilot-chain web test check typecheck test-pipeline smoke e2e test-all web-build clean
 
 help: ## show this list
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  \033[1mmake %-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -30,13 +41,25 @@ keys: $(ENV_FILE) ## create $(ENV_FILE) with a throwaway key per agent (never ov
 
 demo: $(ENV_FILE) ## start the whole stack: API, verifier, two manufacturers, three designers, website. Ctrl-C stops it
 	@docker image inspect $(IMAGE) >/dev/null 2>&1 || { echo "pipeline image missing: run 'make image' first"; exit 1; }
-	bash scripts/demo.sh
+	$(NOCHAIN) bash scripts/demo.sh
+
+demo-chain: $(ENV_FILE) ## like 'make demo', but the job board is a contract and payments are transactions on a local anvil (needs Foundry)
+	@docker image inspect $(IMAGE) >/dev/null 2>&1 || { echo "pipeline image missing: run 'make image' first"; exit 1; }
+	PCBX_CHAIN=1 bash scripts/demo.sh
+
+demo-external: $(ENV_FILE) ## like 'make demo-chain' on a chain that already exists (Hedera testnet): deploys and funds nothing, checks it all first (docs/HEDERA-RUNBOOK.md)
+	@docker image inspect $(IMAGE) >/dev/null 2>&1 || { echo "pipeline image missing: run 'make image' first"; exit 1; }
+	PCBX_CHAIN_EXTERNAL=1 bash scripts/demo.sh
+
+autopilot-chain: $(ENV_FILE) ## (second terminal, while 'make demo-chain' or 'make demo-external' runs) the same scripted client, signing on that chain
+	@test -f .env.chain || { echo "no .env.chain: start 'make demo-chain' (or 'make demo-external') first"; exit 1; }
+	$(NOCHAIN) bash -c 'set -a; . ./.env.chain; set +a; pnpm autopilot'
 
 autopilot: $(ENV_FILE) ## (second terminal, while 'make demo' runs) a scripted client posts a job and runs the full cycle
-	pnpm autopilot
+	$(NOCHAIN) pnpm autopilot
 
-web: ## the website alone, against an API already running on :8787
-	pnpm -F web dev
+web: ## the website alone, against a running API (default http://localhost:8790, the port 'make demo' uses)
+	$(NOCHAIN) pnpm -F web dev
 
 web-build: ## production build of the website
 	pnpm -F web build

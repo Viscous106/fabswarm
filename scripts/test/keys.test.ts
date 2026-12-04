@@ -1,10 +1,16 @@
-import { mkdtempSync, statSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { afterAll, describe, expect, test } from "vitest";
 import { ACTORS, generateEnv, parseActors, parseEnv, writeEnvFile } from "../src/keys.ts";
 
-const dir = () => mkdtempSync(join(tmpdir(), "pcbx-keys-"));
+const made: string[] = [];
+const dir = () => {
+  const d = mkdtempSync(join(tmpdir(), "pcbx-keys-"));
+  made.push(d);
+  return d;
+};
+afterAll(() => { for (const d of made) rmSync(d, { recursive: true, force: true }); });
 
 describe("generateEnv", () => {
   test("gives every actor its own fresh 32-byte key, plus an operator token", () => {

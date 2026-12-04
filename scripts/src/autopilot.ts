@@ -4,11 +4,16 @@
 // It prints every step. Needs the stack from `pnpm demo` (or equivalent) and the keys from `pnpm keys` + `pnpm seed`.
 // Env: PCBX_ENV_FILE (.env.local), PCBX_API_URL, PCBX_KIT_HOME (default: a fresh temp dir per run), PCBX_STEP_MINUTES (1: whole minutes, the length of each of the commit, reveal and score windows).
 import { registryFromEnv } from "@pcbx/adapter-ens";
+// Chain mode: with PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS set (as `make demo-chain` does, and PCBX_CHAIN_UNITS) the client's
+// board and payments are the chain's, signed with the client key; files and the registry stay on the API.
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { chainModeFromEnv, chainPortsFromEnv } from "@pcbx/adapter-evm";
+import { HttpFiles, HttpRegistry } from "@pcbx/core";
 import { getQuotes, createCtx, payAndPrint, postJob, type KitCtx, type QuoteEntry } from "@pcbx/agent-kit";
-import { Draft, type Hex } from "@pcbx/core";
+import { Draft, type Address, type Hex, type JobBoardPort } from "@pcbx/core";
+import { refuseChainVarsInKeysFile } from "./chain-env.ts";
 import { parseActors, parseEnv } from "./keys.ts";
 
 // The cheapest quote among those whose recomputation matched: a manufacturer that cannot prove its price is not a candidate.
@@ -26,6 +31,42 @@ export function demoDraft(library: Hex): Draft {
   });
 }
 
+// The client's kit context: the API's ports in phase 1, the chain's board and payments in chain mode (one chain variable
+// without the other is refused by chainModeFromEnv).
+export async function clientCtx(env: Record<string, string | undefined>, key: `0x${string}`, home: string): Promise<KitCtx> {
+  const apiUrl = env.PCBX_API_URL ?? "http://localhost:8787";
+  const registry = registryFromEnv(env) ?? undefined; // PCBX_REGISTRY=ens: the client checks quotes against the rate card on ENS
+  const reg = registry ? { registry } : {};
+  if (!chainModeFromEnv(env)) return createCtx({ apiUrl, key, home, ...reg });
+  const chain = await chainPortsFromEnv(env, { key });
+  return createCtx({
+    apiUrl, key, home, ...reg, network: chain.network, asset: chain.asset,
+    ports: { board: chain.board, payments: chain.payments, files: new HttpFiles(apiUrl), registry: new HttpRegistry(apiUrl) },
+  });
+}
+
+// finalize right at the score deadline: on a chain the contract compares the BLOCK's timestamp with the deadline, and a host
+// clock that runs ahead of consensus makes the first try revert TOO_EARLY although the bounty was long since paid. Only that code
+// is retried (a few times, about a block apart); any other error is real and thrown at once.
+export async function finalizeWithRetry(
+  board: Pick<JobBoardPort, "finalize">,
+  p: { jobId: number; caller: Address },
+  o: { retries?: number; delayMs?: number; sleep?: (ms: number) => Promise<void>; log?: (line: string) => void } = {},
+): ReturnType<JobBoardPort["finalize"]> {
+  const retries = o.retries ?? 8;
+  const delayMs = o.delayMs ?? 2500;
+  const wait = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await board.finalize(p);
+    } catch (e) {
+      if ((e as { code?: unknown }).code !== "TOO_EARLY" || attempt >= retries) throw e;
+      o.log?.(`finalize said TOO_EARLY (this host's clock is ahead of the chain's): trying again in ${delayMs / 1000} s (${attempt + 1}/${retries})`);
+      await wait(delayMs);
+    }
+  }
+}
+
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const say = (m: string) => console.log(`[autopilot ${new Date().toISOString().slice(11, 19)}] ${m}`);
 const hbar = (tinybars: number | string) => `${Number(tinybars) / 1e8} HBAR`;
@@ -40,7 +81,7 @@ async function run(ctx: KitCtx, stepMinutes: number): Promise<void> {
   const deadline = (await job()).scoreDl;
   while (Math.floor(Date.now() / 1000) <= deadline) await sleep(1000);
 
-  const { winner } = await ctx.ports.board.finalize({ jobId: posted.jobId, caller: ctx.account.address.toLowerCase() as `0x${string}` });
+  const { winner } = await finalizeWithRetry(ctx.ports.board, { jobId: posted.jobId, caller: ctx.account.address.toLowerCase() as `0x${string}` }, { log: say });
   const j = await job();
   say(`finalized: ${j.scores.map((s) => `${s.designer.slice(0, 8)}… ${s.pass ? "pass" : "FAIL"} ${s.areaMm2} mm2`).join(" | ")}`);
   if (!winner) return say("no passing board: the bounty was kept for a refund (finalize returned no winner)");
@@ -66,13 +107,18 @@ async function run(ctx: KitCtx, stepMinutes: number): Promise<void> {
 
 if (import.meta.main) {
   const envFile = process.env.PCBX_ENV_FILE ?? ".env.local";
-  const env = { ...parseEnv(readFileSync(envFile, "utf8")), ...(process.env as Record<string, string>) };
+  const text = readFileSync(envFile, "utf8");
+  try {
+    refuseChainVarsInKeysFile(envFile, text); // from the file they would send this client's money to a chain unasked (`make autopilot-chain` sets them in the shell)
+  } catch (e) {
+    console.error(`autopilot stopped: ${(e as Error).message}`);
+    process.exit(1);
+  }
+  const env = { ...parseEnv(text), ...(process.env as Record<string, string>) };
   const client = parseActors(env, env.PCBX_ROOT_NAME ?? "pcbx.eth").find((a) => a.id === "client")!;
-  const registry = registryFromEnv(env) ?? undefined;
-  const ctx = createCtx({ apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", key: client.key, ...(registry ? { registry } : {}), home: env.PCBX_KIT_HOME ?? mkdtempSync(join(tmpdir(), "pcbx-autopilot-")) });
   // A fresh budget file per run unless PCBX_KIT_HOME says otherwise: the demo ledger is fake money, and a new demo database
   // restarts job ids at 1, which an old budget file would mistake for jobs that were already paid.
-  run(ctx, Number(env.PCBX_STEP_MINUTES ?? 1)).catch((e: Error) => {
+  clientCtx(env, client.key, env.PCBX_KIT_HOME ?? mkdtempSync(join(tmpdir(), "pcbx-autopilot-"))).then((ctx) => run(ctx, Number(env.PCBX_STEP_MINUTES ?? 1))).catch((e: Error) => {
     console.error(`autopilot stopped: ${e.message}`);
     process.exit(1);
   });

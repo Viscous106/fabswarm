@@ -2,7 +2,9 @@
 //   1. every named actor gets its address (the `addr` record), the payees also eth.pcbx.hedera-account;
 //   2. the dev faucet tops up the client and the designers to a fixed target (only the shortfall, so reruns are no-ops).
 // Needs the API started with PCBX_DEV_FAUCET=1 and the same PCBX_OPERATOR_TOKEN as the env file.
+// Chain mode (PCBX_CHAIN_RPC_URL set): there is no faucet, step 2 is skipped; `chain-setup.ts` funds the actors on the chain.
 import { readFileSync } from "node:fs";
+import { refuseChainVarsInKeysFile } from "./chain-env.ts";
 import { parseActors, parseEnv, type Actor } from "./keys.ts";
 
 export const TARGETS = { client: 10_000_000_000, d1: 200_000_000, d2: 200_000_000, d3: 200_000_000 } as const; // 100 / 2 / 2 / 2 HBAR in tinybars
@@ -14,6 +16,7 @@ export interface SeedOptions {
   actors: Actor[];
   fetch?: typeof fetch;
   log?: (line: string) => void;
+  faucet?: boolean; // default true; false (chain mode) skips the faucet step: the ledger is not read either
 }
 
 export async function seed(o: SeedOptions): Promise<{ name: string; address: string }[]> {
@@ -38,7 +41,10 @@ export async function seed(o: SeedOptions): Promise<{ name: string; address: str
 
   let written = 0;
   const rows: { name: string; address: string }[] = [];
-  for (const a of o.actors) {
+  // The verifier goes last: the API's chain indexer starts as soon as the verifier's eth.pcbx.hedera-account exists (it
+  // labels payments by payee), so the mill's and the simulated mill's records must already be there.
+  const ordered = [...o.actors.filter((a) => a.id !== "verifier"), ...o.actors.filter((a) => a.id === "verifier")];
+  for (const a of ordered) {
     if (!a.name) continue;
     if (await put(a.name, "addr", a.address)) written++;
     if (PAYEES.includes(a.id) && (await put(a.name, "eth.pcbx.hedera-account", a.address))) written++;
@@ -46,6 +52,10 @@ export async function seed(o: SeedOptions): Promise<{ name: string; address: str
   }
   log(`registry: ${written} record(s) written, ${rows.length} names have addresses`);
 
+  if (o.faucet === false) {
+    for (const r of rows) log(`${r.name.padEnd(18)} ${r.address}`);
+    return rows;
+  }
   const res = await f(`${base}/ledger/balances`);
   if (!res.ok) throw new Error(`reading balances: API answered ${res.status}`);
   const balances = (await res.json()) as { address: string; balance: number }[];
@@ -65,16 +75,24 @@ export async function seed(o: SeedOptions): Promise<{ name: string; address: str
 
 if (import.meta.main) {
   const envFile = process.env.PCBX_ENV_FILE ?? ".env.local";
-  let env: Record<string, string>;
+  let text: string;
   try {
-    env = { ...parseEnv(readFileSync(envFile, "utf8")), ...(process.env as Record<string, string>) };
+    text = readFileSync(envFile, "utf8");
   } catch {
     console.error(`cannot read ${envFile}: run \`pnpm keys\` first`);
     process.exit(1);
   }
   try {
+    refuseChainVarsInKeysFile(envFile, text); // chain settings belong in the shell: from the file they would silently skip the faucet
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
+  const env = { ...parseEnv(text), ...(process.env as Record<string, string>) };
+  try {
     await seed({
       apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", token: env.PCBX_OPERATOR_TOKEN ?? "", actors: parseActors(env, env.PCBX_ROOT_NAME ?? "pcbx.eth"),
+      faucet: !env.PCBX_CHAIN_RPC_URL?.trim(), // chain mode has no faucet: chain-setup.ts funded the actors on the chain
     });
   } catch (e) {
     console.error((e as Error).message);

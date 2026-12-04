@@ -6,7 +6,8 @@
   "exports": {
     "./keys": "./src/keys.ts",
     "./seed": "./src/seed.ts",
-    "./autopilot": "./src/autopilot.ts"
+    "./autopilot": "./src/autopilot.ts",
+    "./chain-setup": "./src/chain-setup.ts"
   },
   "scripts": {
     "keys": "node src/keys.ts",
@@ -14,12 +15,14 @@
     "test": "vitest run",
     "typecheck": "tsc -p . --noEmit",
     "autopilot": "node src/autopilot.ts",
+    "chain-setup": "node src/chain-setup.ts",
     "ens:setup": "node src/ens-setup.ts",
     "ens:publish": "node src/ens-publish.ts"
   },
   "dependencies": {
     "@pcbx/adapter-ens": "workspace:*",
     "@pcbx/agent-kit": "workspace:*",
+    "@pcbx/adapter-evm": "workspace:*",
     "@pcbx/core": "workspace:*",
     "viem": "^2.58.8"
   },

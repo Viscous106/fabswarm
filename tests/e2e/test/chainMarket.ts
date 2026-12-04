@@ -55,7 +55,9 @@ export function buildContracts(): void {
   let solc = process.env.FOUNDRY_SOLC;
   if (!solc) {
     try {
-      solc = execFileSync("sh", ["-c", "command -v solc"], { encoding: "utf8" }).trim() || undefined;
+      // `command -v` is POSIX shell; Windows has `where` (it may print several matches: the first is the one that runs)
+      const found = process.platform === "win32" ? execFileSync("where", ["solc"], { encoding: "utf8" }) : execFileSync("sh", ["-c", "command -v solc"], { encoding: "utf8" });
+      solc = found.split(/\r?\n/)[0]!.trim() || undefined;
     } catch {
       solc = undefined;
     }
@@ -140,17 +142,20 @@ export async function chainMarket(o: MarketOptions) {
   const chain = { rpcUrl: anvil.rpcUrl, chainId: ANVIL_CHAIN_ID, units: UNITS, pollingInterval: POLL_MS };
   const boardOf = (id: ActorId) => new EvmJobBoard({ ...chain, contractAddress: deployed.address, fromBlock: deployed.blockNumber, privateKey: by(id).key });
   const paymentsOf = (id: ActorId) => new ChainPayments({ ...chain, privateKey: by(id).key });
-  const paymentVerifier = () => new ChainPaymentVerifier({ rpcUrl: anvil.rpcUrl, chainId: ANVIL_CHAIN_ID, units: UNITS, pollingInterval: POLL_MS });
+  // What chainPortsFromEnv gives the real services: quotes name `chain:<id>` and the chain's asset, and the verifier is pinned to that network.
+  const network = `chain:${ANVIL_CHAIN_ID}`;
+  const asset = "ETH";
+  const paymentVerifier = () => new ChainPaymentVerifier({ rpcUrl: anvil.rpcUrl, chainId: ANVIL_CHAIN_ID, units: UNITS, pollingInterval: POLL_MS, network });
   const reader = boardOf("client"); // any actor's board reads the same chain
 
   const verifier = createVerifierApp({
     board: boardOf("verifier"), registry, files, paymentVerifier: paymentVerifier(), claims: new MemoryClaims(), address: by("verifier").address,
-    name: "verifier.pcbx.eth", image: o.image, runPipeline: o.runPipeline, now: () => clock.t, workDir: tmp("pcbx-chain-verify-"),
+    name: "verifier.pcbx.eth", image: o.image, runPipeline: o.runPipeline, now: () => clock.t, workDir: tmp("pcbx-chain-verify-"), network, asset,
   });
   const mfr = (id: "mill" | "sim", cheat: number) =>
     createManufacturer({ name: `${id}.pcbx.eth`, address: by(id).address, cheat, simulate: true, printSeconds: 0 }, {
       board: boardOf(id), registry, files, paymentVerifier: paymentVerifier(), claims: new MemoryClaims(), runPipeline: o.runPipeline, image: o.image,
-      sleep: async () => {}, workDir: tmp(`pcbx-chain-print-${id}-`),
+      sleep: async () => {}, workDir: tmp(`pcbx-chain-print-${id}-`), network, asset,
     });
   const mill = mfr("mill", 1);
   const sim = mfr("sim", 1.4);
@@ -159,10 +164,12 @@ export async function chainMarket(o: MarketOptions) {
   apps["http://localhost:8792"] = sim.app;
 
   // A kit context whose ports are built by hand: the chain board and chain payments signed with this actor's key.
-  const ctxOf = (id: ActorId): KitCtx => {
-    const base = createCtx({ apiUrl: API, key: by(id).key, home: tmp(`pcbx-chain-kit-${id}-`), fetch: routed, now: () => clock.t });
-    return { ...base, ports: { board: boardOf(id), files, registry, payments: paymentsOf(id) } };
-  };
+  // createCtx takes the ports together with the network and asset they pay in (it refuses ports without them).
+  const ctxOf = (id: ActorId): KitCtx =>
+    createCtx({
+      apiUrl: API, key: by(id).key, home: tmp(`pcbx-chain-kit-${id}-`), fetch: routed, now: () => clock.t,
+      ports: { board: boardOf(id), files, registry, payments: paymentsOf(id) }, network, asset,
+    });
 
   // ---- reading the chain back
   const balance = (a: Address) => c.public.getBalance({ address: a });
@@ -185,7 +192,7 @@ export async function chainMarket(o: MarketOptions) {
   const feesOf = (txs: ChainTx[], a: Address) => txs.filter((t) => t.from === a.toLowerCase()).reduce((s, t) => s + t.fee, 0n);
 
   return {
-    anvil, c, actors, by, contract: deployed.address, fromBlock: deployed.blockNumber, clock, setTime, api, files, registry, reader, boardOf, paymentsOf,
+    anvil, c, actors, by, network, asset, contract: deployed.address, fromBlock: deployed.blockNumber, clock, setTime, api, files, registry, reader, boardOf, paymentsOf,
     verifier, mill, sim, ctxOf, routed, balance, history, feesOf,
     async stop() {
       await anvil.stop();
