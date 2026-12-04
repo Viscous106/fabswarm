@@ -30,6 +30,17 @@ export class Http {
     return this.read<T>(res);
   }
 
+  async getBytes(path: string): Promise<Uint8Array> {
+    const res = await this.fetchImpl(this.base + path);
+    if (!res.ok) await this.read(res); // throws RemoteError with the API's code
+    return new Uint8Array(await res.arrayBuffer());
+  }
+
+  async postBytes<T>(path: string, bytes: Uint8Array): Promise<T> {
+    const res = await this.fetchImpl(this.base + path, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: bytes as RequestInit["body"] });
+    return this.read<T>(res);
+  }
+
   async post<T>(path: string, body: unknown): Promise<T> {
     const res = await this.fetchImpl(this.base + path, {
       method: "POST",

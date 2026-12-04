@@ -6,6 +6,7 @@ import { bytesToString } from "viem";
 import { z } from "zod";
 import { hashBytes, hashJson, type Hex } from "./canonical.ts";
 import { price } from "./price.ts";
+import { canMake } from "./rules.ts";
 import { Hex32, RateCard, Report, type Rules } from "./schemas.ts";
 
 const uint = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -87,11 +88,20 @@ export function verifyQuote(i: VerifyQuoteInput): QuoteVerdict {
   if (!card) reasons.push("CARD_HASH");
   if (x.rateCardBlock !== i.currentBlock) reasons.push("CARD_STALE");
 
-  const expected = card && report ? price(card, report.features).total : 0;
-  if (card && report && req.amount !== String(expected)) reasons.push("AMOUNT");
+  // The card is the manufacturer's own number: a price that overflows is a quote nobody can confirm, so refuse it.
+  let expected = 0;
+  let priced = true;
+  if (card && report) {
+    try {
+      expected = price(card, report.features).total;
+    } catch {
+      priced = false;
+    }
+  }
+  if (card && report && (!priced || req.amount !== String(expected))) reasons.push("AMOUNT");
 
   if (!sameAccount(req.payTo, i.expectedPayTo)) reasons.push("PAY_TO");
-  if (!satisfies(i.jobRules, i.mfrRules)) reasons.push("RULES");
+  if (!canMake(i.jobRules, i.mfrRules)) reasons.push("RULES");
 
   return { ok: reasons.length === 0, expected, reasons };
 }
@@ -110,17 +120,4 @@ function parseReport(bytes: Uint8Array): Report | null {
 function sameAccount(a: string, b: string): boolean {
   const evm = /^0x[0-9a-fA-F]{40}$/;
   return evm.test(a) && evm.test(b) ? a.toLowerCase() === b.toLowerCase() : a === b;
-}
-
-// A board made to the job's rules can be made by this manufacturer only if the job is at least as strict.
-function satisfies(job: Rules, mfr: Rules): boolean {
-  return (
-    job.minTrack >= mfr.minTrack &&
-    job.minClearance >= mfr.minClearance &&
-    job.minDrill >= mfr.minDrill &&
-    job.edgeClearance >= mfr.edgeClearance &&
-    job.maxWidth <= mfr.maxWidth &&
-    job.maxHeight <= mfr.maxHeight &&
-    job.layers <= mfr.layers
-  );
 }

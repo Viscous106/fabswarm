@@ -63,6 +63,13 @@ export interface JobBoardPort {
   events(sinceSeq: number): Promise<BoardEvent[]>; // every event with seq > sinceSeq, in order; adapters page internally
 }
 
+// The content-addressed file store: drafts, rules, layouts, reports and fab files, each under the keccak256 of its
+// exact bytes. JSON objects must be stored as canonical bytes for their hash to equal hashJson(object).
+export interface FilesPort {
+  put(bytes: Uint8Array): Promise<Hex>;
+  get(hash: Hex): Promise<Uint8Array>;
+}
+
 // Buyer side: pay a 402 requirement (a verified print quote, or a verifier fee).
 export interface PaymentsPort {
   pay(req: PaymentRequirements, payer: Address): Promise<{ paymentRef: string }>;

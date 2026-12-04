@@ -16,3 +16,17 @@ export function mergeRules(mfr: Rules[], limits: Draft["limits"]): Rules {
     maxHeight: Math.min(limits.maxHeight, ...mfr.map((r) => r.maxHeight)),
   };
 }
+
+// A board made to the job's rules can be made by a manufacturer with `mfr` capabilities only if the job is at least
+// as strict as the machine in every minimum and no bigger than its bed (used by the quote check and by the seller).
+export function canMake(job: Rules, mfr: Rules): boolean {
+  return (
+    job.minTrack >= mfr.minTrack &&
+    job.minClearance >= mfr.minClearance &&
+    job.minDrill >= mfr.minDrill &&
+    job.edgeClearance >= mfr.edgeClearance &&
+    job.maxWidth <= mfr.maxWidth &&
+    job.maxHeight <= mfr.maxHeight &&
+    job.layers <= mfr.layers
+  );
+}

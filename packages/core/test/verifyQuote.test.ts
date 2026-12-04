@@ -53,6 +53,14 @@ describe("verifyQuote", () => {
     expect(r.expected).toBe(38_820_000);
   });
 
+  test("a rate card whose arithmetic overflows is refused, never thrown (the quote came from an untrusted manufacturer)", () => {
+    const huge: RateCard = { v: 1, base: 1, perCm2: Number.MAX_SAFE_INTEGER, perHole: 1, perExtraLayer: 1 };
+    let r: ReturnType<typeof verifyQuote> | undefined;
+    expect(() => (r = verifyQuote(input({ req: quote(huge, "0"), cardAtBlock: huge })))).not.toThrow();
+    expect(r?.ok).toBe(false);
+    expect(r?.reasons).toContain("AMOUNT");
+  });
+
   test("refuses a card that is no longer the current one", () => {
     const r = verifyQuote(input({ req: quote(millCard, "67640000", { rateCardBlock: 2 }), currentBlock: 3 }));
     expect(r.reasons).toEqual(["CARD_STALE"]);

@@ -87,6 +87,27 @@ describe("requirePayment", () => {
     expect(calls).toHaveLength(1);
   });
 
+  test("a consumed reference presented for a DIFFERENT request is never replayed: it gets a fresh 402", async () => {
+    let who = "d1";
+    const { a, runs } = app(ok, async () => ({ ...req, extra: { ...req.extra, designer: who } }), (c) => c.json({ for: who }));
+    const first = await a.request(URL, paid("L-7"));
+    expect(await first.json()).toEqual({ for: "d1" });
+    who = "d2"; // same payment, different requirements
+    const other = await a.request(URL, paid("L-7"));
+    expect(other.status).toBe(402);
+    expect(required(other).error).toBe("PAYMENT_USED");
+    expect(other.headers.get(HEADERS.response)).toBeNull();
+    expect(runs()).toBe(1);
+  });
+
+  test("a consumed reference for a different request is judged by the verifier first, so its reason is the one reported", async () => {
+    let who = "d1";
+    const { a } = app(async (ref, r) => (r.extra.designer === "d1" ? { ok: true } : { ok: false, reason: "QUOTE_HASH" }), async () => ({ ...req, extra: { ...req.extra, designer: who } }));
+    await a.request(URL, paid("L-7"));
+    who = "d2";
+    expect(required(await a.request(URL, paid("L-7"))).error).toBe("QUOTE_HASH");
+  });
+
   test("a failed handler sends no PAYMENT-RESPONSE and does not consume the payment, so the retry runs again", async () => {
     let attempt = 0;
     const { a, runs } = app(ok, undefined, (c) => (++attempt === 1 ? c.json({ code: "NOT_REVEALED" }, 409) : c.json({ done: true })));

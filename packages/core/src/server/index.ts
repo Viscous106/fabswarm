@@ -6,11 +6,13 @@
 //   no PAYMENT-SIGNATURE         → 402 + PAYMENT-REQUIRED { x402Version: 2, resource, accepts: [req] }
 //   signature the verifier likes → handler runs; on 2xx/3xx the payment is consumed and PAYMENT-RESPONSE set
 //   handler fails (>= 400)       → no PAYMENT-RESPONSE, payment stays usable, so the same reference can retry
-//   reference already consumed   → the response it bought is replayed; the handler does not run again
+//   reference already consumed   → the response it bought is replayed (same requirements only); the handler does
+//                                   not run again. Presented for different requirements: a fresh 402, never a replay
 //   reference still in flight    → 409 PAYMENT_PENDING
 //   bad or unverified signature  → fresh 402, with `error` saying why
 //   service can't quote          → that status + { code } (e.g. 409 JOB_NOT_FINALIZED)
 import type { Context, MiddlewareHandler } from "hono";
+import { hashJson } from "../canonical.ts";
 import { decodeHeader, encodeHeader, HEADERS } from "../pay402.ts";
 import type { PaymentRequired, PaymentRequirements } from "../payments.ts";
 import type { PaymentVerifierPort } from "../ports.ts";
@@ -19,8 +21,9 @@ export interface PaidEnv {
   Variables: { payment: { paymentRef: string; requirements: PaymentRequirements } };
 }
 
-// The response a payment reference bought, replayed if the same reference comes back.
+// The response a payment reference bought, replayed if the same reference comes back for the SAME requirements.
 export interface StoredResponse {
+  quoteHash: string; // hashJson(requirements) it was bought with
   status: number;
   contentType: string;
   body: string;
@@ -87,6 +90,12 @@ export function requirePayment(o: RequirePaymentOptions): MiddlewareHandler<Paid
     const claim = await o.claims.claim(paymentRef);
     if (claim === "pending") return c.json({ code: "PAYMENT_PENDING" }, 409);
     if (claim !== "fresh") {
+      if (claim.quoteHash !== hashJson(req)) {
+        // Consumed by a different request: never replay someone else's response. Let the verifier say why it does
+        // not fit these requirements; if it somehow does, the reference is simply spent.
+        const v = await o.verifier.verify(paymentRef, req);
+        return challenge(v.ok ? "PAYMENT_USED" : (v.reason ?? "PAYMENT_REJECTED"));
+      }
       return new Response(claim.body, { status: claim.status, headers: { "content-type": claim.contentType, [HEADERS.response]: receipt } });
     }
 
@@ -105,6 +114,7 @@ export function requirePayment(o: RequirePaymentOptions): MiddlewareHandler<Paid
       }
       res.headers.set(HEADERS.response, receipt);
       await o.claims.complete(paymentRef, {
+        quoteHash: hashJson(req),
         status: res.status,
         contentType: res.headers.get("content-type") ?? "application/json",
         body: await res.clone().text(),

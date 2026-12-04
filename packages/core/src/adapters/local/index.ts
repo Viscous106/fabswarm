@@ -2,7 +2,7 @@
 // Phase 2 adds Hedera adapters and phase 3 an ENS adapter next to these; callers keep using the ports.
 import { hashJson, type Hex } from "../../canonical.ts";
 import type { PaymentRequirements } from "../../payments.ts";
-import type { Address, BoardEvent, JobBoardPort, JobView, PaymentsPort, PaymentVerifierPort, RegistryPort, TxRef } from "../../ports.ts";
+import type { Address, BoardEvent, FilesPort, JobBoardPort, JobView, PaymentsPort, PaymentVerifierPort, RegistryPort, TxRef } from "../../ports.ts";
 import { Http, seg } from "./http.ts";
 
 export { RemoteError } from "./http.ts";
@@ -62,6 +62,20 @@ export class HttpJobBoard implements JobBoardPort {
 }
 
 const EVENTS_PAGE = 1000;
+
+export class HttpFiles implements FilesPort {
+  private readonly http: Http;
+  constructor(apiUrl: string, fetchImpl: typeof fetch = fetch) {
+    this.http = new Http(apiUrl, fetchImpl);
+  }
+
+  async put(bytes: Uint8Array) {
+    return (await this.http.postBytes<{ hash: Hex }>("/files", bytes)).hash;
+  }
+  get(hash: Hex) {
+    return this.http.getBytes(`/files/${seg(hash)}`);
+  }
+}
 
 export class HttpRegistry implements RegistryPort {
   private readonly http: Http;

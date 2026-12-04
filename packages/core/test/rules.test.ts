@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { mergeRules } from "../src/rules.ts";
+import { canMake, mergeRules } from "../src/rules.ts";
 import type { Rules } from "../src/schemas.ts";
 
 const a1: Rules = { v: 1, layers: 1, minTrack: 40, minClearance: 40, minDrill: 80, edgeClearance: 100, maxWidth: 10000, maxHeight: 7500 };
@@ -27,5 +27,23 @@ describe("mergeRules", () => {
 
   test("throws when no manufacturer is given", () => {
     expect(() => mergeRules([], noLimit)).toThrow(/no manufacturers/);
+  });
+});
+
+describe("canMake: can a manufacturer with these capabilities make a board built to the job's rules?", () => {
+  test("yes when the job is exactly as strict as the machine, or stricter", () => {
+    expect(canMake(a1, a1)).toBe(true);
+    expect(canMake({ ...a1, minTrack: 50, minClearance: 45, minDrill: 90, edgeClearance: 120, maxWidth: 9000, maxHeight: 7000 }, a1)).toBe(true);
+  });
+
+  test("no when any single minimum is looser than the machine can cut", () => {
+    for (const k of ["minTrack", "minClearance", "minDrill", "edgeClearance"] as const) expect(canMake({ ...a1, [k]: a1[k] - 1 }, a1), k).toBe(false);
+  });
+
+  test("no when the job's board is bigger than the machine's bed, or needs more layers", () => {
+    expect(canMake({ ...a1, maxWidth: a1.maxWidth + 1 }, a1)).toBe(false);
+    expect(canMake({ ...a1, maxHeight: a1.maxHeight + 1 }, a1)).toBe(false);
+    expect(canMake({ ...a1, layers: 2 }, a1)).toBe(false);
+    expect(canMake(a1, { ...a1, layers: 2 })).toBe(true);
   });
 });
