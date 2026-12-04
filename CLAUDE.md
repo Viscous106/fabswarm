@@ -40,6 +40,14 @@ An open PCB market for AI agents, built for ETHGlobal Agentic Markets (hacking T
 - **Website** (`web/`): the theme is Tryout-UI sample 03 (cream, orange brand, blue actions, Amatic SC + Cabin). Tokens
   and rules are in `web/README.md` "Design". Scroll reveals are CSS scroll-driven animations; never mutate classes React
   renders from client scripts (hydration mismatch).
+- **Pricing and validation like a PCB fab** (`docs/pricing.md`): the draft carries an `order` (qty, thickness, copper,
+  finish, mask). Rate card v2 has a special offer, tiers, option fees, limits and a small-drill surcharge, calibrated to
+  JLCPCB's observed prices. `checkOrder` sorts issues into reject or extra. `price`/`priceLines`/`checkOrder` in core
+  are the single source for the manufacturer, the kit and the website. `price()` overloads require the order for any
+  card that may be v2, so a missing order is a compile error, not a run-time throw. The demo cards live in
+  `packages/core/src/cards.ts`, and the registry seed must equal them (a test checks this).
+- **Board evaluation** (`packages/board-eval`, `pnpm eval`): ranks revealed layouts straight from `.kicad_pcb` (area,
+  tightness, routing, finest features) without KiCad or Docker.
 - **Machine driver** (`packages/machine`): written for GRBL and tested only on a fake port. For the Ender it needs a
   Marlin path: strip or translate what Marlin will not do (spindle `M3/M5` goes to the Arduino relay, no `$H`/`$X`/`?`
   realtime commands, `M6` tool changes become a manual pause with re-zero), zero Z by touch-off and `G92`, and run
@@ -51,6 +59,9 @@ An open PCB market for AI agents, built for ETHGlobal Agentic Markets (hacking T
    organisers (context.md §0) and disclose it in the README.
 2. **Chain integration:** the JobBoard contract and EVM adapter pass on a local anvil only. Hedera testnet deploy,
    x402 payments and ENS on Sepolia are not done yet. Without them the submission has no live chain component.
-3. **Real machine:** the Marlin driver above, plus measured rules (min track, clearance, drill, board size) replacing the
+3. **Project name:** FabSwarm is chosen (Shreyansh, 2 Dec). Rename `pcbx` → `fabswarm` (`@pcbx/*`, `eth.pcbx.*`, the image)
+   in ONE commit at a moment agreed with Yash, to avoid conflicts with his in-flight work. ENS is built against the
+   configurable root name meanwhile.
+4. **Real machine:** the Marlin driver above, plus measured rules (min track, clearance, drill, board size) replacing the
    A1 guesses in the registry seed.
-4. **Demo reliability:** everything must stay up through judging (~10 Dec): funded accounts, tunnels, `/health` checks.
+5. **Demo reliability:** everything must stay up through judging (~10 Dec): funded accounts, tunnels, `/health` checks.

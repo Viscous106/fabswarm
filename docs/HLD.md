@@ -427,6 +427,11 @@ These are the (A1) values.
 - **`layers`** = copper layers carrying tracks. Confirm the definition on KiCad 10 during the Day-1 smoke test.
 
 ### 9.4 Rate card and price
+
+> **Superseded on 2 Dec 2026 by rate card v2**: manufacturers now price and validate an order the way a PCB fab
+> (JLCPCB) does. There is an order in the draft, a special offer, quantity tiers, option fees, and reject-or-surcharge
+> validation. See [`pricing.md`](pricing.md). v1, below, is still accepted.
+
 ```json
 { "v":1, "base":50000000, "perCm2":2000000, "perHole":100000, "perExtraLayer":30000000 }
 ```
