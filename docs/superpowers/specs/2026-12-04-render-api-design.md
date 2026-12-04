@@ -1,5 +1,8 @@
 # The API on Render (design)
 
+> **Superseded on 4 Dec 2026 by `2026-12-04-hetzner-api-design.md`** (Yash did not want a paid Render plan and chose the always-on Hetzner box).
+> Kept as history. The restore-once script and its tests from this design are reused.
+
 Approved by Yash on 4 Dec 2026. Size: small change (blueprint, one start script, docs). It extends
 `2026-12-04-render-deploy-design.md`, which put only the website on Render and left the API on the laptop behind a tunnel.
 

@@ -1,5 +1,7 @@
 # API on Render Implementation Plan
 
+> **Superseded on 4 Dec 2026 by `2026-12-04-hetzner-api.md`** (no paid Render plan). Task 1 (the restore-once script) is reused as built; Tasks 2 to 4 were replaced.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Run the FabSwarm API on Render (Starter plan, persistent disk), starting from the laptop's database, so the public site works with the laptop off.

@@ -187,8 +187,8 @@ and carried over to a PCB market. Tokens live at the top of `app/globals.css`.
 ## Host it for judging
 
 **The plan is [`docs/HOSTING.md`](../docs/HOSTING.md) (issue #21).** The website runs on Render's free plan (`render.yaml`, control
-panel OFF). The blueprint also defines the API as a second Render service (Starter plan, SQLite on a disk, started from a copy of the laptop's
-database); HOSTING.md's status line says whether it is deployed yet, and until then the site reads the laptop API through a tunnel (the fallback there).
+panel OFF). The market API runs in its own Docker project on the always-on Hetzner box behind a Cloudflare quick tunnel (`deploy/hetzner`, started from a
+copy of the laptop's database); HOSTING.md's status line says whether it is rolled out yet, and until then the site reads the laptop API through a tunnel (the fallback there).
 The agents and the verifier always stay on the demo laptop (Render cannot run their `docker run` pipeline). The
 blueprint also gives the website the public Hedera RPC (`PCBX_CHAIN_RPC_URL`, `PCBX_CHAIN_UNITS=hedera`), so `/flow` shows
 balances read from the chain. ENS mode and x402 text are not in the blueprint: add `PCBX_REGISTRY=ens`, `PCBX_ENS_ROOT`,

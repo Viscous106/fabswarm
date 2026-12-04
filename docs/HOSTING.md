@@ -1,88 +1,129 @@
-# Hosting the demo for judging (the website and the API on Render, the agents on the laptop)
+# Hosting the demo for judging (website on Render, API on the Hetzner box, agents on the laptop)
 
-**Status (4 Dec):** the website is live at https://fabswarm-web.onrender.com (free plan). The API service (`fabswarm-api`, Starter plan with a
-disk) is in `render.yaml` and rehearsed locally (snapshot restore, resume at the saved block, file serving, `409 CHAIN_MODE` on writes), but
-**not deployed yet**: until it is, the website still reads the laptop API through a Cloudflare tunnel (the fallback at the end of this page).
-After the first API deploy: put the API's URL and the date here.
+**Status (4 Dec):** the website is live at https://fabswarm-web.onrender.com (free plan). The API move to the Hetzner box is **prepared but not rolled
+out yet** (`deploy/hetzner/`, text-tested; the assistant cannot run Docker, so nobody has built it). Until it is, the website reads the laptop API
+through a Cloudflare tunnel (the fallback at the end of this page). After the rollout: put the date and the result of the mergit check here.
 
 ```
-visitor -> Render: website (free) -> Render: API (Starter + 1 GB disk, SQLite) -> Hedera testnet (the source of truth for jobs and money)
+visitor -> Render: website (free) -> https://<words>.trycloudflare.com -> Cloudflare
+                                                                              ^ (outbound connection opened by the tunnel container)
+Hetzner box (shared with mergit):  tunnel container -> api container (read-only, SQLite in a volume) -> Hedera testnet
+                                   mergit: internet -> :443 -> its own Caddy -> its own containers      (a separate path, untouched)
 
 laptop (optional, only for new activity): designers, mill, verifier, sim -> their own API on the laptop + the same chain
 ```
 
 ## What this site is, honestly
 
-A **snapshot that keeps indexing the chain.** The API starts from a copy of the laptop's database (design files, event history, the payees
-the registry labels payments with) and then follows the contract on Hedera testnet, so everything that happened on chain shows up. The
-agents (designers, mill, verifier) do **not** run on Render: they start the KiCad pipeline with `docker run`, which Render cannot do. New
-market activity appears only when the agents run on the laptop (or someone sends transactions to the contract). The laptop's agents write
-their files and their signed quote verdicts to the laptop's API, not Render's, so a job created after the snapshot shows its chain events
-but **not** its design files or its quote refuse/accept log rows.
+A **snapshot that keeps indexing the chain.** The API starts from a copy of the laptop's database (design files, event history, the payees the registry
+labels payments with) and then follows the contract on Hedera testnet, so everything that happened on chain shows up. The agents (designers, mill,
+verifier) do **not** run on the box: they start the KiCad pipeline with `docker run` and need keys. New market activity appears only when the agents run
+on the laptop (or someone sends transactions to the contract). The laptop's agents write their files and their signed quote verdicts to the laptop's API,
+not the box's, so a job created after the snapshot shows its chain events but **not** its design files or its quote refuse/accept log rows.
 
-## Steps (go live)
+## Sharing the box with mergit
 
-1. **Snapshot on the laptop** (the demo may keep running; `VACUUM INTO` writes one consistent file):
+The box (Hetzner CPX32, 7.7 GB RAM and no swap, 25 GB free of 149 GB when checked on 4 Dec, mergit's API alone about 2.5 GiB) runs mergit's production stack.
+`deploy/hetzner/compose.yaml` is built not to disturb it:
+- its own Docker project and network; **no ports published** (the tunnel dials out to Cloudflare and reaches the API over the project's network, so no
+  firewall rule and no Caddy edit); no host mounts, no host network, no extra capabilities;
+- caps on both containers: API 768 MB and 1 CPU, tunnel 128 MB and 0.25 CPU, 200 processes, logs 3 x 10 MB, and `oom_score_adj: 500` so the kernel's
+  out-of-memory killer picks ours before mergit's;
+- **the build never runs on the box.** `mem_limit` and the other caps cover running containers, not a build, and a `pnpm install` on a no-swap box could get
+  mergit's API killed. So the image is built on the laptop and shipped with `docker save | ssh docker load`;
+- the API runs **read-only** (`PCBX_READ_ONLY=1`: every request that is not a GET, HEAD or OPTIONS answers `405 READ_ONLY`), so nobody can fill the shared disk
+  through `POST /files`.
+
+What is still shared is the machine's RAM, CPU and disk, so the caps are the protection, not a guarantee. Nothing under mergit's folders is read or changed.
+**Never run `docker system prune` or `docker volume prune` on this box:** the Docker daemon is shared and those delete mergit's unused volumes and images.
+
+## Steps (roll out)
+
+Commands run from the repo root on the laptop unless they say "on the box". Replace nothing of mergit's.
+
+1. **Commit and push** `deploy/hetzner`, the blueprint and the API change (`git pull --rebase --autostash && git push origin main`). The image is built from the
+   commit, not from your working tree, so uncommitted edits (for example in `packages/core`) do not ship.
+2. **Before:** on the box, note mergit's state, and make sure nothing aims Compose at mergit:
    ```bash
+   ssh viscous@91.98.73.73 'free -m; df -h /; docker ps --format "{{.Names}}\t{{.Status}}"; env | grep "^COMPOSE_" || echo "no COMPOSE_ overrides (good)"'
+   ```
+   If it prints any `COMPOSE_PROJECT_NAME` or `COMPOSE_FILE`, stop: those override the project name and file this runbook relies on.
+3. **Build the image on the laptop, from the commit, and ship it** (needs Docker on the laptop; the box is x86_64, so add `--platform linux/amd64` if the laptop is not):
+   ```bash
+   SRC=$(mktemp -d) && git archive HEAD | tar -x -C "$SRC"
+   docker build -f "$SRC/deploy/hetzner/Dockerfile" -t fabswarm-api:local "$SRC"
+   docker save fabswarm-api:local | gzip | ssh viscous@91.98.73.73 'gunzip | docker load'
+   ssh viscous@91.98.73.73 'mkdir -p ~/fabswarm'
+   scp "$SRC/deploy/hetzner/compose.yaml" viscous@91.98.73.73:~/fabswarm/compose.yaml
+   ```
+4. **Snapshot** (made on the laptop; the demo may keep running). `VACUUM INTO` refuses an existing file, so remove the old one first:
+   ```bash
+   rm -f snapshot.sqlite
    node -e "const {DatabaseSync}=require('node:sqlite');new DatabaseSync('data/api-chain-296-0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d.sqlite').exec(\"VACUUM INTO 'snapshot.sqlite'\")"
-   ls -l snapshot.sqlite        # a few hundred KB; never commit it
+   ls -l snapshot.sqlite        # a few hundred KB; a 4 KB file means the path was wrong
+   scp snapshot.sqlite viscous@91.98.73.73:~/fabswarm/snapshot.sqlite.part
+   ssh viscous@91.98.73.73 'mv ~/fabswarm/snapshot.sqlite.part ~/fabswarm/snapshot.sqlite'
    ```
-2. **Push** the blueprint (`git pull --rebase --autostash && git push origin main`).
-3. **Render:** add an SSH public key (Account Settings). Apply the Blueprint: it adds `fabswarm-api` (Starter plan and a 1 GB disk cost money; confirm in
-   the dashboard). Wait for its first deploy to go live. It starts with an **empty** database; that is expected.
-4. **Copy the snapshot onto the disk under a temporary name, rename it, then restart.** The service's Connect menu shows the exact SSH
-   address (Render's docs recommend `scp -s`):
+5. **On the box: create (do not start), load the snapshot into the volume, then start.** Loading before the first start means the API's very first boot
+   restores it, instead of indexing into an empty database first:
    ```bash
-   scp snapshot.sqlite <service-ssh-address>:/var/data/snapshot.sqlite.part
-   ssh <service-ssh-address> mv /var/data/snapshot.sqlite.part /var/data/snapshot.sqlite
+   cd ~/fabswarm
+   docker compose config --quiet && docker compose create
+   docker run --rm --entrypoint sh -v fabswarm_api-data:/data -v ~/fabswarm/snapshot.sqlite:/in/snapshot.sqlite:ro fabswarm-api:local \
+     -c 'cp /in/snapshot.sqlite /data/snapshot.sqlite.part && mv /data/snapshot.sqlite.part /data/snapshot.sqlite && ls -l /data'
+   docker compose up -d
+   docker compose logs -f api        # wait for: restored /data/snapshot.sqlite into /data/live.sqlite ... fabswarm api listening
    ```
-   Then restart the `fabswarm-api` service. Its log must say `restored /var/data/snapshot.sqlite into /var/data/live.sqlite`.
-   `scripts/render-api-start.sh` does the swap before the API opens the file, once: a marker `/var/data/.snapshot-restored` stops it
-   restoring again, so later restarts keep the newer indexed data. It only restores a snapshot that opens, passes SQLite's `quick_check`
-   and has a chain cursor row; otherwise the log says `snapshot invalid ... NOT restored`, the marker is not written and the API starts on
-   the current database, so upload again and restart. (The temporary name matters: every push to `main` can restart the service, and a restart during a
-   plain `scp` would otherwise see a half-written file.) To load a newer snapshot later: upload it the same way first, then delete the
-   marker over SSH, then restart.
-5. **Wait until it has caught up:** `https://<api>.onrender.com/health` answers `"lagging":null` (it starts from the block saved in the
-   snapshot, so the first catch-up is only the blocks since the snapshot. It was not timed on Render; the public Hedera relay's rate limit
-   decides how long it takes, and `PCBX_CHAIN_POLL_MS=3000` is the runbook's fix if it is throttled).
-6. **Point the website at the API:** in `fabswarm-web` -> Environment set `PCBX_API_URL` and `PCBX_PUBLIC_API_URL` to `https://<api>.onrender.com`
-   (https, no trailing slash) and save (it redeploys). `PCBX_PUBLIC_API_URL` is what visitors' browsers use for file links.
-7. **Check:** `/`, `/flow`, `/stack`, `/m/mill.fabswarm.eth` and `/jobs/<a job id from the home page>` show chain data and no API-problem banner
-   (there is no `/jobs` index page); a job page's file links point at the API's Render host and open; `/control` says controls are off.
-8. **Keep the website awake** (Render's own cron jobs are not free): a free external pinger (UptimeRobot or cron-job.org, every 5 minutes,
-   `GET /` on the website). The Starter API does not sleep.
+   If the snapshot is rejected the log says `snapshot invalid ... NOT restored`: upload it again (step 4) and `docker compose restart api`. The restore happens
+   once: a marker `/data/.snapshot-restored` stops it from replacing newer indexed data on later restarts.
+6. **Read the tunnel URL and test it:**
+   ```bash
+   docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1
+   curl -s https://<that-url>/health      # "lagging" is expected until the indexer has caught up
+   ```
+7. **Render:** in `fabswarm-web` -> Environment set `PCBX_API_URL` and `PCBX_PUBLIC_API_URL` to that URL (https, no trailing slash) and save (it redeploys).
+   Cancel any payment dialog: nothing in `render.yaml` needs a paid plan any more.
+8. **After:** run the step 2 command again. Every mergit container must still be `Up` with unchanged uptime, and free RAM and disk close to before.
+9. **Check the site:** `/`, `/flow`, `/stack`, `/m/mill.fabswarm.eth` and `/jobs/<a job id from the home page>` show chain data and no API-problem banner once `lagging`
+   is `null` (there is no `/jobs` index page); a job page's file links point at the tunnel host and open; `POST <tunnel-url>/files` answers `405 READ_ONLY`;
+   `/control` says controls are off.
+10. **Keep the website awake** (Render's own cron jobs are not free): a free external pinger (UptimeRobot or cron-job.org, every 5 minutes, `GET /` on the website).
 
-The blueprint sets no ENS or x402 variables: the site must show the modes the demo actually runs. If you run the laptop demo with them
-(`PCBX_REGISTRY=ens`, `PCBX_ENS_ROOT`, `PCBX_ENS_FROM_BLOCK`, `PCBX_PAYMENTS=x402`), add the same values to `fabswarm-web` in the dashboard, or
-the site shows API-registry data and "not x402" text.
+**Quick tunnel limits (Cloudflare's own page):** no uptime guarantee; no Server-Sent Events, so the website's live refresh may not stream through it (reload the
+page); 429 beyond 200 requests in flight. **The URL changes** whenever the tunnel container restarts (a box reboot, `docker restart`, or the container being
+killed): re-run step 6 and update the two Render variables, or the site silently points at a dead host. A stable URL needs a Cloudflare account with a domain on
+it (mergit.site's DNS is at Spaceship), which this setup does not assume.
+
+**To remove it all from the box:** `cd ~/fabswarm && docker compose down -v && docker rmi fabswarm-api:local && cd ~ && rm -rf ~/fabswarm`. (`down -v` alone leaves the
+image and the folder; the pulled cloudflared image can stay, mergit may use it. Do not prune.)
 
 ## Know before you publish
 
-- **The API has no authentication, and now it is public for good.** Anyone can read everything and can `POST /files` (content-addressed, 2 MB
-  each, so someone can fill the 1 GB disk and stall the indexer; delete the files table rows over SSH or enlarge the disk if that happens). In
-  chain mode the job and money write routes answer `409 CHAIN_MODE` and registry writes are off (no `PCBX_OPERATOR_TOKEN`, no faucet).
-- **`POST /logs/quote` is open too.** It checks that the job exists and that the signature matches the *signer in the request*, not that the
-  signer is the job's client. Anyone with a throwaway key can add a "refused" or "accepted" quote row to `/flow` for a real job, so treat those
-  rows as unauthenticated claims. (The code predates this deployment; fixing it means checking the signer against the job's client.)
-  Acceptable for a testnet demo; do not put anything private on that API.
+- **The API has no authentication, and now it is public** (anyone with the tunnel URL can read everything). The box API is read-only: it answers `405 READ_ONLY` to
+  every write, including `POST /files` and `POST /logs/quote`. In chain mode the job and money write routes answer `409 CHAIN_MODE` as well, and registry writes are
+  off. The laptop API (the fallback below, and the agents' own) is **not** read-only: there `POST /files` and `POST /logs/quote` stay open. `POST /logs/quote`
+  checks that the job exists and that the signature matches the *signer in the request*, not that the signer is the job's client, so on the laptop API anyone with a
+  throwaway key can add a "refused" or "accepted" row to `/flow` for a real job (code that predates this deployment).
 - The control panel (`PCBX_WEB_CONTROLS`) must stay unset on Render: it can post jobs and spend HBAR.
-- The snapshot holds only the API's SQLite file. The verifier's state files and every key stay on the laptop.
-- The contract in `render.yaml` (`0x3a55a7cc…`, from block 43872549) is the 3 Dec redeploy. The README and CLAUDE.md still show the 2 Dec one
-  (`0x0a609f2B…`). The API refuses a database indexed for another contract (`CHAIN_DB_MISMATCH`), so a wrong pairing fails loudly.
-- Render free (website): a cold start after idle, and `next build` on 512 MB may run out of memory. The blueprint caps Node's heap at 400 MB for
-  the build (`NODE_OPTIONS`); that bounds the heap, not the whole process, and a build under the cap on a laptop is not a measurement of
-  Render's 512 MB. If the build fails for memory, change the cap in `render.yaml` once, then build elsewhere or move to a paid plan.
-- A push to `main` redeploys the website every time, and the API only when its own code changes (`buildFilter` in `render.yaml`: `services/api`,
-  `packages/core`, `packages/adapter-evm`, the start script, the lockfile). A service with a disk stops the old instance before the new one starts, so an
-  API deploy is a short outage, and a boot exits if the public relay does not answer `eth_chainId`; the disk and its database survive deploys.
+- No key is on the box: the API needs none, the image is built from the committed files with `.env*`, `.claude` and `.mcp.json` ignored, and the snapshot is only the
+  API's SQLite file. (The sandbox that prepared this cannot read `.env*`, so "no key in the image" rests on the ignore rules and `git archive`, not on a scan.)
+- The contract (`0x3a55a7cc…`, from block 43872549) is the 3 Dec redeploy, the same one the README and CLAUDE.md name. The 2 Dec contract (`0x0a609f2B…`) is retired;
+  the dated 2 Dec records in `docs/LIVE-INTEGRATION.md`, `docs/HEDERA-RUNBOOK.md` and `docs/sponsors/README.md` still cite it, as history. The API refuses a database
+  indexed for another contract (`CHAIN_DB_MISMATCH`), so a wrong pairing fails loudly.
+- **Untested by the assistant:** the Dockerfile, the compose file and the first `docker run` and `docker compose up` (the sandbox cannot run Docker). What was
+  rehearsed: the restore script and the API run locally against a copy of the real database (restore once, resume at the saved block, file served, `409 CHAIN_MODE`
+  on writes); the read-only switch has tests; text tests guard the compose file's rules. The cloudflared image is not pinned to a tag.
+- Render free (website): a cold start after idle, and `next build` on 512 MB may run out of memory. The blueprint caps Node's heap at 400 MB for the build
+  (`NODE_OPTIONS`); that bounds the heap, not the whole process, and a build under the cap on a laptop is not a measurement of Render's 512 MB. If the build fails
+  for memory, change the cap in `render.yaml` once, then build elsewhere or move to a paid plan.
+- The mergit box is paid for through judging (Yash, 4 Dec). Take a Hetzner snapshot or delete the box on purpose afterwards; if it is deleted, the site's API is gone.
 
 ## Fallback: the API on the laptop behind a tunnel
 
-If the API service is not up, the website can read the laptop's API instead (then the site depends on the laptop: power, sleep, Wi-Fi,
-Docker, the tunnel):
+If the box is not up, the website can read the laptop's API instead (then the site depends on the laptop: power, sleep, Wi-Fi, Docker, the tunnel):
 
 1. `( set -a; . ./.env.hedera; set +a; make demo-external )` and leave it running.
-2. `cloudflared tunnel --url http://localhost:8790` (the URL changes at every restart; a Cloudflare named tunnel on a domain in Cloudflare is stable).
-   Expose **only the API** (8790), never the agents' ports.
+2. `cloudflared tunnel --url http://localhost:8790` (the URL changes at every restart). Expose **only the API** (8790), never the agents' ports.
 3. Set `PCBX_API_URL` and `PCBX_PUBLIC_API_URL` on `fabswarm-web` to that URL and save. If the URL changes, update both again.
+
+(`make demo-external` needs `.env.hedera`, which holds only public chain settings: `PCBX_CHAIN_RPC_URL`, `PCBX_JOBBOARD_ADDRESS`, `PCBX_CHAIN_UNITS`, `PCBX_CHAIN_START_BLOCK`.)

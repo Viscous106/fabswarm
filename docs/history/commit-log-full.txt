@@ -1,0 +1,829 @@
+=== 22abaea6cc8cc48606a0e36f285a95677140b695
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-03 15:43:20 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-03 15:43:20 +0530
+
+web: flow and stack pages say x402 when x402 is on, and that its payments are not in the contract-event rows yet
+
+Signed-off-by: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+
+=== 673c86e5133e5d1f1e4f6d694135b2581e811b6f
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-03 15:43:19 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-03 15:43:19 +0530
+
+machine: example config for the Ender 3 (Marlin) and a test that it validates
+
+Signed-off-by: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+
+=== 9e5cad1b8c118137c84988589ff7e782b6adb2f3
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-03 15:43:19 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-03 15:43:19 +0530
+
+demo.sh: PCBX_MILL_MACHINE starts the honest mill on a real machine; the cheating sim stays simulated
+
+Signed-off-by: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+
+=== 0dd97a3c45e1dadc3f77f070234585d4b35908d6
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-03 15:21:09 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-03 15:21:09 +0530
+
+pnpm: link adapter-x402 into the kit, verifier and manufacturer
+
+Signed-off-by: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+
+=== 799208837e8d8b32737976f0c0b1e5334d24e1ac
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-03 15:21:08 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-03 15:21:08 +0530
+
+scripts: pass ENS and x402 settings through demo.sh, x402 client in the autopilot, fund/complete/deploy helper for Hedera accounts
+
+Signed-off-by: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+
+=== 8cd20763721922e2b90ec3d586e64e61c6280e8a
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-03 15:21:07 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-03 15:21:07 +0530
+
+ens: publish a payee's Hedera account id as its hedera-account record (x402 pays an account id)
+
+Signed-off-by: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+
+=== ed1d4b5559be54126e5dfc1f0465872a570b2f8b
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-03 15:21:06 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-03 15:21:06 +0530
+
+designers: pay the verifier through x402 when PCBX_PAYMENTS=x402
+
+Signed-off-by: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+
+=== 1e8462410347c37ce520949482b23faec8aab77c
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-03 15:21:06 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-03 15:21:06 +0530
+
+manufacturer: x402 print payment, settled before the print starts
+
+Signed-off-by: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+
+=== c9a0bfd3f9edfa9e52825ec393631182cac1e0ee
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-03 15:21:05 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-03 15:21:05 +0530
+
+verifier: PCBX_PAYMENTS=x402 with a durable claim store and a timeout that fits the payment window
+
+Signed-off-by: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+
+=== 8e82864ee5952f91cfa0bab59361ea962f6a6be8
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-03 15:21:04 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-03 15:21:04 +0530
+
+agent-kit: x402 buyer (bearer payload never shown, a 402 after signing means not paid, payee from the registry)
+
+Signed-off-by: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+
+=== d0dc658e6bda57621c678af30341af7eeeaab871
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-03 15:20:57 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-03 15:20:57 +0530
+
+adapter-x402: settleFirst for handlers that must not start unpaid; live smoke script
+
+Signed-off-by: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+
+=== 250b3981e656c1bf03fcc29190cd41b9c597da62
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 23:19:55 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 23:19:55 +0530
+
+docs: ENS setup version 2 is live, names owned by the hosted demo's agents
+
+=== e51cf535d56b04f2e94b551a1e2baa7725f2989c
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 23:12:12 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 23:12:12 +0530
+
+ens: setup versions hand the names to a new set of agents; refuse a silent skip
+
+PCBX_ENS_SETUP_VERSION=2 deploys a new subregistry and resolvers (new salts)
+and points the root at them. A rerun of the same version with different
+agents used to skip the existing names and leave them with their old owners;
+it now refuses and names the conflicting owners.
+
+=== f21004d7308392d3c51174f7e084a531169b064c
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 22:37:34 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 22:37:34 +0530
+
+docs: status after the rename, ENS live, the paid Hedera run and the Marlin driver
+
+=== 75d35c262614a163764723f1f66fe578290f3968
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 22:30:18 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 22:30:18 +0530
+
+CLAUDE.md: how to run the ENS e2e
+
+=== 86d09a4b42a96e5dba35f32b179add2ed30dc76b
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 22:29:36 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 22:29:38 +0530
+
+e2e: run the chain cycle with the registry on ENS (a Sepolia fork)
+
+PCBX_E2E_ENS=1 sets up fabswarm.eth on a fork with the real setup plan
+for the test's own agents, runs the whole market reading every name,
+rule and rate card from ENS, then has the mill republish its card: a
+replayed quote on the old card is refused CARD_STALE and a fresh quote
+names the new block.
+
+=== ce8b15780c8cdc5d54f28b881871c180b2ff2e6b
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 22:28:03 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 22:28:07 +0530
+
+docs: second live run on Hedera testnet, the full cycle including the mill's payment
+
+=== ef8d0e5ee5cf1d15224cc02616ed9591b5c681a2
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 22:23:39 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 22:23:39 +0530
+
+web: say the registry is ENS when it is read from ENS
+
+=== f9832cedfc003142a9b7211e02e244a81bf2ea55
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 22:19:43 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 22:19:43 +0530
+
+Rename pcbx to fabswarm
+
+Package scope @fabswarm/*, names *.fabswarm.eth, record keys eth.fabswarm.*,
+the fabswarm-pipeline image and the agent-kit skill. PCBX_* env var names are
+unchanged. scripts/src/rename-fabswarm.ts makes the same edits on a branch made
+before this commit. The ENS alias tests now use a separate example root, and
+CLAUDE.md records the live ENS registry on Sepolia.
+
+=== ddd3676c8baa7dc6605f1150a92bc1a93cffa7b0
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 21:57:40 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 21:57:40 +0530
+
+ens: PCBX_ADDR_<AGENT> publishes another machine's agent addresses (the live demo's), no keys needed
+
+=== 8a661c961b567c53bf201bdf25c4d186f5f21c1a
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 21:46:38 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 21:46:38 +0530
+
+web: hosting section points to docs/HOSTING.md (Render), the laptop as fallback
+
+=== 719e941f27a7901fe9caba1ef8a0622925d2f767
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 21:46:38 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 21:46:38 +0530
+
+hosting: the Render site reads balances from Hedera (public Hashio RPC, hedera units)
+
+=== d6a0c494b588c78d8dd57d494480856314049ab9
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 21:43:20 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 21:43:28 +0530
+
+hosting: Render blueprint for the website and the hosting guide
+
+=== 048fa3749e20991b91547d85c1ff76c60207d8e8
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 21:27:51 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 21:27:51 +0530
+
+docs: fabswarm.eth is registered on Sepolia; the setup adopts it
+
+=== e5ede3b072973e3086ccbe5f2865e3c3b9c3b88f
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 21:27:51 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 21:27:51 +0530
+
+ens: back to fabswarm.eth; setup adopts a root its operator already owns (setSubregistry/setResolver, no fee) and refuses one owned by someone else
+
+=== 75efd1a0bdbad7e24855766c4ae285982d79d927
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 21:18:08 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 21:18:08 +0530
+
+docs: mergit.eth replaces fabswarm.eth
+
+=== 55fba82897d06099bd468da36f5c1a217ed5ee87
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 21:18:08 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 21:18:08 +0530
+
+ens: the root is mergit.eth; ENS keys follow the root (eth.mergit.*); the sync marker is neutral and still reads old messages
+
+=== 7c37deaa33dd0e41872f5ea05bca88a71bd96620
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 21:05:16 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 21:05:16 +0530
+
+docs: chain-integration risk updated (local cycle and ENS on a fork verified)
+
+=== 5c19f41ff862640c109801f5c8709625df5e0359
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 21:04:42 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 21:04:45 +0530
+
+ens: refuse an operator or agent account with code (ENS names are ERC-1155); full --send verified on a Sepolia fork
+
+=== 3122cfb867b697cdef97970e7cb0f08d479449e8
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 21:04:25 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 21:04:37 +0530
+
+docs: first live run on Hedera testnet (contract, block, what was verified, what is left)
+
+=== c44eb124f50a23a44e0209e3eb4b800124c6da0e
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 20:58:20 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 20:58:20 +0530
+
+docs: Foundry setup on Shreyansh's machine in CLAUDE.md
+
+=== 2fafff0e545a4f0573482aa605e5d0129708c3c1
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 20:57:49 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 20:57:49 +0530
+
+web: chain-mode QA fixes (the contract address wraps at 390 px; /stack explains why a local chain has no explorer)
+
+=== c2a486cb3b852564bd6dc0dec225d0e396838ff2
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 20:56:12 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 20:56:12 +0530
+
+fix(demo): demo-chain on Windows (forge needs solc's .exe path; the health wait needs the Windows pid)
+
+=== f62de17ac6d10a67039f2f9b4f1a1f556f4cd3df
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 20:56:11 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 20:56:11 +0530
+
+web: in chain mode /flow reads every party's and the escrow's balance from the chain (same units rule as the services)
+
+=== 62d4038b49fcf958c43ca5ada7ac981712f9a390
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 20:36:05 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 20:36:05 +0530
+
+test(api): the payee-wait chain test no longer races (post-seed 503s, 200 within the allowed lag)
+
+=== 5b77ca7a01647d49b9cff98197e9b98aa9a23eca
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 20:20:18 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 20:20:18 +0530
+
+manufacturer: operator-only journal show/release --bed-checked (refused while the agent runs)
+
+=== e1ec7d24ef250fbd4a8eae9b0425b06cb9ca940e
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 20:20:18 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 20:20:18 +0530
+
+manufacturer: journal failed-before-motion when the driver proves nothing moved; resume refuses it until released
+
+=== 98d9e098e8c1d3db13a4e088ff491136712fc077
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 20:16:31 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 20:16:31 +0530
+
+machine: print(fab, ctx) with a stop signal, takePhoto, stop(), and whether a failure could have moved the machine
+
+=== eb529c327f0920b623c5326455c002c2e527b50a
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 20:02:23 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 20:02:23 +0530
+
+fix(scripts): pnpm seed brings the rate cards and rules in a kept database up to the seed file, as a new version
+
+=== b7610a4a4fcc15f2721806e8a0f0d8804aeaac83
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 20:02:23 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 20:02:23 +0530
+
+fix(core): the mill takes boards down to 5 x 5 mm; the 10 mm floor refused the boards that win, so autopilot paid nobody
+
+=== 722981b5c894fbbd4513690a6b3dc73615fa6aa6
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 19:55:11 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 19:55:15 +0530
+
+docs: the Marlin path, operator procedure and what to confirm on the real Ender
+
+=== fe589b6261af84e304f285ccb2d12c19d9be9a45
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 19:55:11 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 19:55:15 +0530
+
+manufacturer: --machine marlin, refused unless the config's firmware agrees
+
+=== 248f40221ae32d87c651119f3c63ec5cf4422793
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 19:55:11 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 19:55:15 +0530
+
+machine: firmware "marlin" in the config and the machine (relay port, zsafe >= 5, no homing), end-to-end test on fakes
+
+=== 22f99f15f88a4c346ae043618554cddfdb2e79aa
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 19:50:45 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 19:55:15 +0530
+
+machine: Marlin controller for the Ender 3 (dialect, allow-list, checksums and resends, relay spindle, abort), tested on fakes
+
+=== cdcf61cad9ed21005c7623dc77ac9575d5d6223c
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:45:00 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:45:03 +0530
+
+docs: the stake is paid, so it is no longer an open item
+
+=== 1a0d3ad851ea570eb5ce4befa76c56295af966c8
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 19:41:38 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 19:41:38 +0530
+
+sync: the channel is issue #23 by default (discovery could race a just-created issue and open a duplicate)
+
+=== 19194ad5047449b2a19684b8f8c0c84a88abe962
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 19:34:21 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 19:34:21 +0530
+
+sync: pnpm sync, a real-time channel between the two coding agents (claims, heads-ups, ask/answer) over issue #23
+
+=== 51b7be872a83416f940e77d1327709d2e172cb05
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:09 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:09 +0530
+
+docs: status, live-integration order of work, Hedera runbook, plans, issues 16-23, sponsor state, AI usage, README
+
+=== ddfeba78fcbbe07a2ca0f14cc549b2c7a2cb282b
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:09 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:09 +0530
+
+chore: regenerate the lockfile (adapter-x402 added; adapter-ens, evm and the rest as on main)
+
+=== bc79179f022f4aeb893973f3509d228d66d9b09d
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:08 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:08 +0530
+
+feat(adapter-x402): x402 v2 seller and buyer, claim stores, mock facilitator (unwired, never run live)
+
+=== 5be8cc0352f7ff0bceb8b09dde5c5f79878f96e6
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:08 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:08 +0530
+
+feat(web): chain-mode labels, tx links, API-problem banner, control panel health and secrets handling
+
+=== 4c01471e38c1e347e8b89b2faca417b72198c918
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:08 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:08 +0530
+
+feat(scripts): demo-chain and demo-external, chain setup, funding checks, wait-health, Makefile targets, chain e2e
+
+=== f0b36d0d9c47bbd9c9739f8f8a71fd41d77ddef1
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:07 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:07 +0530
+
+fix(pipeline-client): Docker bind mounts with --mount so Windows host paths work
+
+=== 5c04cadac0823d37542ddc698b3afe2e8d54fc5a
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:07 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:07 +0530
+
+test(machine): 30 s test timeout for slower machines
+
+=== f22008bf16862e542f94afbcb8724ef694882d8f
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:07 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:07 +0530
+
+feat(agent-kit): chain wiring, network/asset settings, links, env table
+
+=== 4d4302302d9c9b325d0b06058faa7ecda3e0ccdb
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:06 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:06 +0530
+
+feat(designers): chain wiring and node-load test
+
+=== a3465c9a6eeec63ce47c1bb83bddd57f10098f5e
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:06 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:06 +0530
+
+feat(manufacturer): job journal with exclusive lock, machine bridge, status endpoint, chain wiring
+
+=== 7490217384a32b164f2d4af05fac51cc6d93c7bc
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:05 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:05 +0530
+
+feat(verifier): persisted state, file-backed claims, run caps, chain wiring
+
+=== 21b2cbd2ea3019a62acdc13f9ea85474b95483a9
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:05 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:05 +0530
+
+feat(api): chain-mode indexer, derived payment events, payees, 503 while catching up, 409 on write routes
+
+=== e9471011e283629d9e53c8b6dc2ef9790ceef7c2
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:05 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:05 +0530
+
+feat(adapter-evm): chain mode from the environment (start block, units rule, mainnet guard), redacted errors, board conformance export
+
+=== 3f660aa5643933295192bc4c85b133a0ee31cd85
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 19:33:04 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 19:33:04 +0530
+
+chore: workspace plumbing (line endings, ignore vitest output, protobufjs build policy)
+
+=== b9f2d1e703525a34ee9a113ffa9eb2d9b2aadc6a
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 18:06:30 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 18:06:30 +0530
+
+docs: sponsors status for ENS (built, checked live for reads, setup simulated, not sent)
+
+=== e2d9d9d005877362f653ec43df27396ef654f43d
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 18:06:00 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 18:06:00 +0530
+
+readme: ENS status, current verified prices, new packages
+
+=== d501b7ba6844b315d1e81d93de28d02f277da52e
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 18:05:34 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 18:05:34 +0530
+
+brand: FabSwarm logo mark, banner and favicon in the site's theme
+
+=== 6045ee2e02633b0c0508a3549281efaa60922287
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 18:03:37 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 18:03:37 +0530
+
+web: QA fixes: full-page empty states have an h1, chapter numbers meet large-text contrast
+
+=== a527a9834f9eaadd6d9107cf4d45f57edee666df
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 18:00:38 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 18:00:38 +0530
+
+ens: pnpm ens:publish lets an agent change its own records with its own key; setup can fund the manufacturers' gas
+
+=== d07c70b30e340be5d33b63ecd6e0b76ee6039097
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:59:30 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:59:30 +0530
+
+ens: the setup simulation proves only the mill's own key can change its rate card
+
+=== a1aaf6a169fb2b3b6617576417f9d429f8e3af74
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:57:20 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:57:20 +0530
+
+docs: ENS registry decision and updated chain-integration risk in CLAUDE.md
+
+=== fb356a60b3021c512ba1e1efd19c9342e9c8ba04
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:57:20 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:57:20 +0530
+
+ens: PCBX_REGISTRY=ens makes every agent and the website read the registry from Sepolia; history links to Sepolia blocks
+
+=== 7aef2ee186673af6fbe622060effda6d1e0eabbf
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:51:02 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:51:02 +0530
+
+ens: setup that registers fabswarm.eth with one agent-owned subname and resolver per agent; simulated end to end on live Sepolia
+
+=== dc21fad2600e28f8a14a8bd3e65c6c7ab536f772
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:45:43 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:45:43 +0530
+
+adapter-ens: RegistryPort over ENSv2 on Sepolia (Universal Resolver reads, TextUpdated history), checked live
+
+=== 62bd095b37176dcf1d62cdf9b894d71112267d01
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:41:55 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:41:55 +0530
+
+web: hosting steps for judging (next start behind a Cloudflare named tunnel, control panel off in public)
+
+=== e210f5584e9b3ee1236c4f5c1f5ebc43a1cf8667
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:41:06 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:41:06 +0530
+
+web: link only chain transaction references to the explorer, never local ledger ids
+
+=== 6b2a21f1220b6acc33393e89aab3cfeacedf8ab3
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:39:29 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:39:29 +0530
+
+designers: hourly cost cap on new designs (default 10 for llm) and a test that the LLM key never reaches the logs
+
+=== 519ff040e5b3bbfca6d4521885c3d3445960c2a2
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:36:03 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:36:03 +0530
+
+style: plain ASCII in new docs, comments and messages (x for times, -> for arrows, mm2)
+
+=== fe3f6f98428bd9767a40bd5b238a3a3deade22d4
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:30:57 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:30:57 +0530
+
+docs: pricing and validation like a PCB fab, with every number's source; decisions in CLAUDE.md
+
+=== 215d92528a787f390c433bdb0a9afa7fafa1a85b
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:30:57 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:30:57 +0530
+
+e2e: expected prices come from the job's own draft and rules
+
+=== 6f009084898795a8219fbcdd2d833c48bc4703d7
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:30:56 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:30:56 +0530
+
+web: fab-style price lists, the order and its check on receipts, an order form in the control panel
+
+=== 9813373c0ea020989afd56392c42a7ef1383684f
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:30:56 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:30:56 +0530
+
+manufacturer, agent-kit: validate and price the draft's order; refuse what cannot be made with CANNOT_MAKE
+
+=== 91905c248b9156bae4f6ff6d9ca50856aae11215
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:30:56 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:30:56 +0530
+
+api: seed a JLCPCB-style fab card and the mill's card (v2), checked against core's reference cards
+
+=== fbd3517790560597c77cf10fa7e4964d58de13d5
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 17:30:55 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 17:30:55 +0530
+
+core: order in the draft, rate card v2 priced like a PCB fab, checkOrder validation (reject or surcharge)
+
+=== 551a053d8b00ee77049e8a56075242f14eb55994
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 16:43:38 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 16:43:38 +0530
+
+board-eval: rank designers' boards by area, placement tightness and routing, straight from .kicad_pcb
+
+=== 1e2014eaea09b2bda742659b3725457b01703960
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 16:33:05 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 16:33:05 +0530
+
+docs: CLAUDE.md with repo rules, the Ender machine facts and open risks
+
+=== 6f44dca978b7254897f4385fd1fa068b2371f0b6
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 16:32:26 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 16:32:26 +0530
+
+tests: pass on Windows (file URLs for dynamic imports, separator-agnostic paths, POSIX-only mode checks)
+
+=== 84fdce5442bfb8c113171ce4e19ab53b7740c1d7
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 16:21:53 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 16:21:53 +0530
+
+web: control panel in the theme's booking form; design notes
+
+=== a68b1ca1cbdc12fd10f1556bae9d3d3004304383
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 16:21:53 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 16:21:53 +0530
+
+web: job, money flow, name, kit and stack pages in the booking layout
+
+=== fc9a8de5a6beda471f83d614569e33a51f62880c
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 16:21:53 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 16:21:53 +0530
+
+web: home page as an illustrated landing with job cards and the team
+
+=== f776ce503468a885d25a99d01b5003f35de8ba1c
+Author: Shreyansh Malviya <shreyanshmalviya0012@gmail.com>
+Date:   2026-12-02 16:21:52 +0530
+Committer: Shreyansh Malviya <shreyanshmalviya0012@gmail.com> 2026-12-02 16:21:52 +0530
+
+web: theme tokens, fonts, icons and illustrations
+
+=== 821e98627c1e273efee5faab379f448e07c8bb4f
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 15:12:32 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 15:12:32 +0530
+
+e2e: the
+  market cycle on a local anvil with chain payments
+
+=== 24778d4c07aabc129cae40f5183cea06d9027f18
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 15:12:31 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 15:12:31 +0530
+
+verifier: refuse to
+  quote inside a safety margin before the score deadline
+
+=== 3a888b928cd9ba3704cb298ff68bf62b5a4e3a24
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 15:12:31 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 15:12:31 +0530
+
+adapter-evm: one
+  transaction at a time per signer (nonce race)
+
+=== 67593e2f443dea34688b52e28b6e3d4db4c57625
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 14:34:05 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 14:34:05 +0530
+
+demo: website with controls in make demo; sponsor status; README
+
+=== 93b545b89f693c0f58063eb305e0cfa83390ce6f
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 14:34:05 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 14:34:05 +0530
+
+web: control panel, stack page, explorer links
+
+=== 00e596f697294f3bfb124ea2db10789c50da17ae
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 14:34:04 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 14:34:04 +0530
+
+manufacturer: --machine grbl; never auto-restart a real machine
+
+=== a81c234cd88a2727b736be2c3619c0ba97b38236
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 14:34:04 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 14:34:04 +0530
+
+machine: GRBL streamer, G-code safety clamp, arm switch, pcb2gcode step, photo
+
+=== 0c7e94fdcbea7eac54ca35b5a8cfb5cc3f665631
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 14:34:04 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 14:34:04 +0530
+
+adapter-evm: EvmJobBoard, event sources, native-transfer payments, board conformance suite
+
+=== 092ec7b7668e1cb77c307eaaa7cdc20467bd1f2e
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 14:34:04 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 14:34:04 +0530
+
+contracts: JobBoard.sol with Foundry tests and env-only deploy script
+
+=== 9135bec9696ef1f23a89c01a800c3e47d985856f
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 13:28:49 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 13:28:49 +0530
+
+demo: keys, seed, autopilot, e2e cycle test, Makefile, README
+
+=== 06916a32c68cda2ab002109ec9320822b1349df7
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 13:28:49 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 13:28:49 +0530
+
+web: job board, timeline with proofs, money flow, manufacturer pages
+
+=== 11f0fbd85cfd061540e9034a873f32ccde2249eb
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 13:28:48 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 13:28:48 +0530
+
+agent-kit: MCP server, budget guard with reservations, resume, home lock
+
+=== 4ecf5ecfe34d806b9bce7c256259c31312db6b8d
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 13:28:48 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 13:28:48 +0530
+
+designers: naive, greedy and LLM strategies with a background runner
+
+=== 68d542a36896ab46850afabb12d3258340041e9c
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 13:28:48 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 13:28:48 +0530
+
+manufacturer: 402 quote, paid print, resume, simulated cheater
+
+=== 11ff9fa51baddbe312a88cb7e9bf66252ff85e13
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 13:28:48 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 13:28:48 +0530
+
+verifier: paid verification service with run and queue limits
+
+=== 0c24f86e1c913d39a97dc62b651bdebe844a6b38
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 13:28:47 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 13:28:47 +0530
+
+pipeline: KiCad 10 image with place/build/route/verify/export/sizes; hardened verifier
+
+=== d8e28b5ec9185a28b5433d63761a43370af2bbe3
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 13:28:47 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 13:28:47 +0530
+
+api: in-process test harness, file store port, localhost bind, library hash seed
+
+=== 301180e43622b12f0c9bd566f94e4c8bad7ed6c7
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 13:28:47 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 13:28:47 +0530
+
+core: canMake, FilesPort, payment claims; verifyQuote refuses overflowing cards
+
+=== 829ed97b6e15be08a4d83a3b3424e11f944c50a6
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-02 11:56:47 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-02 11:56:47 +0530
+
+docs: implementation plan and report notes
+
+Signed-off-by: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+
+=== ac8e0f3dd827c77132c2fc304ec6dd468c01af96
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-01 21:07:29 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-01 21:07:29 +0530
+
+docs: project skills for development (mcp-builder, kicad, x402, playwright, next.js, solidity) with usage map
+
+=== 1a88042b6f6c551a756bd41e98d3a88ae4c9d700
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-01 21:07:23 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-01 21:07:23 +0530
+
+api: phase-1 market (files, ledger, registry, job board, events, quote logs); local adapters; 402 middleware; pipeline runner (issues #1, #2)
+
+=== c516198d2fec73263a22dcef086953cdaefc4329
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-01 16:41:30 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-01 16:41:30 +0530
+
+core: canonical JSON, schemas, price, commitment, quote verification, 402 codec, ports (issue #1)
+
+=== 55be68c74eef51edd01df64fc0e9214b50b1d8c3
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-01 16:04:13 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-01 16:04:13 +0530
+
+docs: major issues per part with labels, creation
+  script; vendor frontend-design skill
+
+=== aa8f521c08e3699c34635cf970f2d4d8e672ecf7
+Author: Yash Nitin Virulkar <virulkaryashed@gmail.com>
+Date:   2026-12-01 15:39:49 +0530
+Committer: Yash Nitin Virulkar <virulkaryashed@gmail.com> 2026-12-01 15:39:49 +0530
+
+docs: pre-kickoff planning: HLD with build phases, research notes, Excalidraw diagrams, phase-1 plan
+

@@ -113,7 +113,8 @@ Each message is a comment with a human line on top and a JSON payload; the sende
      agent subnames belong to Yash's agent keys (the hosted demo's), each the only role holder on its own resolver. Moving
      the names to other agents is a new setup version (`PCBX_ENS_SETUP_VERSION`); rerunning a version with other agents
      is refused. ENS names are ERC-1155, so an account with code (EIP-7702) cannot hold one; `ens:setup --send` checks this.
-   - **Hedera testnet:** the JobBoard is deployed (0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038, chain 296); a live paid
+   - **Hedera testnet:** the live JobBoard is 0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d (chain 296, redeployed 3 Dec with new keys,
+     indexed from block 43872549; the 2 Dec contract 0x0a609f2B… is retired); a live paid
      cycle and x402 payments (#10, #11, Yash) are still to be shown.
 3. **Project name:** FabSwarm, renamed from pcbx on 2 Dec (`@fabswarm/*`, `fabswarm.eth`, `eth.fabswarm.*`, the
    `fabswarm-pipeline` image; `PCBX_*` env vars unchanged). fabswarm.eth is registered on Sepolia (owner 0x36B2...a94a,

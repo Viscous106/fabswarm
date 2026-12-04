@@ -9,8 +9,9 @@ the cheater is the cheapest offer. It pays the honest manufacturer, who exports 
 > KiCad, the client agent refuses the cheating manufacturer and pays the honest one, the board is exported) runs end to end on
 > a local ledger (`make demo`) and on a local EVM chain (`make demo-chain`), with a website and a control panel to drive it.
 >
-> - **Hedera testnet:** `JobBoard` is deployed at `0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038` (chain 296, from block 43839889).
->   A full cycle ran on it with real transactions, through the paid print: the client recomputed the mill's quote, refused the
+> - **Hedera testnet:** the live `JobBoard` is `0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d` (chain 296; redeployed on 3 Dec with new keys,
+>   indexed from block 43872549, its first board event). The 2 Dec contract `0x0a609f2B9C68197bcd326141eBF9Fd9dCD7f9038` (from block 43839889) is retired.
+>   A full cycle ran on the 2 Dec contract with real transactions, through the paid print: the client recomputed the mill's quote, refused the
 >   cheating sim, and paid the mill in `0xe243951908f29f40d2484405014ff0dcbafce5bb183a64a1d205b82ebd39851d` (block 43843589).
 > - **ENS on Sepolia:** `fabswarm.eth` is live (records from block 12258100). Each agent owns its own subname and resolver, so
 >   only the mill's key can change the mill's rate card. With `PCBX_REGISTRY=ens` every agent and the website read names,
