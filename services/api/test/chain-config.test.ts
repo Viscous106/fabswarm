@@ -280,11 +280,13 @@ describe("node src/main.ts", () => {
 
     test("an unseeded registry: the API listens at once, /health is 503 with the waiting reason and a fixed indexedBlock; seeding over HTTP starts the indexer (200)", async () => {
       const d = await deploy();
-      const seen: { status: number; waiting: unknown; indexed: unknown }[] = [];
+      // `beforeSeed`: taken before the seed write. After it, a 503 "catching up" may come before the 200: only the checks taken
+      // before the seed are about waiting for it (under load that window is wide enough to be seen).
+      const seen: { status: number; waiting: unknown; indexed: unknown; beforeSeed: boolean }[] = [];
       let seeded = false;
       const r = await run(envFor(d, join(dir, "wait.sqlite")), async (port) => {
         const h = await health(port);
-        seen.push({ status: h.status, waiting: h.body.waiting, indexed: h.body.indexedBlock });
+        seen.push({ status: h.status, waiting: h.body.waiting, indexed: h.body.indexedBlock, beforeSeed: !seeded });
         if (!seeded && seen.length >= 6) {
           expect((await putVerifier(port)).status).toBe(200); // `pnpm seed`'s write, over HTTP, after the API listens
           seeded = true;
@@ -292,11 +294,15 @@ describe("node src/main.ts", () => {
         return seeded && h.status === 200;
       });
       expect(r.code).toBeNull();
-      const waiting = seen.filter((s) => s.status === 503);
+      const waiting = seen.filter((s) => s.status === 503 && s.beforeSeed);
       expect(waiting.length).toBeGreaterThanOrEqual(5);
       expect(waiting.every((s) => s.waiting === "waiting for payee records (seed the registry)")).toBe(true);
       expect(new Set(waiting.map((s) => s.indexed)).size).toBe(1); // no progress to mistake for indexing
-      expect(seen.at(-1)).toMatchObject({ status: 200, indexed: Number(d.blockNumber) });
+      // Seeding started the indexer: healthy, no longer waiting, and never behind where it stood while it waited. (A 200 comes
+      // within the allowed lag of the head, so the indexed block may still be the one before the deployment at that moment.)
+      expect(seen.at(-1)).toMatchObject({ status: 200 });
+      expect(seen.at(-1)?.waiting).toBeUndefined();
+      expect(Number(seen.at(-1)?.indexed)).toBeGreaterThanOrEqual(Number(waiting[0]!.indexed));
       expect(r.out).toMatch(/pcbx api listening/);
       expect(r.out.match(/waiting for payee records/g)?.length).toBe(1); // logged once, not per check
       expect(r.out).not.toMatch(/WITHOUT payee records/);
