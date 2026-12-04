@@ -10,7 +10,10 @@ Working name `pcbx`; the real name will replace it everywhere (`@pcbx/*`, `eth.p
 > **Status.** Phase 1 (the whole market, no blockchain) is complete and demoable: `make demo`, then open the control panel.
 > The job board, ledger and registry run locally behind three ports (`JobBoardPort`, `PaymentsPort`, `RegistryPort`).
 > Phase 2 has a Solidity `JobBoard` and an EVM adapter that pass the same behaviour suite on a **local** EVM; it has **not**
-> been deployed to Hedera testnet or run against x402, and ENS (phase 3) is not built. The real-machine driver (phase 4) is
+> been deployed to Hedera testnet or run against x402. ENS (phase 3) is built: `PCBX_REGISTRY=ens` makes every agent and the
+> website read names, rules and rate cards straight from ENSv2 on Sepolia, and `pnpm ens:setup` registers `fabswarm.eth`
+> with one agent-owned subname and resolver per agent. It passes in a full simulation against live Sepolia state but has
+> **not been sent** yet (it needs a funded Sepolia key). The real-machine driver (phase 4) is
 > software-complete and tested on a fake serial port; no real machine has been connected. See `docs/sponsors/README.md`.
 
 ## Try it
@@ -31,15 +34,15 @@ only answers on this machine (`make demo` starts it that way); the safety rules 
 What you will see on http://localhost:3000 after the autopilot: the job with its timeline and a proof under every step,
 the money flow, and the red **REFUSED, no payment** receipt for the cheating manufacturer next to the green paid one.
 
-A real run of the cycle (three separate designer processes, real KiCad): boards of 522, 201 and 201 mm². The mill quoted
-0.5442 HBAR and was paid. `sim.pcbx.eth` quoted 0.45094 HBAR, cheaper, but its own rate card says 0.3221 for that board
-(it charges ×1.4), so it was refused with `AMOUNT`.
+A real run of the cycle with the JLCPCB-style rate cards ([`docs/pricing.md`](docs/pricing.md)) on an 812 mm2 board with
+14 holes, ordered as 5 bare boards: `sim.pcbx.eth` quoted 0.56 HBAR, the cheapest offer, but its own published card says
+0.4 (its $4 special price), so it was refused with `AMOUNT`. The mill quoted 0.97856 HBAR, exactly its card, and was paid.
 
 ## Test it
 
 | Command | What it runs | Docker |
 | --- | --- | --- |
-| `make test` | every unit test: TypeScript (1,416 at last count) and the Solidity contract tests (33) | no |
+| `make test` | every unit test: TypeScript and the Solidity contract tests (the latter need Foundry) | no |
 | `make typecheck` | `tsc` on every package | no |
 | `make test-pipeline` | the Python/KiCad tests inside the image (139) | yes |
 | `make e2e` | the whole market in one process with the real pipeline | yes |
@@ -59,6 +62,8 @@ A real run of the cycle (three separate designer processes, real KiCad): boards 
 | `web` | the Next.js site: board, job timeline with proofs, money flow, manufacturer pages, and `/control` (drive the market by clicking) |
 | `contracts` | `JobBoard.sol` (Foundry): escrowed bounty, commit-reveal, verifier-only scores, pull-payment fallback |
 | `packages/adapter-evm` | `EvmJobBoard`, native-transfer payments (not x402) and event sources, tested against a local EVM |
+| `packages/adapter-ens` | `EnsRegistry` (the registry on ENSv2, Sepolia), `pnpm ens:setup` and `pnpm ens:publish` |
+| `packages/board-eval` | `pnpm eval`: ranks revealed layouts by area, placement tightness and routing straight from `.kicad_pcb` |
 | `packages/machine` | GRBL streamer, G-code safety clamp, arm switch, pcb2gcode step, photo; `--machine grbl` on the manufacturer |
 | `scripts`, `tests/e2e` | keys, seeding, the demo stack, the autopilot, the end-to-end test |
 | `docs` | HLD, research, diagrams, the implementation plan, AI usage |
@@ -66,7 +71,9 @@ A real run of the cycle (three separate designer processes, real KiCad): boards 
 ## How the cheater is caught
 
 1. The verifier measures the winning board (area, holes, layers) and the report is stored under its hash.
-2. A manufacturer's price is `rate card × those measurements`, and the rate card is a versioned registry record.
+2. A manufacturer's price is its rate card applied to those measurements and the draft's order (quantity, thickness,
+   finish, ...), the way a fab like JLCPCB prices it, and the rate card is a versioned registry record (on ENS, a
+   record only that manufacturer's key can change).
 3. Each manufacturer answers `POST /print` with an HTTP 402 carrying its quote, bound to the job, layout, report and rate-card hash.
 4. The client agent re-reads the report and the rate card **itself**, recomputes the price, and checks payee, network,
    rules and card freshness (`verifyQuote`). Only a quote that matches is paid. Every verdict is signed and logged.
