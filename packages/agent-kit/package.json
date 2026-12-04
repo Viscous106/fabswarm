@@ -25,6 +25,7 @@
     "@modelcontextprotocol/sdk": "^1.32.0",
     "@fabswarm/adapter-ens": "workspace:*",
     "@fabswarm/adapter-evm": "workspace:*",
+    "@fabswarm/adapter-x402": "workspace:*",
     "@fabswarm/core": "workspace:*",
     "viem": "^2.58.8",
     "zod": "^4.6.7"

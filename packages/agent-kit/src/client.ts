@@ -150,7 +150,7 @@ async function fetchChecked(ctx: KitCtx, hash: Hex, what: string): Promise<Uint8
 }
 
 // Ask `manufacturer` for a fresh 402 for this job and verify it against data fetched right now.
-async function freshQuote(ctx: KitCtx, jobId: number, manufacturer: string): Promise<{ req: QuoteRequirements; verdict: QuoteVerdict }> {
+async function freshQuote(ctx: KitCtx, jobId: number, manufacturer: string): Promise<{ req: QuoteRequirements; verdict: QuoteVerdict; payee: string }> {
   const [endpoint, job] = [await endpointOf(ctx, manufacturer), await ctx.ports.board.getJob(jobId)];
   const winner = winnerOf(job);
   const raw = await askForQuote(ctx, manufacturer, `${endpoint}/print`, { jobId });
@@ -183,7 +183,19 @@ async function freshQuote(ctx: KitCtx, jobId: number, manufacturer: string): Pro
     cardAtBlock: card?.success ? card.data : null, currentBlock, expectedPayTo: payee, jobRules: jobRules.data, mfrRules: mfrRules.data,
     order: orderOf(draft.data),
   });
-  return { req, verdict };
+  return { req, verdict, payee };
+}
+
+// What a purchase takes from a fresh quote. `payee` is the registry's account for the manufacturer, read by freshQuote and already
+// compared with the quote's payTo; a signing port (x402) pays ONLY to it, so it must reach purchase() (it did not once: PAY_TO refused).
+export function quotedFrom(fresh: { req: QuoteRequirements; verdict: QuoteVerdict; payee: string }): Quoted {
+  const { req, verdict } = fresh;
+  return {
+    req: req as PaymentRequirements,
+    problems: verdict.ok ? [] : verdict.reasons,
+    detail: ` (quoted ${req.amount}, recomputed from its own published rate card: ${verdict.expected})`,
+    payee: fresh.payee,
+  };
 }
 
 export async function getQuotes(ctx: KitCtx, jobId: number): Promise<QuoteEntry[]> {
@@ -246,19 +258,14 @@ export async function payAndPrint(ctx: KitCtx, jobId: number, manufacturer: stri
 
   // Always a FRESH 402, verified against data read now. A quote from an earlier get_quotes is never reused.
   const quote = async (): Promise<Quoted> => {
-    let fresh: { req: QuoteRequirements; verdict: QuoteVerdict };
+    let fresh: Awaited<ReturnType<typeof freshQuote>>;
     try {
       fresh = await freshQuote(ctx, jobId, manufacturer);
     } catch (e) {
       if (e instanceof QuoteRefused) throw e;
       throw new Error(`${manufacturer}: could not get a verifiable quote for job ${jobId}: ${errMsg(e)}. Nothing was paid.`);
     }
-    const { req, verdict } = fresh;
-    return {
-      req: req as PaymentRequirements,
-      problems: verdict.ok ? [] : verdict.reasons,
-      detail: ` (quoted ${req.amount}, recomputed from its own published rate card: ${verdict.expected})`,
-    };
+    return quotedFrom(fresh);
   };
   const paid = await purchase(ctx, { who: manufacturer, url: `${endpoint}/print`, body: { jobId }, jobId, fp, kind: "print", quote });
   const body = paid.body as { status?: string; manifestHash?: string };

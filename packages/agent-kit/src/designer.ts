@@ -121,7 +121,7 @@ export async function requestVerification(ctx: KitCtx, jobId: number): Promise<{
       if (!price || r.amount !== price) problems.push(`amount ${r.amount} != registry price ${price ?? "(none)"}`);
       if (!payee || r.payTo.toLowerCase() !== payee.toLowerCase()) problems.push(`payTo ${r.payTo} != registry account ${payee ?? "(none)"}`);
     }
-    return { req: raw as Requirements, problems };
+    return { req: raw as Requirements, problems, ...(payee ? { payee } : {}) };
   };
 
   const paid = await purchase(ctx, { who: VERIFIER_NAME, url, body, jobId, fp: jobFingerprint(await ctx.ports.board.getJob(jobId)), kind: "verify", quote });

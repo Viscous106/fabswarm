@@ -25,7 +25,8 @@ const uint = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 export const PAID_STATUSES = ["reserved", "pending-delivery", "paid", "lost"] as const;
 const PaidEntry = z.strictObject({
   amount: uint,
-  ref: z.string().nullable(),
+  ref: z.string().nullable(), // what may be shown: a ledger reference, or an x402 transaction id (never the bearer payload)
+  sig: z.string().max(16384).optional(), // x402 only: the signed payload (PAYMENT-SIGNATURE), kept so a delivery can resend the SAME payment; never shown
   ts: uint,
   status: z.enum(PAID_STATUSES).default("paid"),
   fp: Hex32.optional(), // fingerprint of the job INSTANCE this payment belongs to (see jobFingerprint); absent = written by an older kit

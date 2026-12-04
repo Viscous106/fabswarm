@@ -69,6 +69,7 @@ export interface Quoted {
   req: PaymentRequirements;
   problems: string[];
   detail?: string;
+  payee?: string; // the payee the CALLER verified against the registry; a signing port (x402) pays only to it
 }
 
 export interface PurchaseOptions {
@@ -88,6 +89,17 @@ const what = (o: PurchaseOptions) => (o.kind === "verify" ? `the verifier fee fo
 // error, a 5xx, an unreadable 2xx) leaves it unknown.
 export function provablyNotPaid(e: unknown): boolean {
   return e instanceof RemoteError && e.status >= 400 && e.status < 500 && e.code !== "BAD_RESPONSE";
+}
+
+// A signing port (x402) hands out a bearer payload as its paymentRef: log its display form, send its header form.
+const shown = (ctx: KitCtx, ref: string): string => ctx.ports.payments.display?.(ref) ?? ref;
+const isSigning = (ctx: KitCtx): boolean => typeof ctx.ports.payments.signatureHeader === "function";
+
+// What a resume compares: the requirements without the facilitator's fee payer, which it may rotate between two 402s and
+// which the signed transaction does not make the seller's terms. Without a feePayer (phase 1) this is the requirement itself.
+function bindingOf(req: PaymentRequirements): PaymentRequirements {
+  const { feePayer: _feePayer, ...extra } = (req.extra ?? {}) as Record<string, unknown>;
+  return { ...req, extra };
 }
 
 export async function purchase(ctx: KitCtx, o: PurchaseOptions): Promise<Paid> {
@@ -118,7 +130,7 @@ export async function purchase(ctx: KitCtx, o: PurchaseOptions): Promise<Paid> {
   const req = quoted.req;
   let reqHash: `0x${string}`;
   try {
-    reqHash = hashJson(req);
+    reqHash = hashJson(bindingOf(req));
   } catch {
     throw new Error(`unverified quote from ${o.who} for job ${o.jobId}: the requirement is not canonical JSON. Nothing was paid.`);
   }
@@ -127,7 +139,7 @@ export async function purchase(ctx: KitCtx, o: PurchaseOptions): Promise<Paid> {
 
   let paymentRef: string;
   try {
-    ({ paymentRef } = await ctx.ports.payments.pay(req, lowerAddress(ctx)));
+    ({ paymentRef } = await ctx.ports.payments.pay(req, lowerAddress(ctx), quoted.payee ? { payTo: quoted.payee } : undefined));
   } catch (e) {
     if (provablyNotPaid(e)) {
       b.release(key);
@@ -142,26 +154,26 @@ export async function purchase(ctx: KitCtx, o: PurchaseOptions): Promise<Paid> {
   // Money has moved. Keep the reference and the hash of what was paid, so a failed delivery can be resumed with the same payment.
   let warning: string | undefined;
   try {
-    b.update(key, { status: "pending-delivery", ref: paymentRef, reqHash, req: req as unknown as Record<string, unknown> });
+    b.update(key, { status: "pending-delivery", ref: shown(ctx, paymentRef), ...(isSigning(ctx) ? { sig: paymentRef } : {}), reqHash, req: req as unknown as Record<string, unknown> });
   } catch (e) {
-    warning = `payment ${paymentRef} was made but its details could not be saved: ${(e as Error).message}`;
+    warning = `payment ${shown(ctx, paymentRef)} was made but its details could not be saved: ${(e as Error).message}`;
   }
   const paid = await deliver(ctx, o, key, paymentRef, amount, false);
   return warning ? { ...paid, warning } : paid;
 }
 
 async function resume(ctx: KitCtx, o: PurchaseOptions, key: string, held: PaidEntry, quoted: Quoted | null): Promise<Paid> {
-  const ref = held.ref!;
+  const ref = held.sig ?? held.ref!; // an x402 payment is resent as the signed payload it was
   const lost = (why: string) =>
     new Error(
-      `The earlier payment ${ref} (${held.amount} tinybars) for ${what(o)} could not be resumed: ${why}. That payment is lost until it is resolved. ` +
+      `The earlier payment ${shown(ctx, ref)} (${held.amount} tinybars) for ${what(o)} could not be resumed: ${why}. That payment is lost until it is resolved. ` +
         `Do NOT pay again: ask the human.`,
     );
   if (quoted) {
     if (quoted.problems.length) throw lost(`the seller's quote is no longer verified (${quoted.problems.join("; ")})`);
     let hash: string | null = null;
     try {
-      hash = hashJson(quoted.req);
+      hash = hashJson(bindingOf(quoted.req));
     } catch {
       // not canonical: cannot match
     }
@@ -171,19 +183,33 @@ async function resume(ctx: KitCtx, o: PurchaseOptions, key: string, held: PaidEn
 }
 
 // The paid retry. Retryable failures leave the entry pending-delivery; any other failure marks it lost.
+// Under x402 (a signing port) nothing has moved yet when this is called: the seller settles AFTER it delivers. So a 402
+// here means "not paid by this payload" (the reservation is released and the next call signs afresh), except
+// PAYMENT_USED (that payload is already spent: lost, ask the human). A 502 SETTLEMENT_UNKNOWN or 409 PAYMENT_PENDING
+// may have landed: the SAME payload is resent, never a fresh one.
 async function deliver(ctx: KitCtx, o: PurchaseOptions, key: string, paymentRef: string, amount: number, resumed: boolean): Promise<Paid> {
   const b = ctx.budget;
-  const retryHint = `Call it again to retry delivery: the same payment ${paymentRef} is presented, nothing is paid twice. If it keeps failing, ask the human.`;
+  const ref = shown(ctx, paymentRef);
+  const retryHint = `Call it again to retry delivery: the same payment ${ref} is presented, nothing is paid twice. If it keeps failing, ask the human.`;
+  const header = ctx.ports.payments.signatureHeader?.(paymentRef) ?? encodeHeader({ paymentRef });
   let res: Response;
   try {
-    res = await post(ctx, o.url, o.body, { [HEADERS.signature]: encodeHeader({ paymentRef }) });
+    res = await post(ctx, o.url, o.body, { [HEADERS.signature]: header });
   } catch (e) {
-    throw new Error(`Paid ${amount} tinybars (payment ${paymentRef}) but the request to ${o.who} failed: ${(e as Error).message}. ${retryHint}`);
+    throw new Error(`Paid ${amount} tinybars (payment ${ref}) but the request to ${o.who} failed: ${(e as Error).message}. ${retryHint}`);
   }
   if (!res.ok) {
     const code = await codeOf(res);
+    if (isSigning(ctx) && res.status === 402 && code !== "PAYMENT_USED") {
+      try {
+        b.release(key);
+      } catch (e) {
+        throw new Error(`${o.who} did not take the signed payment for ${what(o)} (402 ${code}), so it was NOT paid, but the reservation could not be released: ${(e as Error).message}. Ask the human.`);
+      }
+      throw new Error(`${o.who} did not take the signed payment for ${what(o)} (402 ${code}). Nothing was paid; the reservation is released. Call it again to quote and sign afresh.`);
+    }
     if (res.status >= 500 || (res.status === 409 && RETRYABLE_409.has(code))) {
-      throw new Error(`Paid ${amount} tinybars (payment ${paymentRef}) but ${o.who} answered ${res.status} ${code}. ${retryHint}`);
+      throw new Error(`Paid ${amount} tinybars (payment ${ref}) but ${o.who} answered ${res.status} ${code}. ${retryHint}`);
     }
     let warning = "";
     try {
@@ -192,8 +218,8 @@ async function deliver(ctx: KitCtx, o: PurchaseOptions, key: string, paymentRef:
       warning = ` (and that could not be saved: ${(e as Error).message})`;
     }
     throw new Error(
-      `Paid ${amount} tinybars (payment ${paymentRef}) but ${o.who} refused the delivery for good: ${res.status} ${code}. That payment is LOST until it is resolved${warning}. ` +
-        `Do NOT pay again for ${what(o)}: ask the human (payment reference ${paymentRef}).`,
+      `Paid ${amount} tinybars (payment ${ref}) but ${o.who} refused the delivery for good: ${res.status} ${code}. That payment is LOST until it is resolved${warning}. ` +
+        `Do NOT pay again for ${what(o)}: ask the human (payment reference ${ref}).`,
     );
   }
   let warning: string | undefined;
@@ -202,10 +228,12 @@ async function deliver(ctx: KitCtx, o: PurchaseOptions, key: string, paymentRef:
   } catch (e) {
     warning = `delivered, but the paid status could not be saved: ${(e as Error).message}`;
   }
+  // The receipt: the phase-1 ledger sends { transactionId }, x402 sends its settlement { success, transaction, network, payer }.
   let transactionId: string | null = null;
   try {
-    const receipt = decodeHeader<{ transactionId?: unknown }>(res.headers.get(HEADERS.response) ?? "");
+    const receipt = decodeHeader<{ transactionId?: unknown; transaction?: unknown }>(res.headers.get(HEADERS.response) ?? "");
     if (typeof receipt.transactionId === "string") transactionId = receipt.transactionId;
+    else if (typeof receipt.transaction === "string") transactionId = receipt.transaction;
   } catch {
     // no readable receipt: the 200 and the payment reference are what matter in phase 1
   }
@@ -213,7 +241,7 @@ async function deliver(ctx: KitCtx, o: PurchaseOptions, key: string, paymentRef:
   try {
     body = await res.json();
   } catch {
-    throw new Error(`${o.who} accepted payment ${paymentRef} (HTTP ${res.status}) but its answer was unreadable. The payment is final; do not pay again. Ask the human.`);
+    throw new Error(`${o.who} accepted payment ${ref} (HTTP ${res.status}) but its answer was unreadable. The payment is final; do not pay again. Ask the human.`);
   }
-  return { paymentRef, amount, body, transactionId, resumed, ...(warning ? { warning } : {}) };
+  return { paymentRef: ref, amount, body, transactionId, resumed, ...(warning ? { warning } : {}) };
 }

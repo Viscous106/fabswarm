@@ -5,7 +5,7 @@
 //      PCBX_KIT_HOME (~/.fabswarm-kit), PCBX_BUDGET (JSON, any of maxPerBoard/maxPerDay/maxBounty/askHumanAbove in tinybars).
 // Chain mode: with PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS both set (PCBX_CHAIN_ID and PCBX_CHAIN_UNITS optional), the
 // board and the payments are the chain's, signed with PCBX_AGENT_KEY; files and the registry stay on the API. A budget in
-// chain mode counts value only, not gas.
+// chain mode counts value only, not gas. PCBX_PAYMENTS=x402 (chain mode only) pays fees and prints as x402 on Hedera testnet: see x402.ts.
 // stdout is the MCP channel: everything for humans goes to stderr.
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -13,6 +13,7 @@ import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts 
 import { HttpFiles, HttpRegistry } from "@fabswarm/core";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { createCtx } from "./ctx.ts";
+import { X402_ASSET, X402_NETWORK, x402PaymentsFromEnv } from "./x402.ts";
 import { createServer } from "./server.ts";
 
 const uint = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -49,11 +50,18 @@ try {
   if (!(e instanceof ChainConfigError)) throw e;
   die(e.message);
 }
+let x402;
+try {
+  x402 = await x402PaymentsFromEnv(process.env, key);
+} catch (e) {
+  die((e as Error).message);
+}
+if (x402 && !chain) die("PCBX_PAYMENTS=x402 needs chain mode (PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS): x402 settles the fee and the print, the bounty and the payout stay on the JobBoard.");
 const home = process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {};
 const ctx = chain
   ? createCtx({
-      apiUrl, key: key as `0x${string}`, policy, ...home, ...(registry ? { registry } : {}), network: chain.network, asset: chain.asset,
-      ports: { board: chain.board, payments: chain.payments, files: new HttpFiles(apiUrl), registry: new HttpRegistry(apiUrl) },
+      apiUrl, key: key as `0x${string}`, policy, ...home, ...(registry ? { registry } : {}), network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
+      ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(apiUrl), registry: new HttpRegistry(apiUrl) },
     })
   : createCtx({ apiUrl, key: key as `0x${string}`, policy, ...home, ...(registry ? { registry } : {}) });
 if (ctx.budget.fault) console.error(`warning: ${ctx.budget.fault.message}`); // the server still starts: every paying tool refuses and shows this
