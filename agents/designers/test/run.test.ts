@@ -15,7 +15,7 @@ const job = (jobId: number, over: Partial<JobView> = {}): JobView => ({
 const mine = { designer: ME as `0x${string}`, layoutHash: H("11"), order: 0 };
 const score = { designer: ME as `0x${string}`, pass: true, areaMm2: 600, reportHash: H("22") };
 
-function setup(jobs: JobView[], over: { design?: RunnerOptions["design"]; kit?: Partial<Kit> } = {}) {
+function setup(jobs: JobView[], over: { design?: RunnerOptions["design"]; kit?: Partial<Kit>; cap?: { max: number; now: () => number } } = {}) {
   const log: string[] = [];
   const events: string[] = [];
   const state = { jobs };
@@ -32,11 +32,34 @@ function setup(jobs: JobView[], over: { design?: RunnerOptions["design"]; kit?: 
   const ctx = { account: { address: ME }, ports: { board: { listJobs: async () => state.jobs } } } as never;
   const runner = createRunner({
     ctx, strategy: "greedy", runPipeline: (async () => ({ code: 0 })) as never, image: "img", workRoot: "/work-root", log: (m) => log.push(m), kit, design,
+    ...(over.cap ? { maxDesignsPerHour: over.cap.max, now: over.cap.now } : {}),
   });
   return { runner, events, log, designs, state };
 }
 
 describe("tick: designing and committing", () => {
+  test("cost cap: at most N designs start in a rolling hour; the rest wait (logged once) and start when the hour has room", async () => {
+    let t = 0;
+    const s = setup([job(1), job(2), job(3)], { cap: { max: 2, now: () => t } });
+    await s.runner.tick();
+    expect(s.designs).toEqual([1, 2]);
+    await s.runner.tick();
+    expect(s.designs).toEqual([1, 2]);
+    expect(s.log.filter((l) => /job 3: waiting, the cap of 2 designs per hour/.test(l))).toHaveLength(1);
+    t = 3_599_999;
+    await s.runner.tick();
+    expect(s.designs).toEqual([1, 2]);
+    t = 3_600_000;
+    await s.runner.tick();
+    expect(s.designs).toEqual([1, 2, 3]);
+  });
+
+  test("without a cap every job in its commit phase is designed", async () => {
+    const s = setup([job(1), job(2), job(3)]);
+    await s.runner.tick();
+    expect(s.designs).toEqual([1, 2, 3]);
+  });
+
   test("a job in its commit phase gets designed once, in its own directory, and committed", async () => {
     const s = setup([job(1)]);
     await s.runner.tick();

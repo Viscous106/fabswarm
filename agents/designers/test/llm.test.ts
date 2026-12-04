@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { canonicalBytes } from "@pcbx/core";
 import { checkPlacement, Placement, type Sizes } from "../src/llm.ts";
 import { designOnce } from "../src/strategies.ts";
@@ -154,6 +154,21 @@ describe("designOnce: llm", () => {
     const { llm, result } = run([new Response("overloaded", { status: 529 }), new Error("ECONNRESET"), answer(good)]);
     expect((await result)?.report.pass).toBe(true);
     expect(llm.requests).toHaveLength(3);
+  });
+
+  test("the api key never reaches the logs, even when the endpoint echoes it back in an error", async () => {
+    const lines: string[] = [];
+    const spies = (["log", "error", "warn", "info", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation((...a: unknown[]) => void lines.push(a.map(String).join(" "))));
+    try {
+      const { llm, result } = run([new Response("invalid api key sekret", { status: 401 }), new Error("ECONNRESET"), "not json", answer(good)]);
+      await result;
+      expect(llm.requests[0]!.init.headers).toMatchObject({ authorization: "Bearer sekret" }); // it is sent, as a header only
+      expect(lines.length).toBeGreaterThan(0);
+      expect(lines.join(" | ")).not.toContain("sekret");
+      for (const r of llm.requests) expect(r.url + JSON.stringify(r.body)).not.toContain("sekret");
+    } finally {
+      for (const sp of spies) sp.mockRestore();
+    }
   });
 
   test("after a failed call the model is asked again with exactly the same conversation", async () => {

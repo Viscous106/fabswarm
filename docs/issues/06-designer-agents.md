@@ -20,7 +20,9 @@ The smallest passing board wins the bounty.
   - an OpenAI-compatible `/chat/completions` call returns placement JSON;
   - the answer is validated with zod;
   - the build or route error is sent back on failure, up to 3 tries.
-  - Env: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (A5).
+  - Env: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (A5). The key is sent only as a header and never logged (a test checks it).
+  - Cost cap: `PCBX_MAX_DESIGNS_PER_HOUR` (default 10 for `llm`, none for the others, `0` turns it off). A job over the cap
+    waits for the next poll with room; it is not dropped.
 - [ ] **Agent-kit designer functions** for commit, reveal and verification, with the salt kept in kit state.
 
 ## Done when

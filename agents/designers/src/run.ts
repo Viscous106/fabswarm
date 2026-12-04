@@ -31,6 +31,10 @@ export interface RunnerOptions {
   log?: (line: string) => void;
   kit?: Kit;
   design?: (strategy: Strategy, draft: Draft, rules: Rules, workdir: string, o: DesignOptions) => Promise<Designed | null>;
+  // Cost cap: at most this many new designs start in any rolling hour (each llm design is up to MAX_TRIES paid model
+  // requests). A job over the cap is not dropped: it waits for the next poll with room, while its commit phase lasts.
+  maxDesignsPerHour?: number;
+  now?: () => number; // ms clock, for tests
 }
 
 export interface TickSummary {
@@ -49,6 +53,15 @@ export function createRunner(o: RunnerOptions) {
   const me = ctx.account.address.toLowerCase() as Address;
   const attempted = new Set<number>(); // jobs already designed (or tried): a design is never redone, whatever the outcome
   const verifyTries = new Map<number, number>();
+  const now = o.now ?? Date.now;
+  const started: number[] = []; // when each design was queued, for the hourly cap
+  const capLogged = new Set<number>();
+  const HOUR = 3_600_000;
+  function underCap(): boolean {
+    if (o.maxDesignsPerHour === undefined) return true;
+    while (started.length && started[0]! <= now() - HOUR) started.shift();
+    return started.length < o.maxDesignsPerHour;
+  }
 
   async function guarded(what: string, fn: () => Promise<void>): Promise<boolean> {
     try {
@@ -92,6 +105,11 @@ export function createRunner(o: RunnerOptions) {
     }
 
     for (const j of jobs.filter((x) => x.state === "Commit" && !committedByMe(x) && !attempted.has(x.jobId))) {
+      if (!underCap()) {
+        if (!capLogged.has(j.jobId)) capLogged.add(j.jobId), log(`job ${j.jobId}: waiting, the cap of ${o.maxDesignsPerHour} designs per hour is reached`);
+        continue;
+      }
+      started.push(now());
       attempted.add(j.jobId);
       queue = queue.then(async () => {
         let loaded: Awaited<ReturnType<Kit["getJob"]>>;

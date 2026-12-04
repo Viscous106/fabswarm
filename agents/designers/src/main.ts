@@ -21,10 +21,11 @@ const workRoot = cli.workDir ?? mkdtempSync(join(tmpdir(), "pcbx-designer-"));
 const name = ctx.account.address.toLowerCase();
 const runner = createRunner({
   ctx, strategy: cli.strategy, runPipeline, image: cli.image, workRoot, ...(cli.llm ? { llm: cli.llm } : {}),
+  ...(cli.maxDesignsPerHour ? { maxDesignsPerHour: cli.maxDesignsPerHour } : {}),
   log: (line) => console.log(`[${new Date().toISOString()}] ${line}`),
 });
 const stop = new AbortController();
 for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => stop.abort());
-console.log(`pcbx designer ${name} (${cli.strategy}) polling ${cli.apiUrl} every ${cli.pollMs / 1000}s; work in ${workRoot}`);
+console.log(`pcbx designer ${name} (${cli.strategy}) polling ${cli.apiUrl} every ${cli.pollMs / 1000}s; ${cli.maxDesignsPerHour ? `at most ${cli.maxDesignsPerHour} designs per hour` : "no design cap"}; work in ${workRoot}`);
 await runner.loop({ signal: stop.signal, pollMs: cli.pollMs });
 console.log("designer stopped");
