@@ -17,7 +17,8 @@
     "autopilot": "node src/autopilot.ts",
     "chain-setup": "node src/chain-setup.ts",
     "ens:setup": "node src/ens-setup.ts",
-    "ens:publish": "node src/ens-publish.ts"
+    "ens:publish": "node src/ens-publish.ts",
+    "sync": "node src/agent-sync.ts"
   },
   "dependencies": {
     "@pcbx/adapter-ens": "workspace:*",

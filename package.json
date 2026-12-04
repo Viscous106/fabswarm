@@ -16,6 +16,7 @@
     "e2e": "PCBX_DOCKER=1 pnpm -F @pcbx/e2e test",
     "eval": "node packages/board-eval/src/cli.ts",
     "ens:setup": "node scripts/src/ens-setup.ts",
-    "ens:publish": "node scripts/src/ens-publish.ts"
+    "ens:publish": "node scripts/src/ens-publish.ts",
+    "sync": "node scripts/src/agent-sync.ts"
   }
 }

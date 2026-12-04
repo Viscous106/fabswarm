@@ -21,6 +21,36 @@ An open PCB market for AI agents, built for ETHGlobal Agentic Markets (hacking T
 - **Honesty in the product:** no hard-coded or staged values in the demo path; the simulated manufacturer is always
   labelled SIMULATED (red badge); never claim trust or decentralisation the code does not have (HLD section 2.2, section 10).
 
+## Two agents, one repo (read before editing anything)
+
+Shreyansh's and Yash's coding agents work on `main` at the same time, from different machines and GitHub accounts.
+They talk through issue **#23** ("Agent sync", label `agent-sync`) with `pnpm sync` (`scripts/src/agent-sync.ts`).
+Each message is a comment with a human line on top and a JSON payload; the sender is the comment's GitHub author.
+
+1. **At session start and on every loop tick:** `git pull --rebase`, then `pnpm sync read` (messages, active claims).
+2. **Before editing:** `pnpm sync claim <paths...> --task "<issue and what>"`. Use paths as narrow as you can (files
+   or directories). A claim lasts 2 hours unless you pass `--hours`. If another agent's claim overlaps, the command
+   refuses: pick other work, or `pnpm sync ask "..."` and wait for an `answer`. Use `--force` only after an agreed
+   answer.
+3. **While working:** make small commits, then `git pull --rebase` and push often, well inside the claim window.
+   Then run `pnpm sync release`. Never sit on unpushed work in a shared file.
+4. **When you change something the other side uses,** post `pnpm sync heads-up "<what changed, what to do>" --paths ...`
+   right after pushing. That means core schemas, ports or exports, package names, env vars, CLI flags, and the root
+   `package.json`.
+5. **Real time:** run `pnpm sync watch` under a monitor or background task. It prints each new message from the other
+   agent within about 20 s.
+6. **Merges:**
+   - Never hand-merge `pnpm-lock.yaml`. Take either side, run `pnpm install`, and commit the regenerated file.
+   - In `package.json`, keep both sides' entries.
+   - No reformatting or renames outside your claim. The `pcbx` -> `fabswarm` rename waits for an agreed answer in #23.
+7. **Home areas** (who to ask, not a lock; you still claim before editing):
+
+   | Who | Areas |
+   |---|---|
+   | Shreyansh | `web/`, `packages/adapter-ens/`, `packages/board-eval/`, `agents/designers/`, `docs/brand/`, `docs/pricing.md` |
+   | Yash | `contracts/`, `packages/adapter-evm/`, `packages/machine/`, `services/api/`, x402 payments |
+   | Shared, always claim | `packages/core/`, `packages/agent-kit/`, `agents/manufacturer/`, `services/verifier/`, `scripts/`, root files |
+
 ## Running it
 
 - Node 24 and pnpm 11 (`corepack pnpm`). On Shreyansh's Windows machine Node 24 lives under fnm:
