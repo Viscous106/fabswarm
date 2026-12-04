@@ -80,7 +80,7 @@ export default async function StackPage() {
   const probe = await guard(() => loaders.chain());
   const chain = probe.down ? null : probe.value;
   const unknown = probe.down; // /health could not be read: say so, do not claim phase 1
-  const mode = modeText(unknown ? "unknown" : chain, process.env.PCBX_CHAIN_UNITS);
+  const mode = modeText(unknown ? "unknown" : chain, process.env.PCBX_CHAIN_UNITS, config.ensRoot);
   const adapters = adaptersFor(chain);
   const colHead = unknown ? "Phase 1 defaults (live mode unknown)" : chain === null ? "Active now (phase 1)" : "Active now (chain mode)";
   return (

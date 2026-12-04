@@ -56,7 +56,7 @@ export default async function ControlPage({ searchParams }: Props) {
   const run = service.autopilot();
   const busy = run?.status === "running";
 
-  const mode = modeText(overview.down ? "unknown" : overview.value.chain, process.env.PCBX_CHAIN_UNITS);
+  const mode = modeText(overview.down ? "unknown" : overview.value.chain, process.env.PCBX_CHAIN_UNITS, config.ensRoot);
   const watching = jobId !== null || run !== null;
   return (
     <div className="page wrap">

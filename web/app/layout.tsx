@@ -66,7 +66,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </main>
         <footer className="site-footer">
           <div className="wrap site-footer__inner">
-            <p>{modeText(chain, process.env.PCBX_CHAIN_UNITS).footer}</p>
+            <p>{modeText(chain, process.env.PCBX_CHAIN_UNITS, config.ensRoot).footer}</p>
             {shell.manufacturers.length > 0 ? (
               <p className="site-footer__names">
                 Manufacturers:{" "}

@@ -23,6 +23,8 @@ export const config = {
   // Where names, rules and rate cards come from: the API (phase 1) or ENS on Sepolia (PCBX_REGISTRY=ens).
   registry: describeRegistry(process.env),
   ensRegistry: (process.env.PCBX_REGISTRY ?? "api") === "ens",
+  // The ENS root the registry is read from, for the mode sentences; null when the registry is the API's.
+  ensRoot: (process.env.PCBX_REGISTRY ?? "api") === "ens" ? (process.env.PCBX_ENS_ROOT ?? "fabswarm.eth").toLowerCase() : null,
 };
 
 const ens = registryFromEnv(process.env);

@@ -146,3 +146,19 @@ describe("txKind: a 0x hash is a chain transaction, a phase-1 id is a ledger id"
     expect(txKind("0x12")).toBe("ledger tx");
   });
 });
+
+describe("modeText: where the registry is read from", () => {
+  it("with the registry on ENS, chain mode and phase 1 name ENS and its root, never 'the registry ... on the API'", () => {
+    const onChain = modeText(chain(296, "hedera"), null, "fabswarm.eth");
+    expect(onChain.footer).toMatch(/read from ENS on Sepolia \(fabswarm\.eth\), and the files are on the API/);
+    expect(onChain.footer).not.toMatch(/registry and the files are on the API/);
+    const local = modeText(null, null, "fabswarm.eth");
+    expect(local.footer).toMatch(/ENS on Sepolia \(fabswarm\.eth\)/);
+    expect(local.footer).not.toMatch(/registry are local/);
+    expect(local.name).toMatch(/ENS on Sepolia \(fabswarm\.eth\)/);
+  });
+  it("without ENS the API registry sentences are unchanged", () => {
+    expect(modeText(chain(296, "hedera")).footer).toMatch(/the registry and the files are on the API/);
+    expect(modeText(null, null, null).footer).toMatch(/the job board, the ledger and the registry are local/);
+  });
+});

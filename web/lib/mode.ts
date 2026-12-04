@@ -52,7 +52,9 @@ function explorerSentence(chainId: number): string {
   return `no link template is set, so chain ${chainId}'s transactions are plain text here.`;
 }
 
-export function modeText(chain: ModeInput, unitsHint?: string | null): ModeText {
+// ensRoot: the ENS root the registry is read from (PCBX_REGISTRY=ens), or null when the registry is the API's.
+export function modeText(chain: ModeInput, unitsHint?: string | null, ensRoot?: string | null): ModeText {
+  const ens = ensRoot ? `names, rules and rate cards are read from ENS on Sepolia (${ensRoot})` : null;
   if (chain === "unknown") {
     return {
       name: "Mode unknown: the API is not reachable, so this site cannot tell whether the job board is local or a chain contract.",
@@ -65,9 +67,11 @@ export function modeText(chain: ModeInput, unitsHint?: string | null): ModeText 
   }
   if (chain === null) {
     return {
-      name: "Phase 1: a local ledger, a local job board and a local registry. No chain.",
+      name: ens ? `Phase 1: a local ledger and a local job board; ${ens}.` : "Phase 1: a local ledger, a local job board and a local registry. No chain.",
       control: "Local only. It moves demo ledger funds with the client key from the env file, which never leaves the server.",
-      footer: "Phase 1: the job board, the ledger and the registry are local, and no chain is involved. Amounts are HBAR, written as integer tinybars underneath (hover an amount to see them).",
+      footer: ens
+        ? `Phase 1: the job board and the ledger are local; ${ens}. Amounts are HBAR, written as integer tinybars underneath (hover an amount to see them).`
+        : "Phase 1: the job board, the ledger and the registry are local, and no chain is involved. Amounts are HBAR, written as integer tinybars underneath (hover an amount to see them).",
       explorerNone: "phase 1 ledger ids belong to no public explorer.",
       contract: null,
       chainId: null,
@@ -77,7 +81,7 @@ export function modeText(chain: ModeInput, unitsHint?: string | null): ModeText 
   return {
     name: `Chain mode: the job board is the JobBoard contract on chain ${chain.chainId}; the API indexes its events. Payments are native transfers on that chain.`,
     control: `Local only. It signs transactions on chain ${chain.chainId} with the client key from the env file, which never leaves the server. Each step is a real transaction, so it waits for a block.`,
-    footer: `Chain mode: the job board is a contract on chain ${chain.chainId} and money moves as transfers on it; the registry and the files are on the API. ${amountSentence(units)}`,
+    footer: `Chain mode: the job board is a contract on chain ${chain.chainId} and money moves as transfers on it; ${ens ? `${ens}, and the files are on the API` : "the registry and the files are on the API"}. ${amountSentence(units)}`,
     explorerNone: explorerSentence(chain.chainId),
     contract: chain.contract,
     chainId: chain.chainId,
