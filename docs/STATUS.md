@@ -39,7 +39,7 @@ and also on a local EVM chain, with a website and a control panel to drive it. *
 | ENS on Sepolia: send `pnpm ens:setup -- --send` (names `fabswarm.eth`, one subname and resolver per agent) and run the agents with `PCBX_REGISTRY=ens` | not run live | the project name, a funded Sepolia key |
 | The real machine: measurements, pcb2gcode, commissioning, tunnel, filming | hardware | the machine and a person next to it |
 | Demo video, sponsor write-ups, logo/banner/screenshots, hosting | creative and decisions | both of you; rubrics appear at kickoff |
-| Stake (0.0025 ETH each, apply by Wed 2 Dec 10:30pm IST), team page, Classic-vs-Continuity question, project name | yours | you |
+| Team page, Classic-vs-Continuity question (the stake is paid) | yours | you |
 
 ## Risks to decide on, not to hide
 
@@ -60,11 +60,11 @@ Ownership comes from `CLAUDE.md`: **Shreyansh = hardware, the mill and the websi
 | --- | --- |
 | **Yash** (market software) | #10 Hedera contract live, #11 x402, #12 ENS (the adapter is Shreyansh's; what is left is sending the setup and checking the agents against it), new: engineering hardening backlog, sponsor write-ups, keep the demo alive (services side) |
 | **Shreyansh** (hardware, website) | #13 real machine, new: **Marlin / Ender 3 driver path**, website chain-mode views and hosting, form assets and final README, LLM designer tuning (her `board-eval` is the scorer) |
-| **Both** | #15 pre-kickoff blockers (each stakes their own), #14 submission (umbrella), new: demo video |
+| **Both** | #15 pre-kickoff blockers (the stake is paid), #14 submission (umbrella), new: demo video |
 
 Rough order (the freeze is T-3h before Sun 6 Dec 10:30pm IST):
 
-1. Tonight: blockers (stake, project name, track question); read each other's code.
+1. Tonight: blockers (track question, team page); read each other's code.
 2. Thu night to Fri: Yash gets the contract and a payment live on Hedera testnet (`docs/HEDERA-RUNBOOK.md`); Shreyansh writes
    the Marlin path and measures the machine, and starts the website chain views against `make demo-chain`.
 3. Sat: x402 and ENS (Yash); commissioning and the first real board (Shreyansh); write-ups from the rubrics.
