@@ -6,7 +6,8 @@
   "description": "JobBoardPort, PaymentsPort and PaymentVerifierPort over an EVM chain (local anvil, Hedera EVM via JSON-RPC).",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./conformance": "./test/boardConformance.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -18,7 +19,6 @@
     "viem": "^2.58.8"
   },
   "devDependencies": {
-    "@pcbx/api": "workspace:*",
     "@types/node": "^24.19.4",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

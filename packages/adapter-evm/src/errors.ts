@@ -35,13 +35,32 @@ export function statusOf(code: string): number {
   return 409;
 }
 
-// A RemoteError that also carries the transaction (when there was one) and the underlying error.
+// Hosted RPC endpoints carry an API key in the URL path, and viem 2.58.8 writes `URL: <rpc url>` into the messages of its
+// HttpRequestError / TimeoutError (it strips only basic-auth). Node's util.inspect prints a non-enumerable `cause`, so a raw
+// viem error kept as a cause would put the key into any log that prints the error. Everything that leaves this package
+// therefore holds a redacted summary: no URL of any kind.
+const URL_PATTERN = /[a-z][a-z0-9+.-]*:\/\/[^\s"'<>`)\]]+/gi;
+
+export function redactUrls(text: string): string {
+  return text.replace(URL_PATTERN, "<url redacted>");
+}
+
+// { name, message } of an error with every URL removed: viem's short message only (its long message, details, meta messages
+// and cause chain are where the URL sits).
+export function summarizeError(e: unknown): { name: string; message: string } {
+  if (e instanceof BaseError) return { name: e.name, message: redactUrls(e.shortMessage) };
+  if (e instanceof Error) return { name: e.name, message: redactUrls(e.message) };
+  return { name: typeof e, message: redactUrls(String(e)) };
+}
+
+// A RemoteError that also carries the transaction (when there was one) and a REDACTED summary of the underlying error
+// (`cause` is `{ name, message }`, not enumerable so it stays out of JSON; the original error is not kept).
 export class ChainError extends RemoteError {
   readonly txHash: Hex | undefined;
   constructor(code: string, status = statusOf(code), opts: { cause?: unknown; txHash?: Hex; message?: string } = {}) {
     super(code, status);
-    if (opts.message) this.message = `${code}: ${opts.message}`;
-    if (opts.cause !== undefined) Object.defineProperty(this, "cause", { value: opts.cause, enumerable: false, configurable: true, writable: true });
+    if (opts.message) this.message = `${code}: ${redactUrls(opts.message)}`;
+    if (opts.cause !== undefined) Object.defineProperty(this, "cause", { value: summarizeError(opts.cause), enumerable: false, configurable: true, writable: true });
     this.txHash = opts.txHash;
   }
 }

@@ -8,7 +8,9 @@ export default function setup(): void {
   let solc = process.env.FOUNDRY_SOLC;
   if (!solc) {
     try {
-      solc = execFileSync("sh", ["-c", "command -v solc"], { encoding: "utf8" }).trim();
+      // `command -v` is POSIX shell; Windows has `where` (it may print several matches: the first is the one that runs)
+      const found = process.platform === "win32" ? execFileSync("where", ["solc"], { encoding: "utf8" }) : execFileSync("sh", ["-c", "command -v solc"], { encoding: "utf8" });
+      solc = found.split(/\r?\n/)[0]!.trim();
     } catch {
       solc = undefined;
     }

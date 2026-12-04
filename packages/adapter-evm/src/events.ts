@@ -21,6 +21,17 @@ export interface RawLog {
   data: Hex;
 }
 
+// A log of the contract as the node reports it, unfiltered and decoded no further: every event the contract emits (the
+// board's, PayoutDeferred, Withdrawn, VerifierSet...), with its position in the chain.
+export interface ContractLog {
+  blockNumber: bigint;
+  transactionIndex: number;
+  logIndex: number; // block-wide
+  transactionHash: Hex;
+  topics: Hex[];
+  data: Hex;
+}
+
 export interface EventSource {
   // Every JobBoard log with seq > since, ascending; only those of one job when jobId is given.
   logs(q: { since: number; jobId?: number }): Promise<RawLog[]>;
@@ -38,7 +49,9 @@ export function seqOf(blockNumber: bigint | number, logIndex: number): number {
 }
 
 interface RpcLog {
+  address?: Hex;
   blockNumber: Hex | null;
+  transactionIndex?: Hex | null;
   blockTimestamp?: Hex;
   logIndex: Hex | null;
   transactionHash: Hex | null;
@@ -47,7 +60,7 @@ interface RpcLog {
   removed?: boolean;
 }
 
-// eth_getLogs over block ranges of at most maxBlockRange (public RPCs such as Hashio cap the range).
+// eth_getLogs over block ranges of at most maxBlockRange (default 1000: public RPCs such as Hashio cap the range; the exact cap is UNVERIFIED LIVE, lower it if a live run answers with a range error).
 export class JsonRpcEventSource implements EventSource {
   private readonly client: PublicClient;
   private readonly address: Address;
@@ -59,7 +72,7 @@ export class JsonRpcEventSource implements EventSource {
     this.client = opts.client;
     this.address = opts.address;
     this.fromBlock = opts.fromBlock ?? 0n;
-    this.maxBlockRange = opts.maxBlockRange ?? 5_000n;
+    this.maxBlockRange = opts.maxBlockRange ?? 1_000n;
     if (this.maxBlockRange < 1n) throw new Error("maxBlockRange must be >= 1");
   }
 
@@ -88,6 +101,34 @@ export class JsonRpcEventSource implements EventSource {
     } catch (e) {
       throw toRemoteError(e);
     }
+  }
+
+  // Every log of the contract in blocks fromBlock..toBlock (inclusive), NO topic filter, in chain order. For a reader that
+  // needs more than the board events and where each sits in its block (services/api's indexer); `logs` stays the
+  // board-events-by-cursor view. The range is split into maxBlockRange chunks; removed logs, logs without a position and
+  // logs of another address are dropped.
+  async logsInRange(fromBlock: bigint, toBlock: bigint): Promise<ContractLog[]> {
+    const address = this.address.toLowerCase();
+    const out: ContractLog[] = [];
+    try {
+      for (let from = fromBlock; from <= toBlock; from += this.maxBlockRange) {
+        const to = from + this.maxBlockRange - 1n < toBlock ? from + this.maxBlockRange - 1n : toBlock;
+        const logs = (await this.client.request({
+          method: "eth_getLogs",
+          params: [{ address: this.address, fromBlock: numberToHex(from), toBlock: numberToHex(to) }],
+        })) as unknown as RpcLog[];
+        for (const l of logs) {
+          if (l.removed || l.blockNumber === null || l.logIndex === null || l.transactionHash === null || l.transactionIndex == null) continue;
+          if (l.address?.toLowerCase() !== address) continue;
+          const blockNumber = BigInt(l.blockNumber);
+          if (blockNumber < fromBlock || blockNumber > toBlock) continue;
+          out.push({ blockNumber, transactionIndex: Number(l.transactionIndex), logIndex: Number(l.logIndex), transactionHash: l.transactionHash, topics: l.topics, data: l.data });
+        }
+      }
+    } catch (e) {
+      throw toRemoteError(e);
+    }
+    return out.sort((a, b) => (a.blockNumber < b.blockNumber ? -1 : a.blockNumber > b.blockNumber ? 1 : a.logIndex - b.logIndex));
   }
 
   private async timestamp(block: bigint, fromLog: Hex | undefined): Promise<number> {
