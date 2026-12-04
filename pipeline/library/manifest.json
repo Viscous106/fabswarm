@@ -1,0 +1,15 @@
+{
+  "R_1206": { "lib": "Resistor_SMD.pretty", "fp": "R_1206_3216Metric" },
+  "C_1206": { "lib": "Capacitor_SMD.pretty", "fp": "C_1206_3216Metric" },
+  "LED_1206": { "lib": "LED_SMD.pretty", "fp": "LED_1206_3216Metric" },
+  "PinHeader_1x02_P2.54": { "lib": "Connector_PinHeader_2.54mm.pretty", "fp": "PinHeader_1x02_P2.54mm_Vertical" },
+  "PinHeader_1x03_P2.54": { "lib": "Connector_PinHeader_2.54mm.pretty", "fp": "PinHeader_1x03_P2.54mm_Vertical" },
+  "PinHeader_1x04_P2.54": { "lib": "Connector_PinHeader_2.54mm.pretty", "fp": "PinHeader_1x04_P2.54mm_Vertical" },
+  "PinHeader_1x05_P2.54": { "lib": "Connector_PinHeader_2.54mm.pretty", "fp": "PinHeader_1x05_P2.54mm_Vertical" },
+  "PinHeader_1x06_P2.54": { "lib": "Connector_PinHeader_2.54mm.pretty", "fp": "PinHeader_1x06_P2.54mm_Vertical" },
+  "PinHeader_1x07_P2.54": { "lib": "Connector_PinHeader_2.54mm.pretty", "fp": "PinHeader_1x07_P2.54mm_Vertical" },
+  "PinHeader_1x08_P2.54": { "lib": "Connector_PinHeader_2.54mm.pretty", "fp": "PinHeader_1x08_P2.54mm_Vertical" },
+  "TO92": { "lib": "Package_TO_SOT_THT.pretty", "fp": "TO-92_Inline" },
+  "Terminal_1x02_P5.00": { "lib": "TerminalBlock_Phoenix.pretty", "fp": "TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal" },
+  "DIP8": { "lib": "Package_DIP.pretty", "fp": "DIP-8_W7.62mm" }
+}
