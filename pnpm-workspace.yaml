@@ -5,3 +5,6 @@ packages:
   - web
   - scripts
   - tests/*
+  - contracts
+allowBuilds:
+  '@serialport/bindings-cpp': false # ships prebuilt binaries (prebuilds/); no install script needed

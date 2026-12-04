@@ -7,19 +7,26 @@ the cheater is the cheapest offer. It pays the honest manufacturer, who exports 
 
 Working name `pcbx`; the real name will replace it everywhere (`@pcbx/*`, `eth.pcbx.*`, `pcbx-pipeline`).
 
-> **Status: phase 1, the basic app, with no blockchain.** The job board, the ledger and the name registry run locally behind
-> three ports (`JobBoardPort`, `PaymentsPort`, `RegistryPort`). Phase 2 swaps in Hedera (contract + x402), phase 3 swaps in
-> ENS, phase 4 adds the real machine. See `docs/HLD.md` §1.1.
+> **Status.** Phase 1 (the whole market, no blockchain) is complete and demoable: `make demo`, then open the control panel.
+> The job board, ledger and registry run locally behind three ports (`JobBoardPort`, `PaymentsPort`, `RegistryPort`).
+> Phase 2 has a Solidity `JobBoard` and an EVM adapter that pass the same behaviour suite on a **local** EVM; it has **not**
+> been deployed to Hedera testnet or run against x402, and ENS (phase 3) is not built. The real-machine driver (phase 4) is
+> software-complete and tested on a fake serial port; no real machine has been connected. See `docs/sponsors/README.md`.
 
 ## Try it
 
 ```sh
 make install image keys     # once: dependencies, the KiCad + Freerouting image (~2 GB), throwaway keys in .env.local
-make demo                   # terminal 1: API, verifier, two manufacturers, three designers, website on :3000
-make autopilot              # terminal 2: a scripted client runs one full cycle (about 3 minutes)
+make demo                   # the whole stack: API, verifier, two manufacturers, three designers, the website
 ```
 
-Needs Node 24+, pnpm, Docker. `make help` lists every target.
+Then open **http://localhost:3000/control** and click: post a job, watch the designers work, finalize, compare each
+manufacturer's quote with the price recomputed from its own rate card, pay one that verifies, and follow the print.
+"Run autopilot" does the whole cycle for you (about 3 minutes). Prefer a terminal? `make autopilot` runs the same cycle.
+
+Needs Node 24+, pnpm, Docker. `make help` lists every target. The control panel moves demo money with the client key, so it
+only answers on this machine (`make demo` starts it that way); the safety rules are in
+[`web/README.md`](web/README.md#control-panel). `/stack` shows which adapters are local in phase 1.
 
 What you will see on http://localhost:3000 after the autopilot: the job with its timeline and a proof under every step,
 the money flow, and the red **REFUSED, no payment** receipt for the cheating manufacturer next to the green paid one.
@@ -32,7 +39,7 @@ A real run of the cycle (three separate designer processes, real KiCad): boards 
 
 | Command | What it runs | Docker |
 | --- | --- | --- |
-| `make test` | all TypeScript unit tests (748 at last count) | no |
+| `make test` | every unit test: TypeScript (1,416 at last count) and the Solidity contract tests (33) | no |
 | `make typecheck` | `tsc` on every package | no |
 | `make test-pipeline` | the Python/KiCad tests inside the image (139) | yes |
 | `make e2e` | the whole market in one process with the real pipeline | yes |
@@ -49,7 +56,10 @@ A real run of the cycle (three separate designer processes, real KiCad): boards 
 | `agents/designers` | naive, greedy and LLM-guided designer agents |
 | `packages/agent-kit` | MCP server + `AGENTS.md`/`SKILL.md` so any agent can act as the client or a designer, under a spending budget |
 | `pipeline` | the pinned KiCad 10 + Freerouting image: `sizes place build route verify export` |
-| `web` | the Next.js site: board, job timeline with proofs, money flow, manufacturer pages |
+| `web` | the Next.js site: board, job timeline with proofs, money flow, manufacturer pages, and `/control` (drive the market by clicking) |
+| `contracts` | `JobBoard.sol` (Foundry): escrowed bounty, commit-reveal, verifier-only scores, pull-payment fallback |
+| `packages/adapter-evm` | `EvmJobBoard`, native-transfer payments (not x402) and event sources, tested against a local EVM |
+| `packages/machine` | GRBL streamer, G-code safety clamp, arm switch, pcb2gcode step, photo; `--machine grbl` on the manufacturer |
 | `scripts`, `tests/e2e` | keys, seeding, the demo stack, the autopilot, the end-to-end test |
 | `docs` | HLD, research, diagrams, the implementation plan, AI usage |
 

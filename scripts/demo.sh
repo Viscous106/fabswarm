@@ -64,12 +64,14 @@ else
 fi
 
 if [ -z "${DEMO_NO_WEB:-}" ]; then
-  start web PORT=3000 pnpm -F web dev
+  # The website gets the control panel switched on (it drives the client agent from the browser, localhost only) and the
+  # path of the keys file: it reads only the client's key, server-side, and never sends it to the page.
+  start web PORT=3000 PCBX_WEB_CONTROLS=1 PCBX_ENV_FILE="$ENV_FILE" PCBX_KIT_HOME="$HOMES/web" pnpm -F web dev:local
   wait_for http://localhost:3000/ || true
 fi
 
 echo
-echo "stack is up: API $PCBX_API_URL, website http://localhost:3000"
-echo "next, in another terminal:  pnpm autopilot     (or point an agent at the kit: packages/agent-kit/AGENTS.md)"
+echo "stack is up: API $PCBX_API_URL, website http://localhost:3000  (control panel: http://localhost:3000/control)"
+echo "open http://localhost:3000/control and click, or run in another terminal:  pnpm autopilot"
 echo "Ctrl-C stops everything."
 wait
