@@ -7,12 +7,12 @@ import {
   canonicalBytes, hashBytes, hashJson, mergeRules, orderOf, quoteLogDigest, RateCard, Draft, Rules, verifyQuote,
   type Hex, type JobView, type PaymentRequirements, type QuoteLogEntry, type QuoteRequirements, type QuoteVerdict,
 } from "@pcbx/core";
-import { fetchOf, lowerAddress, nowOf, type KitCtx } from "./ctx.ts";
+import { assetOf, DEFAULT_NETWORK, fetchOf, lowerAddress, networkOf, nowOf, type KitCtx } from "./ctx.ts";
 import { jobFingerprint, paidKey, pendingBountyKey } from "./budget.ts";
 import { askForQuote, provablyNotPaid, purchase, QuoteRefused, type Quoted } from "./paid.ts";
 
-export const NETWORK = "local";
-export const ASSET = "HBAR";
+// Where a ctx has no network or asset of its own (see ctx.ts), quotes must name these.
+export { DEFAULT_ASSET as ASSET, DEFAULT_NETWORK as NETWORK } from "./ctx.ts";
 export const ROOT_NAME = "pcbx.eth";
 export const K = {
   manufacturers: "eth.pcbx.manufacturers",
@@ -24,6 +24,9 @@ export const K = {
 } as const;
 
 const text = new TextDecoder();
+// A link to a transaction, only when the ctx has chain-aware links; otherwise nothing is added.
+export const txLinkOf = (ctx: KitCtx, ref: string): { txLink?: string } => (ctx.links ? { txLink: ctx.links.tx(ref) } : {});
+const paymentLinkOf = (ctx: KitCtx, ref: string): { paymentLink?: string } => (ctx.links ? { paymentLink: ctx.links.tx(ref) } : {});
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function parseJson(s: string | null | undefined): unknown {
@@ -60,6 +63,7 @@ export interface PostJobResult {
   commitDl: number;
   revealDl: number;
   scoreDl: number;
+  txLink?: string; // an explorer link to txRef, when the ctx has links
 }
 
 export async function postJob(
@@ -115,7 +119,7 @@ export async function postJob(
   // this number is neither overwritten nor confused with this one.
   const fp = jobFingerprint({ client: lowerAddress(ctx), draftHash, rulesHash, bounty: bountyTinybar, commitDl, revealDl, scoreDl });
   ctx.budget.rekey(reservation, paidKey("bounty", jobId, fp), { status: "paid", ref: txRef, fp });
-  return { jobId, txRef, rules, draftHash, rulesHash, commitDl, revealDl, scoreDl };
+  return { jobId, txRef, rules, draftHash, rulesHash, commitDl, revealDl, scoreDl, ...txLinkOf(ctx, txRef) };
 }
 
 // ---- quotes
@@ -175,7 +179,7 @@ async function freshQuote(ctx: KitCtx, jobId: number, manufacturer: string): Pro
   const card = cardEntry ? RateCard.safeParse(parseJson(cardEntry.value)) : null;
 
   const verdict = verifyQuote({
-    req, jobId, expectedNetwork: NETWORK, expectedAsset: ASSET, winner, reportBytes,
+    req, jobId, expectedNetwork: networkOf(ctx), expectedAsset: assetOf(ctx), winner, reportBytes,
     cardAtBlock: card?.success ? card.data : null, currentBlock, expectedPayTo: payee, jobRules: jobRules.data, mfrRules: mfrRules.data,
     order: orderOf(draft.data),
   });
@@ -229,6 +233,7 @@ export interface PrintPurchase {
   transactionId: string | null;
   status: string;
   printStatusLink: string;
+  paymentLink?: string; // an explorer link to paymentRef, when the ctx has links
   manifestHash: string | null;
   resumed: boolean; // an earlier payment was delivered by this call; nothing new was paid
   warning?: string;
@@ -259,7 +264,8 @@ export async function payAndPrint(ctx: KitCtx, jobId: number, manufacturer: stri
   const body = paid.body as { status?: string; manifestHash?: string };
   return {
     jobId, manufacturer, amount: paid.amount, paymentRef: paid.paymentRef, transactionId: paid.transactionId,
-    status: body.status ?? "unknown", printStatusLink: `${ctx.apiUrl.replace(/\/+$/, "")}/jobs/${jobId}`, manifestHash: body.manifestHash ?? null,
+    status: body.status ?? "unknown", printStatusLink: ctx.links ? ctx.links.job(jobId) : `${ctx.apiUrl.replace(/\/+$/, "")}/jobs/${jobId}`,
+    ...paymentLinkOf(ctx, paid.paymentRef), manifestHash: body.manifestHash ?? null,
     resumed: paid.resumed,
     ...(paid.warning ? { warning: paid.warning } : {}),
   };
@@ -282,12 +288,15 @@ export async function printStatus(ctx: KitCtx, jobId: number) {
   return {
     jobId, state: job.state, printStarted: job.prints.some((p) => p.type === "PrintStarted"), printDone: done !== undefined, prints: job.prints,
     photoHash: done ? (done.ref as Hex) : null,
-    photoLink: done ? `${ctx.apiUrl.replace(/\/+$/, "")}/files/${done.ref}` : null,
+    photoLink: done ? (ctx.links ? ctx.links.file(done.ref) : `${ctx.apiUrl.replace(/\/+$/, "")}/files/${done.ref}`) : null,
   };
 }
 
+// The budget counts VALUE only (the bounty, a print, a verifier fee). Gas on a chain is paid on top and is not counted.
+export const BUDGET_NOTE = "The budget counts value only (bounties, prints, verifier fees), not gas: on a chain every transaction also costs gas, which is paid from the same account and is not limited here.";
+
 export function budgetStatus(ctx: KitCtx) {
-  return ctx.budget.status();
+  return { ...ctx.budget.status(), note: BUDGET_NOTE };
 }
 
 // ---- doctor
@@ -352,7 +361,16 @@ export async function doctor(ctx: KitCtx): Promise<{ ok: boolean; checks: Check[
     return `manufacturers: ${names.join(", ")}; footprint library: ${lib ?? "(not published)"}`;
   });
   await run("funds", async () => {
-    const rows = (await (await get(`${api}/ledger/balances`)).json()) as { address: string; balance: number }[];
+    // The funds check reads the local API's ledger. Only an explicitly configured chain ctx skips it. A LOCAL ctx whose
+    // API has no ledger, or is in chain mode, is a misconfiguration and must fail (it would pay local value to a chain seller).
+    if (networkOf(ctx) !== DEFAULT_NETWORK) return "funds: not checked (chain mode)";
+    const res = await fetchOf(ctx)(`${api}/ledger/balances`);
+    if (res.status === 409 && (await res.json().catch(() => ({}) as { code?: string })).code === "CHAIN_MODE") {
+      return fail("the API is in chain mode but this ctx is local (it has no local ledger to read)", "Build the ctx with network/asset/ports from chainPortsFromEnv (chain mode), or point PCBX_API_URL at a local-mode API.");
+    }
+    if (res.status === 404) return fail(`the API at ${api} has no ledger (HTTP 404 on /ledger/balances)`, "Point PCBX_API_URL at a local-mode API, or build the ctx with network/asset/ports for chain mode.");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = (await res.json()) as { address: string; balance: number }[];
     const mine = rows.find((r) => r.address.toLowerCase() === lowerAddress(ctx))?.balance ?? 0;
     if (mine <= 0) return fail(`account ${lowerAddress(ctx)} has no funds`, "Ask the human to fund it (the API's dev faucet: POST /ledger/faucet).");
     return `account ${lowerAddress(ctx)} holds ${mine} tinybars`;

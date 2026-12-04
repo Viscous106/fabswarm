@@ -65,7 +65,7 @@ export function createServer(ctx: KitCtx): McpServer {
 
   // ---- client tools
   server.registerTool("doctor", { description: "Checklist of setup checks (API, state file, registry, funds, manufacturers, verifier) with pass/fail and fixes.", inputSchema: {}, annotations: read }, () => respond(() => doctor(ctx)));
-  server.registerTool("budget_status", { description: "Spending limits, what was spent today (UTC day), and what was paid per job.", inputSchema: {}, annotations: read }, () => respond(() => budgetStatus(ctx)));
+  server.registerTool("budget_status", { description: "Spending limits, what was spent today (UTC day), and what was paid per job. The budget counts value only, not gas.", inputSchema: {}, annotations: read }, () => respond(() => budgetStatus(ctx)));
   server.registerTool(
     "post_job",
     {

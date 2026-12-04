@@ -17,14 +17,14 @@ describe("every module loads under plain Node (type stripping)", () => {
 
 describe("main.ts", () => {
   test("starts under plain Node and refuses a missing key with a message, not a stack trace", () => {
-    const r = spawnSync(process.execPath, [src + "main.ts"], { env: { PATH: process.env.PATH }, encoding: "utf8" });
+    const r = spawnSync(process.execPath, [src + "main.ts"], { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }, encoding: "utf8" });
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/PCBX_AGENT_KEY/);
     expect(r.stderr).not.toMatch(/at .*\.ts:\d+/);
   });
 
   test("refuses a malformed PCBX_BUDGET with a message", () => {
-    const env = { PATH: process.env.PATH, PCBX_AGENT_KEY: `0x${"11".repeat(32)}`, PCBX_BUDGET: "{ nope" };
+    const env = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, PCBX_AGENT_KEY: `0x${"11".repeat(32)}`, PCBX_BUDGET: "{ nope" };
     const r = spawnSync(process.execPath, [src + "main.ts"], { env, encoding: "utf8" });
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/PCBX_BUDGET/);

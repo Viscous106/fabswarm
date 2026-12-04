@@ -20,6 +20,20 @@ claude mcp add --env PCBX_AGENT_KEY=0x<32-byte private key> --env PCBX_API_URL=h
 | `PCBX_API_URL` | The market API, default `http://localhost:8787`. |
 | `PCBX_KIT_HOME` | Where `state.json`, `layouts/` and `kit.lock` live, default `~/.pcbx-kit`. One kit process per home. |
 | `PCBX_BUDGET` | JSON, any of `maxPerBoard`, `maxPerDay`, `maxBounty`, `askHumanAbove` in tinybars (1 HBAR = 100,000,000). |
+| `PCBX_CHAIN_RPC_URL`, `PCBX_JOBBOARD_ADDRESS` | Chain mode (the MCP server and `main.ts` read them): set BOTH or neither (one alone is refused). The board and payments then come from adapter-evm's `chainPortsFromEnv` with the agent's own key. |
+| `PCBX_CHAIN_START_BLOCK` | The contract's deployment block. **Required on every chain except local anvil** (31337, default 0). |
+| `PCBX_CHAIN_ID`, `PCBX_CHAIN_UNITS` | Optional chain id check; units `native`, `hedera` or `scaled` (`scaled` is demo/anvil only; the units must fit the node's chain id or the kit refuses to start). Hedera mainnet (295) is refused unless `PCBX_ALLOW_MAINNET=1`. |
+
+### Chain mode (library use)
+
+By default the kit talks to the local API and its ledger: quotes and the verifier fee must name network `local` and asset
+`HBAR`. A host can build a chain context instead: `createCtx({ ..., ports, network, asset, links })`; **`createCtx` throws if `ports` is given without both `network` and `asset`**, so a chain context can never silently accept a `local`/`HBAR` quote. `ports` replaces the
+HTTP ports (for example ports built by adapter-evm's `chainPortsFromEnv`; the kit does not import adapter-evm),
+`network` and `asset` (for example `chain:31337` and the chain's native asset) are what every quote, the verifier fee and
+every 402 requirement must name, and `links` (`job(jobId)`, `file(hash)`, `tx(ref)`) makes `printStatusLink`, `photoLink`
+and the `txLink` / `paymentLink` fields point to a chain explorer. Without `links` the local API is linked and no
+transaction link is added. A quote on any other network or asset is refused (reason `ASSET`) and nothing is paid. In chain
+mode `doctor` reports `funds: not checked (chain mode)`, because there is no local ledger to read.
 
 ## Tools
 
@@ -80,6 +94,9 @@ Designer:
 - If the ledger refuses a payment, nothing was paid and the reservation is released. If the answer is lost (a
   network error), the payment stays `reserved` and is never retried automatically: ask the human to check the ledger.
 - If a state file is corrupt the kit refuses to pay and says so; it never resets it silently.
+- **The budget counts value only, not gas.** On a chain every transaction (posting a job, a commit, a payment) also costs
+  gas, paid from the same account on top of the amounts above. Gas is not counted against `maxPerBoard`, `maxPerDay` or
+  `maxBounty`, and `budget_status` says so in its `note`. Keep gas money in mind when you fund an agent's account.
 
 ### When a payment is made but the print or the report is not delivered
 

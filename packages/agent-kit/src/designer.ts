@@ -10,10 +10,10 @@ import {
   type Hex, type JobView, type PaymentRequirements as Requirements,
 } from "@pcbx/core";
 import { instanceKey, jobFingerprint } from "./budget.ts";
-import { lowerAddress, type KitCtx } from "./ctx.ts";
+import { assetOf, lowerAddress, networkOf, type KitCtx } from "./ctx.ts";
 import { askForQuote, purchase, type Quoted } from "./paid.ts";
 import { withKeyLock } from "./mutex.ts";
-import { ASSET, endpointOf, K, NETWORK, VERIFIER_NAME } from "./client.ts";
+import { endpointOf, K, txLinkOf, VERIFIER_NAME } from "./client.ts";
 import { readLayout, saveLayout } from "./state.ts";
 
 const text = new TextDecoder();
@@ -46,7 +46,7 @@ export async function getJob(ctx: KitCtx, jobId: number): Promise<{ job: JobView
   return { job, draft: draft.data, rules: rules.data };
 }
 
-export async function commitLayout(ctx: KitCtx, jobId: number, layoutPath: string): Promise<{ jobId: number; txRef: string; layoutHash: Hex; commitment: Hex }> {
+export async function commitLayout(ctx: KitCtx, jobId: number, layoutPath: string): Promise<{ jobId: number; txRef: string; layoutHash: Hex; commitment: Hex; txLink?: string }> {
   ctx.budget.assertUsable(); // no readable state means no salt could be kept: do not commit
   let bytes: Uint8Array;
   try {
@@ -77,11 +77,11 @@ export async function commitLayout(ctx: KitCtx, jobId: number, layoutPath: strin
 
     const c = commitment(jobId, me, layoutHash, salt);
     const { txRef } = await ctx.ports.board.commit({ jobId, designer: me, commitment: c });
-    return { jobId, txRef, layoutHash, commitment: c };
+    return { jobId, txRef, layoutHash, commitment: c, ...txLinkOf(ctx, txRef) };
   });
 }
 
-export async function revealLayout(ctx: KitCtx, jobId: number): Promise<{ jobId: number; txRef: string; layoutHash: Hex }> {
+export async function revealLayout(ctx: KitCtx, jobId: number): Promise<{ jobId: number; txRef: string; layoutHash: Hex; txLink?: string }> {
   ctx.budget.assertUsable();
   const { salts, layouts } = ctx.budget.state;
   const inst = instanceKey(jobId, jobFingerprint(await ctx.ports.board.getJob(jobId)));
@@ -96,7 +96,7 @@ export async function revealLayout(ctx: KitCtx, jobId: number): Promise<{ jobId:
   const stored = await ctx.ports.files.put(bytes);
   if (stored !== layoutHash) throw new Error("hash mismatch: the API stored the layout under a different hash than keccak256 of its bytes");
   const { txRef } = await ctx.ports.board.reveal({ jobId, designer: lowerAddress(ctx), layoutHash, salt });
-  return { jobId, txRef, layoutHash };
+  return { jobId, txRef, layoutHash, ...txLinkOf(ctx, txRef) };
 }
 
 export async function requestVerification(ctx: KitCtx, jobId: number): Promise<{ reportHash: Hex; report: Report }> {
@@ -115,7 +115,8 @@ export async function requestVerification(ctx: KitCtx, jobId: number): Promise<{
     if (!req.success) problems.push("malformed requirement");
     else {
       const r = req.data;
-      if (r.network !== NETWORK || r.asset !== ASSET) problems.push(`network/asset ${r.network}/${r.asset} is not ${NETWORK}/${ASSET}`);
+      const [network, asset] = [networkOf(ctx), assetOf(ctx)];
+      if (r.network !== network || r.asset !== asset) problems.push(`network/asset ${r.network}/${r.asset} is not ${network}/${asset}`);
       if (r.extra.jobId !== jobId || typeof r.extra.designer !== "string" || r.extra.designer.toLowerCase() !== me) problems.push("bound to another job or designer");
       if (!price || r.amount !== price) problems.push(`amount ${r.amount} != registry price ${price ?? "(none)"}`);
       if (!payee || r.payTo.toLowerCase() !== payee.toLowerCase()) problems.push(`payTo ${r.payTo} != registry account ${payee ?? "(none)"}`);

@@ -3,9 +3,14 @@
 //   claude mcp add --env PCBX_AGENT_KEY=0x... --transport stdio pcbx -- node packages/agent-kit/dist/main.js
 // Env: PCBX_AGENT_KEY (required, 0x + 32-byte private key), PCBX_API_URL (http://localhost:8787),
 //      PCBX_KIT_HOME (~/.pcbx-kit), PCBX_BUDGET (JSON, any of maxPerBoard/maxPerDay/maxBounty/askHumanAbove in tinybars).
+// Chain mode: with PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS both set (PCBX_CHAIN_ID and PCBX_CHAIN_UNITS optional), the
+// board and the payments are the chain's, signed with PCBX_AGENT_KEY; files and the registry stay on the API. A budget in
+// chain mode counts value only, not gas.
 // stdout is the MCP channel: everything for humans goes to stderr.
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@pcbx/adapter-evm";
+import { HttpFiles, HttpRegistry } from "@pcbx/core";
 import { describeRegistry, registryFromEnv } from "@pcbx/adapter-ens";
 import { createCtx } from "./ctx.ts";
 import { createServer } from "./server.ts";
@@ -37,9 +42,22 @@ try {
 } catch (e) {
   die((e as Error).message);
 }
-const ctx = createCtx({ apiUrl, key: key as `0x${string}`, policy, ...(registry ? { registry } : {}), ...(process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {}) });
+let chain: ChainPorts | null = null;
+try {
+  if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: key as `0x${string}` });
+} catch (e) {
+  if (!(e instanceof ChainConfigError)) throw e;
+  die(e.message);
+}
+const home = process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {};
+const ctx = chain
+  ? createCtx({
+      apiUrl, key: key as `0x${string}`, policy, ...home, ...(registry ? { registry } : {}), network: chain.network, asset: chain.asset,
+      ports: { board: chain.board, payments: chain.payments, files: new HttpFiles(apiUrl), registry: new HttpRegistry(apiUrl) },
+    })
+  : createCtx({ apiUrl, key: key as `0x${string}`, policy, ...home, ...(registry ? { registry } : {}) });
 if (ctx.budget.fault) console.error(`warning: ${ctx.budget.fault.message}`); // the server still starts: every paying tool refuses and shows this
 
 const server = createServer(ctx);
 await server.connect(new StdioServerTransport());
-console.error(`pcbx agent kit ${ctx.account.address} connected (api: ${apiUrl}; registry: ${describeRegistry(process.env)})`);
+console.error(`pcbx agent kit ${ctx.account.address} connected (api: ${apiUrl}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""}; registry: ${describeRegistry(process.env)})`);
