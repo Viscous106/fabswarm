@@ -34,6 +34,7 @@ export interface VerifierDeps {
   runPipeline: (args: string[], opts: RunOptions) => Promise<RunResult>;
   now: () => number; // unix seconds
   maxConcurrent?: number; // simultaneous pipeline runs, default 2
+  scoreMarginSeconds?: number; // refuse to quote when fewer than this many seconds remain before scoreDl (default 20), so a fee is never taken for a check that cannot finish in time
   maxQueue?: number; // checks allowed to wait for a free slot before new ones are refused (409 BUSY), default 16
   timeoutMs?: number; // per pipeline run, default 180000
   workDir?: string; // where per-check scratch directories go, default the OS temp dir
@@ -107,7 +108,7 @@ export function createVerifierApp(d: VerifierDeps): Hono<PaidEnv> {
           const job = await loadJob(jobId);
           if (!job.reveals.some((r) => r.designer.toLowerCase() === designer)) throw new HttpError(409, "NOT_REVEALED");
           if (job.scores.some((s) => s.designer.toLowerCase() === designer)) throw new HttpError(409, "ALREADY_SCORED");
-          if (d.now() >= job.scoreDl) throw new HttpError(409, "SCORE_CLOSED");
+          if (d.now() + (d.scoreMarginSeconds ?? 20) >= job.scoreDl) throw new HttpError(409, "SCORE_CLOSED");
           if (running.has(key(jobId, designer))) throw new HttpError(409, "VERIFY_IN_PROGRESS");
           if ((runsStarted.get(key(jobId, designer)) ?? 0) >= MAX_RUNS) throw new HttpError(409, "TOO_MANY_RUNS");
           if (pool.queued >= (d.maxQueue ?? 16)) throw new HttpError(409, "BUSY");

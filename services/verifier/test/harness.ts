@@ -20,7 +20,7 @@ export const FEE = 10_000_000;
 
 export interface PipelineCall { args: string[]; opts: RunOptions; files: Record<string, Uint8Array>; }
 
-export async function setup(over: { runPipeline?: VerifierDeps["runPipeline"]; maxConcurrent?: number; maxQueue?: number; files?: VerifierDeps["files"] } = {}) {
+export async function setup(over: { runPipeline?: VerifierDeps["runPipeline"]; maxConcurrent?: number; maxQueue?: number; scoreMarginSeconds?: number; files?: VerifierDeps["files"] } = {}) {
   const api = makeApi({ t0: 1000, verifier: VERIFIER_ADDR });
   api.registry.setText(VERIFIER_NAME, "eth.pcbx.verifier.price", String(FEE));
   api.registry.setText(VERIFIER_NAME, "eth.pcbx.hedera-account", FEE_RECIPIENT);
@@ -55,7 +55,7 @@ export async function setup(over: { runPipeline?: VerifierDeps["runPipeline"]; m
   const deps: VerifierDeps = {
     board, registry, files: over.files ?? files, paymentVerifier: new LedgerVerifier("http://api.test", api.fetch), claims: new MemoryClaims(),
     address: VERIFIER_ADDR, name: VERIFIER_NAME, image: "pcbx-pipeline:test", runPipeline: over.runPipeline ?? fakePipeline,
-    now: () => api.clock.t, maxConcurrent: over.maxConcurrent ?? 2, ...(over.maxQueue !== undefined ? { maxQueue: over.maxQueue } : {}), timeoutMs: 5000,
+    now: () => api.clock.t, maxConcurrent: over.maxConcurrent ?? 2, ...(over.maxQueue !== undefined ? { maxQueue: over.maxQueue } : {}), ...(over.scoreMarginSeconds !== undefined ? { scoreMarginSeconds: over.scoreMarginSeconds } : {}), timeoutMs: 5000,
   };
   const app = createVerifierApp(deps);
 

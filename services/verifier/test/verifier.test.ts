@@ -236,6 +236,27 @@ describe("running the pipeline", () => {
   });
 });
 
+describe("no fee is taken for a check that cannot finish in time", () => {
+  test("within the safety margin of the score deadline the verifier refuses to quote: SCORE_CLOSED, before any fee", async () => {
+    const s = await setup(); // scoreDl 1300, default margin 20 s
+    await s.reveal(D1);
+    const ask = () => s.app.request("/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId: s.jobId, designer: D1 }) });
+    s.api.clock.t = 1279;
+    expect((await ask()).status).toBe(402); // 21 s left: enough
+    s.api.clock.t = 1281;
+    const late = await ask();
+    expect(late.status).toBe(409); // 19 s left: a check that could end after the deadline would keep the fee and give nothing
+    expect(await late.json()).toEqual({ code: "SCORE_CLOSED" });
+  });
+
+  test("the margin is configurable", async () => {
+    const s = await setup({ scoreMarginSeconds: 0 });
+    await s.reveal(D1);
+    s.api.clock.t = 1299;
+    expect((await s.app.request("/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId: s.jobId, designer: D1 }) })).status).toBe(402);
+  });
+});
+
 describe("abuse limits (independent review)", () => {
   test("one fee buys at most 3 pipeline runs: after that the same reference gets 409 TOO_MANY_RUNS and no run", async () => {
     const s = await setup();

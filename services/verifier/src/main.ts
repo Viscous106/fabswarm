@@ -1,7 +1,7 @@
 // Start the verifier: `pnpm -F @pcbx/verifier start`.
 // Env: PCBX_AGENT_KEY (required: the verifier's private key; its address is the only one the job board accepts
 // scores from), PCBX_API_URL (http://localhost:8787), PORT (8788), PCBX_PIPELINE_IMAGE (pcbx-pipeline:dev),
-// PCBX_VERIFIER_NAME (verifier.pcbx.eth), PCBX_VERIFIER_CONCURRENCY (2).
+// PCBX_VERIFIER_NAME (verifier.pcbx.eth), PCBX_VERIFIER_CONCURRENCY (2), PCBX_SCORE_MARGIN_SECONDS (20).
 import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier } from "@pcbx/core";
 import { MemoryClaims } from "@pcbx/core/server";
 import { serve } from "@hono/node-server";
@@ -30,5 +30,6 @@ const app = createVerifierApp({
   runPipeline,
   now: () => Math.floor(Date.now() / 1000),
   maxConcurrent: Number(process.env.PCBX_VERIFIER_CONCURRENCY ?? 2),
+  scoreMarginSeconds: Number(process.env.PCBX_SCORE_MARGIN_SECONDS ?? 20),
 });
 serve({ fetch: app.fetch, port, hostname: process.env.PCBX_HOST ?? "127.0.0.1" }, (info) => console.log(`pcbx verifier ${address} listening on http://localhost:${info.port} (api: ${apiUrl})`));
