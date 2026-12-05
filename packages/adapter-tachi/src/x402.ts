@@ -129,6 +129,19 @@ export class TachiX402Payments implements PaymentsPort {
 
 // ---------------------------------------------------------------- seller
 
+// The paymentRef the seller hands its handler for a PAYMENT-SIGNATURE header ("<wallet>:<nonce>", lower case), or null
+// when the header is not a Tachi payment. Lets a seller tell "this same payment again" from "another payment" before
+// the gate runs (the manufacturer's ALREADY_PAID check).
+export function tachiPaymentRefOf(header: string): string | null {
+  try {
+    const sp = decodeHeader<TachiPaymentPayload>(header)?.payload;
+    if (!sp || !isAddress(sp.wallet) || !isHex32(sp.payment?.nonce)) return null;
+    return `${lower(sp.wallet)}:${sp.payment.nonce.toLowerCase()}`;
+  } catch {
+    return null;
+  }
+}
+
 export interface TachiSellerOptions {
   getRequirements(c: Context): Promise<PaymentRequirements | { status: 400 | 404 | 409; code: string; message?: string }>;
   rpc: TachiRpc;
