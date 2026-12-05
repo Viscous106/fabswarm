@@ -74,7 +74,7 @@ Commands run from the repo root on the laptop unless they say "on the box". Repl
    scp snapshot.sqlite viscous@91.98.73.73:~/fabswarm/snapshot.sqlite.part
    ssh viscous@91.98.73.73 'mv ~/fabswarm/snapshot.sqlite.part ~/fabswarm/snapshot.sqlite'
    ```
-5. **On the box: create (do not start), load the snapshot into the volume, then start.** Loading before the first start means the API's very first boot
+5. **On the box** (first create `~/fabswarm/.env` with the write token, see "The write token" below: Compose refuses to run without it): **create (do not start), load the snapshot into the volume, then start.** Loading before the first start means the API's very first boot
    restores it, instead of indexing into an empty database first:
    ```bash
    cd ~/fabswarm
@@ -96,8 +96,18 @@ Commands run from the repo root on the laptop unless they say "on the box". Repl
 8. **After:** run the step 2 command again. Every mergit container must still be `Up` with unchanged uptime, and free RAM and disk close to before.
 9. **Check the site:** `/`, `/flow`, `/stack`, `/m/mill.fabswarm.eth` and `/jobs/<a job id from the home page>` show chain data and no API-problem banner once `lagging`
    is `null` (there is no `/jobs` index page); a job page's file links point at the tunnel host and open; `POST <tunnel-url>/files` answers `405 READ_ONLY`;
-   `/control` says controls are off.
+   `/control` shows the access-code form (locked) to a visitor without the code.
 10. **Keep the website awake** (Render's own cron jobs are not free): a free external pinger (UptimeRobot or cron-job.org, every 5 minutes, `GET /` on the website).
+
+**The write token. Create it BEFORE step 5, because from now on every `docker compose` command in `~/fabswarm` (`ps`, `logs`, `down`, not only `up`) refuses to run without it.**
+The box API is read-only; a bearer token lets the trusted callers (the laptop's agents, the website's control panel, see "Posting a job from the public site") `POST /files` and
+`POST /logs/quote` and nothing else. It lives only in `~/fabswarm/.env` on the box, which Compose reads for `${PCBX_WRITE_TOKEN}`. Anyone with Docker access on this shared box can
+still read it (`docker compose config`, `docker inspect`), so treat it as shared with whoever administers the box:
+```bash
+cd ~/fabswarm && umask 077 && printf 'PCBX_WRITE_TOKEN=%s\n' "$(openssl rand -hex 24)" > .env && chmod 600 .env
+grep -c PCBX_WRITE_TOKEN .env          # 1; do not print the value into a shared terminal or a chat
+```
+Then `docker compose up -d --no-deps --force-recreate api`. The same value goes to the laptop and to Render as `PCBX_API_TOKEN` (below).
 
 **Quick tunnel limits (Cloudflare's own page):** no uptime guarantee; no Server-Sent Events, so the website's live refresh may not stream through it (reload the
 page); 429 beyond 200 requests in flight. **The URL changes** whenever the tunnel container restarts (a box reboot, `docker restart`, or the container being
@@ -109,12 +119,17 @@ image and the folder; the pulled cloudflared image can stay, mergit may use it. 
 
 ## Know before you publish
 
-- **The API has no authentication, and now it is public** (anyone with the tunnel URL can read everything). The box API is read-only: it answers `405 READ_ONLY` to
-  every write, including `POST /files` and `POST /logs/quote`. In chain mode the job and money write routes answer `409 CHAIN_MODE` as well, and registry writes are
-  off. The laptop API (the fallback below, and the agents' own) is **not** read-only: there `POST /files` and `POST /logs/quote` stay open. `POST /logs/quote`
+- **The API has no user accounts, and now it is public** (anyone with the tunnel URL can read everything). The box API is read-only: it answers `405 READ_ONLY` to
+  every write except `POST /files` and `POST /logs/quote` with the write token (`Authorization: Bearer`), and file uploads stop at a total of 256 MB (`PCBX_FILES_MAX_BYTES`,
+  `507 STORE_FULL`). In chain mode the job and money write routes answer `409 CHAIN_MODE` as well, and registry writes are off. A holder of the token can still add rows to
+  `/logs/quote` (below). The laptop API (the fallback below, and the agents' own) is **not** read-only: there `POST /files` and `POST /logs/quote` stay open. `POST /logs/quote`
   checks that the job exists and that the signature matches the *signer in the request*, not that the signer is the job's client, so on the laptop API anyone with a
   throwaway key can add a "refused" or "accepted" row to `/flow` for a real job (code that predates this deployment).
-- The control panel (`PCBX_WEB_CONTROLS`) must stay unset on Render: it can post jobs and spend HBAR.
+- The control panel is on at Render **only behind an access code** (`PCBX_CONTROL_CODE`, at least 12 characters): anyone who has the code can post jobs and spend the demo client's
+  HBAR. What bounds it: the kit's budget caps bounties (10 HBAR a day by default; the budget file is in a temp directory, so a Render restart resets it), and the public site adds a
+  0.1 HBAR minimum bounty, 12 posts an hour and 40 a day for everyone. A post also costs a transaction fee, two files on the box, and a pipeline run by each designer on your laptop;
+  the kit's budget does not cap those. Wrong codes are limited per client address (8 per 10 minutes) under a site-wide ceiling. Give the code only to judges, and change it in the dashboard to end every session.
+  The key is a throwaway testnet key kept in a Render Secret File. See "Posting a job from the public site".
 - No key is on the box: the API needs none, the image is built from the committed files with `.env*`, `.claude` and `.mcp.json` ignored, and the snapshot is only the
   API's SQLite file. (The sandbox that prepared this cannot read `.env*`, so "no key in the image" rests on the ignore rules and `git archive`, not on a scan.)
 - The contract (`0x3a55a7cc…`, from block 43872549) is the 3 Dec redeploy, the same one the README and CLAUDE.md name. The 2 Dec contract (`0x0a609f2B…`) is retired;
@@ -127,6 +142,39 @@ image and the folder; the pulled cloudflared image can stay, mergit may use it. 
   (`NODE_OPTIONS`); that bounds the heap, not the whole process, and a build under the cap on a laptop is not a measurement of Render's 512 MB. If the build fails
   for memory, change the cap in `render.yaml` once, then build elsewhere or move to a paid plan.
 - The mergit box is paid for through judging (Yash, 4 Dec). Take a Hetzner snapshot or delete the box on purpose afterwards; if it is deleted, the site's API is gone.
+
+## Posting a job from the public site
+
+A judge with the access code opens https://fabswarm-web.onrender.com/control (the header's "Post a job"), enters the code, picks a preset and posts. The website signs the job on
+Hedera testnet with the demo client's key and stores the draft and rules files on the box API with the write token; the designers, verifier and manufacturers, running on **your laptop
+against the same box API**, take it, and the job page shows their files.
+
+What the public panel does and does not do: post a job, follow its phases, finalize, refund. **Quotes, paying and printing are refused there** (the manufacturers publish `localhost`
+endpoints, unreachable from Render), and so is the autopilot. A job posted while the laptop's agents are off sits until its deadline and can then be refunded.
+
+Rollout, once (the image changed, so rebuild and ship it as in "Steps"):
+
+1. **Box.** Create `~/fabswarm/.env` with the write token (see "The write token" above), then `docker compose up -d --no-deps --force-recreate api`. Check, from anywhere, with the token in your
+   own shell (`export PCBX_API_TOKEN=...`, never in a chat):
+   ```bash
+   U=https://<tunnel-url>
+   curl -s -X POST -H 'content-type: application/octet-stream' --data-binary x $U/files                                          # {"code":"READ_ONLY"} (405)
+   curl -s -X POST -H 'content-type: application/octet-stream' -H "Authorization: Bearer $PCBX_API_TOKEN" --data-binary x $U/files   # {"hash":"0x..."}
+   curl -s -X PUT -H "Authorization: Bearer $PCBX_API_TOKEN" $U/registry/x/text/y                                                  # {"code":"READ_ONLY"}: the token opens only files and quote logs
+   ```
+2. **Render** (fabswarm-web, then Environment). Set `PCBX_CONTROL_CODE` (at least 12 characters, random: `openssl rand -base64 18`; for the judges), `PCBX_API_TOKEN` (the same value as the box's `PCBX_WRITE_TOKEN`), `PCBX_SESSION_SECRET` (`openssl rand -hex 24`; keeps judges signed in across restarts), and add a
+   **Secret File** named `control.env` containing the single line `PCBX_KEY_CLIENT=0x<the value of PCBX_KEY_CLIENT in your laptop's .env.local>`. Do not paste that key anywhere else. The blueprint
+   already sets `PCBX_WEB_CONTROLS=1`, `PCBX_ENV_FILE=/etc/secrets/control.env` and the chain settings. Check that the client address (shown on the unlocked panel) holds testnet HBAR.
+3. **Laptop** (keep it on and awake while judges can post): the agents only, against the box API:
+   ```bash
+   ( set -a; . ./.env.hedera; set +a; export PCBX_API_TOKEN=<the same token>; DEMO_REMOTE_API=https://<tunnel-url> make demo-external )
+   ```
+   It checks the chain, then starts the verifier, the mill, the sim and the three designers (no API, no seed, no website) and says "agents are up against the REMOTE API".
+4. **Try it:** open `/control` on the Render site in a private window: locked. Enter the code, post a "sensor-led" job with a 1 HBAR bounty and 1-minute windows, and watch `/jobs/<id>`: commits, reveals,
+   scores, and the designers' files, then finalize.
+
+If the tunnel URL changes, update `PCBX_API_URL` and `PCBX_PUBLIC_API_URL` on Render and `DEMO_REMOTE_API` on the laptop. To turn public posting off, remove `PCBX_CONTROL_CODE` from Render (the panel then
+answers only to localhost, which on Render is nobody).
 
 ## Fallback: the API on the laptop behind a tunnel
 

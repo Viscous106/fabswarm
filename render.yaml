@@ -1,7 +1,7 @@
 # Render Blueprint: the public WEBSITE only (free plan). The market API runs on the always-on Hetzner box in its own Docker project
 # behind a Cloudflare quick tunnel (deploy/hetzner, docs/HOSTING.md); the agents (designers, mill, verifier) stay on the demo laptop
 # because Render cannot run their `docker run` pipeline. Render builds this from the pushed commit on main; every push to main
-# redeploys. web/test/render-blueprint.test.ts pins the rules below (free plan, no disk, control panel and faucet off, API URLs not in git).
+# redeploys. web/test/render-blueprint.test.ts pins the rules below (free plan, no disk, faucet off, the control panel only behind its secrets, nothing secret in git).
 services:
   - type: web
     name: fabswarm-web
@@ -36,4 +36,26 @@ services:
         value: https://testnet.hashio.io/api
       - key: PCBX_CHAIN_UNITS
         value: hedera
-      # PCBX_WEB_CONTROLS is deliberately NOT set: the control panel can spend, and must stay off on a public site.
+      # The chain settings the control panel needs to sign a job on the same contract the API indexes (public values, no key).
+      - key: PCBX_JOBBOARD_ADDRESS
+        value: "0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d"
+      - key: PCBX_CHAIN_START_BLOCK
+        value: "43872549"
+      # The control panel ("Post a job") is ON, but locked: it spends the demo client's HBAR, so it answers only to someone who enters
+      # PCBX_CONTROL_CODE, and its writes to the box API (draft and rules files) carry PCBX_API_TOKEN, which must equal PCBX_WRITE_TOKEN in
+      # ~/fabswarm/.env on the box. Both are asked for in the dashboard (sync: false) and never stored here. The client's key is in a Render
+      # Secret File named control.env (Dashboard > fabswarm-web > Environment > Secret Files) with one line, PCBX_KEY_CLIENT=0x<64 hex>:
+      # a throwaway testnet key, funded with testnet HBAR only. Without the code the panel refuses everyone; without the token a post fails.
+      # Quotes, paying and printing are refused on the public site (the manufacturers run on the team's machine).
+      - key: PCBX_WEB_CONTROLS
+        value: "1"
+      - key: PCBX_CONTROL_CODE
+        sync: false
+      - key: PCBX_API_TOKEN
+        sync: false
+      # Signs the session cookies (at least 16 random characters, `openssl rand -hex 24`). Without it the site makes a new one at every start, and the free
+      # plan restarts after idling, so every judge would have to enter the code again.
+      - key: PCBX_SESSION_SECRET
+        sync: false
+      - key: PCBX_ENV_FILE
+        value: /etc/secrets/control.env

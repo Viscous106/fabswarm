@@ -30,8 +30,24 @@ describe("render.yaml, the public Render blueprint", () => {
     expect(yaml).not.toMatch(/^\s*plan:\s*(?!free\b)\S+/m);
   });
 
-  it("never mentions the control panel, the faucet or the operator token outside comments, in any YAML spelling", () => {
-    expect(stripComments(yaml)).not.toMatch(/PCBX_WEB_CONTROLS|PCBX_DEV_FAUCET|PCBX_OPERATOR_TOKEN/);
+  it("never mentions the faucet or the operator token outside comments, in any YAML spelling", () => {
+    expect(stripComments(yaml)).not.toMatch(/PCBX_DEV_FAUCET|PCBX_OPERATOR_TOKEN/);
+  });
+
+  it("turns the control panel on only behind its access code, its API token and a secret file for the client key, none of them stored in git", () => {
+    expect(envVar("PCBX_WEB_CONTROLS")?.value).toBe("1");
+    expect(envVar("PCBX_CONTROL_CODE")).toEqual({ sync: "false" }); // the access code: asked for in the dashboard, never a value here
+    expect(envVar("PCBX_API_TOKEN")).toEqual({ sync: "false" }); // the box API's write token
+    expect(envVar("PCBX_SESSION_SECRET")).toEqual({ sync: "false" }); // signs the session cookies; fixed, so a free-plan restart does not log every judge out
+    const envFile = envVar("PCBX_ENV_FILE")?.value ?? "";
+    expect(envFile).toMatch(/^\/etc\/secrets\/[\w.-]+$/); // Render mounts a Secret File here; the key is in that file, not in this one
+    expect(stripComments(yaml)).not.toMatch(/0x[0-9a-fA-F]{64}\b/); // no private key anywhere in the blueprint
+    expect(stripComments(yaml)).not.toMatch(/PCBX_KEY_/); // the key's name only ever appears inside the secret file
+  });
+
+  it("gives the panel the same public chain settings the API runs on", () => {
+    expect(envVar("PCBX_JOBBOARD_ADDRESS")?.value?.toLowerCase()).toBe("0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d");
+    expect(envVar("PCBX_CHAIN_START_BLOCK")?.value).toBe("43872549");
   });
 
   it("health-checks a static page, so a slow API or ENS read cannot take the service down", () => {

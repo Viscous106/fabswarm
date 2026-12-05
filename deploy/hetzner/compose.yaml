@@ -1,5 +1,6 @@
 # The FabSwarm API plus a Cloudflare quick tunnel, as their own Docker project on mergit's shared Hetzner box (docs/HOSTING.md).
-# Run from ~/fabswarm/deploy/hetzner:  docker compose up -d --build
+# Run from ~/fabswarm (compose.yaml and .env are copied there; the image is built on the laptop and loaded with docker load, never built here):
+#   docker compose up -d --no-deps api    (needs PCBX_WRITE_TOKEN in ~/fabswarm/.env, see docs/HOSTING.md)
 # mergit shares this machine, so everything here is built not to disturb it: no host ports (the tunnel dials OUT to Cloudflare and
 # reaches the API over this project's own network), no host mounts, no host network, and hard caps on memory, CPU, processes and logs.
 # The box has no swap, so the kernel's out-of-memory killer picks a victim when RAM runs out: oom_score_adj 500 makes it ours.
@@ -32,9 +33,14 @@ services:
       PCBX_CHAIN_POLL_MS: "5000"
       PCBX_CHAIN_JOBS_CACHE_MS: "300000"
       # The faucet and the operator token are deliberately NOT set: chain mode refuses job and money writes, and registry writes stay off.
-      # Read-only: this API is public and has no authentication, so it refuses every request that is not a read (405 READ_ONLY). Without it
-      # anyone could POST 2 MB files until mergit's shared disk is full. The agents write to the laptop's API, never to this one.
+      # Read-only: this API is public and has no user accounts, so it refuses every request that is not a read (405 READ_ONLY), except the two
+      # writes the write token below allows. Without it anyone could POST 2 MB files until mergit's shared disk is full (uploads also stop at a
+      # total of 256 MB, PCBX_FILES_MAX_BYTES, 507 STORE_FULL).
       PCBX_READ_ONLY: "1"
+      # The one way in for writes: the laptop's agents and the website's control panel send "Authorization: Bearer <this>" and may POST /files and
+      # POST /logs/quote, nothing else. The value is never in this file: it comes from ~/fabswarm/.env on the box (chmod 600, Compose reads it
+      # for ${...} itself), and Compose refuses to start without it.
+      PCBX_WRITE_TOKEN: ${PCBX_WRITE_TOKEN:?put PCBX_WRITE_TOKEN=<at least 16 random characters> in ~/fabswarm/.env}
     volumes:
       - api-data:/data
     # Not /health: in chain mode it answers 503 while the indexer lags, which would keep the tunnel from ever starting.

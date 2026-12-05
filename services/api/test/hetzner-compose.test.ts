@@ -58,6 +58,14 @@ describe("deploy/hetzner", () => {
     for (const text of [compose, dockerfile]) expect(text).not.toMatch(/PCBX_DEV_FAUCET|PCBX_OPERATOR_TOKEN|PCBX_WEB_CONTROLS/);
   });
 
+  it("the write token comes from the box's .env, never from this file", () => {
+    expect(compose).toMatch(/PCBX_WRITE_TOKEN:\s*\$\{PCBX_WRITE_TOKEN:\?[^}]+\}/); // required, interpolated, no default
+    expect(compose).not.toMatch(/PCBX_WRITE_TOKEN:\s*["']?[A-Za-z0-9_\-]{8,}/); // not a literal value
+    expect(compose).not.toMatch(/PCBX_WRITE_TOKEN:-/); // no default token either
+    const hosting = readFileSync(new URL("../../../docs/HOSTING.md", import.meta.url), "utf8");
+    expect(hosting).toMatch(/chmod 600 \.env/);
+  });
+
   it("the image build installs only the API's dependencies and never copies keys", () => {
     for (const entry of [".env*", "node_modules", ".git", "rough", "data", ".claude", ".mcp.json"]) expect(ignore.split(/\r?\n/).map((l) => l.trim())).toContain(entry);
     expect(dockerfile).toMatch(/pnpm install --frozen-lockfile --filter @fabswarm\/api\.\.\./);

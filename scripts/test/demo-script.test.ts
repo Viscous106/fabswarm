@@ -92,3 +92,67 @@ describe("demo.sh: the mill can be a real machine, the cheater never is", () => 
     expect(sim[0]).not.toMatch(/MILL_ARGS|--machine/);
   });
 });
+
+// DEMO_REMOTE_API: the laptop runs only the agents against the public API on the Hetzner box (docs/HOSTING.md, "Posting a job from the public site").
+// The remote branch of the external chain setup: from `if [ -n "$REMOTE_API" ]; then` (the one that says "the API is REMOTE") to its `else`, and the else part to its `fi`.
+function remoteBranch(): { remote: string[]; local: string[] } {
+  const ext = external();
+  const say = ext.findIndex((l) => /the API is REMOTE/.test(l));
+  expect(say, "the remote branch's message").toBeGreaterThan(0);
+  const at = ext.slice(0, say).map((l, i) => [l, i] as const).filter(([l]) => /^\s*if \[ -n "\$REMOTE_API" \]; then/.test(l)).at(-1)![1];
+  const els = ext.findIndex((l, i) => i > say && /^\s*else\s*$/.test(l));
+  const fi = ext.findIndex((l, i) => i > els && /^\s*fi\s*$/.test(l));
+  return { remote: ext.slice(at, els), local: ext.slice(els, fi) };
+}
+
+describe("demo.sh: DEMO_REMOTE_API runs the agents against a remote API", () => {
+  const remote = () => {
+    const a = code.findIndex((l) => /^REMOTE_API=/.test(l));
+    const b = code.findIndex((l, i) => i > a && /^fi$/.test(l));
+    expect(a).toBeGreaterThanOrEqual(0);
+    expect(b).toBeGreaterThan(a);
+    return code.slice(a, b + 1).join("\n");
+  };
+
+  test("it needs the external chain, an https URL (or localhost) and the write token, and exports the remote URL as the API", () => {
+    const b = remote();
+    expect(b).toMatch(/\[ -n "\$EXTERNAL" \] \|\| \{ echo "DEMO_REMOTE_API only works on the external chain/);
+    expect(b).toMatch(/case "\$REMOTE_API" in https:\/\/\*\|/);
+    expect(b).toMatch(/\[ -n "\$\{PCBX_API_TOKEN:-\}" \] \|\| \{ echo "DEMO_REMOTE_API needs PCBX_API_TOKEN/);
+    expect(b).toMatch(/export PCBX_API_URL="\$\{REMOTE_API%\/\}"/);
+  });
+
+  test("the token reaches the children only in remote mode, so a local run never hands it to anything", () => {
+    const start = code.find((l) => /exec env -i/.test(l)) ?? "";
+    expect(start).toMatch(/\$\{REMOTE_API:\+\$\{PCBX_API_TOKEN:\+PCBX_API_TOKEN="\$PCBX_API_TOKEN"\}\}/);
+    // nowhere else is the token read or passed on (echo lines only name it)
+    expect(code.filter((l) => /PCBX_API_TOKEN/.test(l) && !/REMOTE_API/.test(l) && !/^\s*\[ -n "\$\{PCBX_API_TOKEN/.test(l) && !/^\s*echo /.test(l) && !/UPLOAD_CODE|^\s*\[ -n "\$REMOTE_API" \]|Authorization: Bearer/.test(l))).toEqual([]);
+  });
+
+  test("in remote mode no API starts here, nothing is seeded, no website, and the port-in-use check is skipped", () => {
+    const { remote, local } = remoteBranch();
+    expect(remote.some((l) => /start api|seed\.ts|wait_indexed/.test(l))).toBe(false); // the remote branch starts, seeds and indexes nothing
+    expect(local.some((l) => /start api/.test(l))).toBe(true); // the local branch still does
+    expect(local.some((l) => /seed\.ts/.test(l))).toBe(true);
+    expect(code.some((l) => /DEMO_NO_WEB:-\}" \] && \[ -z "\$REMOTE_API" \]/.test(l))).toBe(true);
+    expect(code.some((l) => /\[ -z "\$REMOTE_API" \] && curl -s -o \/dev\/null -m 2 "\$PCBX_API_URL\/health"/.test(l))).toBe(true);
+  });
+
+  test("the URL pattern admits https or a real loopback host only: not http://localhost.evil.example or http://127.0.0.1.evil.example", () => {
+    const line = code.find((l) => /case "\$REMOTE_API" in/.test(l)) ?? "";
+    expect(line).toMatch(/https:\/\/\*\|http:\/\/localhost\|http:\/\/localhost:\*\|http:\/\/localhost\/\*\|http:\/\/127\.0\.0\.1\|http:\/\/127\.0\.0\.1:\*\|http:\/\/127\.0\.0\.1\/\*\) ;;/);
+    expect(line).not.toMatch(/http:\/\/localhost\*|http:\/\/127\.0\.0\.1\*/);
+  });
+
+  test("the remote preflight needs a real 2xx (not any answer), the same contract the agents will use, and a token the API accepts", () => {
+    const b = remoteBranch().remote.join("\n");
+    expect(b).toMatch(/wait_for "\$PCBX_API_URL\/ledger\/balances"/); // wait_for is curl -sf; wait_for_any would accept a Cloudflare error page
+    expect(b).not.toMatch(/wait_for_any/);
+    expect(b).toMatch(/\/health/);
+    expect(b).toMatch(/\$CHAIN_ADDRESS/); // compared with the contract the remote API reports
+    expect(b).toMatch(/Authorization: Bearer \$PCBX_API_TOKEN/);
+    expect(b).toMatch(/\$PCBX_API_URL\/files/); // one real test upload
+    expect(b).toMatch(/refused the write token/);
+  });
+});
+
