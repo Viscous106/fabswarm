@@ -27,7 +27,7 @@ export interface DeployPlan {
 }
 
 export const DEFAULT_PLAN: DeployPlan = {
-  gasSatsPerAgent: 20_000n, // a call costs at most 1,000 sats (1M gas at 1 msat/gas); a demo cycle needs a few dozen
+  gasSatsPerAgent: 4_000n, // a call reserves at most 1,000 sats (1M gas at 1 msat/gas) and typically uses 100-400; the faucet gives 50,000 sats a day
   clientTokens: 10_000n * TFAB,
   wallets: {
     client: { payees: ["mill", "verifier"], perPayment: 200n * TFAB, daily: 1_000n * TFAB, mint: 2_000n * TFAB },
@@ -86,7 +86,7 @@ export async function deployTachi(o: DeployOptions): Promise<TachiDeployment> {
     return at;
   };
 
-  const needSats = plan.gasSatsPerAgent * BigInt(AGENTS.length) + 20_000n;
+  const needSats = plan.gasSatsPerAgent * BigInt(AGENTS.length) + 10_000n; // the agents' gas plus ~17 funder transactions
   const have = await sender.balanceSats(funder.address);
   if (!dep.txs.token && have < needSats) throw new Error(`the funder has ${have} sats on Tachi; deploying needs about ${needSats} (run \`deposit\` first)`);
 
