@@ -25,3 +25,14 @@ export const ratingsAbi = ${JSON.stringify(ratings.abi, null, 2)} as const;
 export const ratingsBytecode = "${ratings.bytecode.object}" as const;
 `,
 );
+
+// PrintEscrow (contracts/src/PrintEscrow.sol): the escrowed print payment.
+const escrow = JSON.parse(readFileSync(new URL("../../../contracts/out/PrintEscrow.sol/PrintEscrow.json", import.meta.url), "utf8")) as { abi: unknown; bytecode: { object: string } };
+writeFileSync(
+  new URL("../src/escrowArtifact.ts", import.meta.url),
+  `// GENERATED from contracts/out/PrintEscrow.sol/PrintEscrow.json by scripts/gen-abi.ts. Do not edit; after changing PrintEscrow.sol run
+//   (cd contracts && forge build) && pnpm -F @fabswarm/adapter-evm gen:abi
+export const printEscrowAbi = ${JSON.stringify(escrow.abi, null, 2)} as const;
+export const printEscrowBytecode = "${escrow.bytecode.object}" as const;
+`,
+);

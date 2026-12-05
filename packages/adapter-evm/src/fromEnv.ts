@@ -13,6 +13,8 @@
 //                          except on a local dev chain (31337), where it defaults to 0; an explicit value is honoured anywhere.
 //                          Without it a live chain would be read from genesis: thousands of eth_getLogs pages per call.
 //   PCBX_ALLOW_MAINNET     Hedera mainnet (chain 295) is refused unless this is `1` (real HBAR moves there).
+//   PCBX_ESCROW_ADDRESS    optional: a PrintEscrow next to the board. Prints are then LOCKED (escrow.ts): the manufacturer verifies the
+//                          lock, PrintDone marks it delivered, the client releases (or anyone after the review window).
 //
 // Anything wrong is refused with a ChainConfigError that names the variable (or `key`). Neither the key nor the RPC URL
 // (hosted endpoints carry an API key in their path) is ever put into an error message.
@@ -22,6 +24,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { ChainError } from "./errors.ts";
 import { EvmJobBoard } from "./jobBoard.ts";
 import { ChainPayments, ChainPaymentVerifier } from "./payments.ts";
+import { ESCROW_VARIABLE, EscrowPayments, EscrowPaymentVerifier, EvmEscrow, escrowBoard } from "./escrow.ts";
 import { HEDERA_UNITS, LOCAL_DEV_CHAIN_IDS, SCALED_UNITS, UnitsMismatchError, checkUnitsForChain, unitsByName, type Units } from "./units.ts";
 
 // A setting that is missing or wrong. `variable` is the environment variable, or "key" for the private key.
@@ -73,6 +76,9 @@ export interface ChainPorts {
   network: string; // `chain:<chainId>`: what quotes carry as `network` and the verifier insists on
   asset: "HBAR" | "ETH"; // what quotes carry as `asset`
   units: Units;
+  // PCBX_ESCROW_ADDRESS: the print is locked in PrintEscrow (escrow.ts) instead of paid straight to the manufacturer; the
+  // board's markDone also marks the lock delivered, and the client releases with escrow.release after PrintDone.
+  escrow?: EvmEscrow;
   address: Address; // the actor's address (lower case), derived from the key
 }
 
@@ -141,10 +147,27 @@ export async function chainPortsFromEnv(env: ChainEnv, opts: { key: Hex }): Prom
   const address = account.address.toLowerCase() as Address;
   const network = `chain:${chainId}`;
   const base = { rpcUrl, chainId, transport, units };
+  const board = new EvmJobBoard({ ...base, contractAddress: contractAddress.toLowerCase() as Address, accounts: [account], fromBlock });
+  const payments = new ChainPayments({ ...base, accounts: [account] });
+  const paymentVerifier = new ChainPaymentVerifier({ ...base, network });
+  const escrowAt = env[ESCROW_VARIABLE]?.trim();
+  let escrow: EvmEscrow | undefined;
+  if (escrowAt) {
+    if (!isAddress(escrowAt)) throw new ChainConfigError(ESCROW_VARIABLE, "must be the PrintEscrow contract's 0x address");
+    let escrowCode: Hex | undefined;
+    try {
+      escrowCode = await probe.getCode({ address: escrowAt as Hex });
+    } catch {
+      throw new ChainConfigError("PCBX_CHAIN_RPC_URL", "the node did not answer eth_getCode");
+    }
+    if (!escrowCode || escrowCode === "0x") throw new ChainConfigError(ESCROW_VARIABLE, `no contract code at that address on chain ${chainId}`);
+    escrow = new EvmEscrow({ ...base, accounts: [account], escrow: escrowAt as Address });
+  }
   return {
-    board: new EvmJobBoard({ ...base, contractAddress: contractAddress.toLowerCase() as Address, accounts: [account], fromBlock }),
-    payments: new ChainPayments({ ...base, accounts: [account] }),
-    paymentVerifier: new ChainPaymentVerifier({ ...base, network }),
+    board: escrow ? escrowBoard(board, escrow) : board,
+    payments: escrow ? new EscrowPayments(escrow, payments) : payments,
+    paymentVerifier: escrow ? new EscrowPaymentVerifier(escrow, { network, fallback: paymentVerifier }) : paymentVerifier,
+    ...(escrow ? { escrow } : {}),
     network,
     // hedera is HBAR; scaled is the demo's stand-in for tinybar amounts (the site and the autopilot say HBAR); native is ETH
     asset: [HEDERA_UNITS, SCALED_UNITS].some((u) => u.rpcPerUnit === units.rpcPerUnit && u.contractPerUnit === units.contractPerUnit) ? "HBAR" : "ETH",
