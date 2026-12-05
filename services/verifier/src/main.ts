@@ -16,7 +16,7 @@
 // Tachi: PCBX_CHAIN=tachi puts the board on Tachi signet (adapter-tachi, from deploy/tachi/signet.json) and takes the fee as
 // x402 in tFAB from the designer's AgentWallet, settled on Tachi AFTER the check ran. Needs PCBX_VERIFIER_STATE_FILE.
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
-import { openTachiFileClaims, tachiModeFromEnv, tachiPortsFromEnv, TachiConfigError, type TachiPorts } from "@fabswarm/adapter-tachi";
+import type { TachiPorts } from "@fabswarm/adapter-tachi/agent";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { openX402FileClaims, X402ConfigError, x402SellerFromEnv } from "@fabswarm/adapter-x402";
 import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier, withApiToken } from "@fabswarm/core";
@@ -48,11 +48,13 @@ console.log(`registry: ${describeRegistry(process.env)}`);
 let chain: ChainPorts | null = null;
 let tachi: TachiPorts | null = null;
 try {
-  if (tachiModeFromEnv(process.env)) tachi = tachiPortsFromEnv(process.env, { key });
-  else if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: key as `0x${string}` });
+  if (process.env.PCBX_CHAIN?.trim()) {
+    const t = await import("@fabswarm/adapter-tachi/agent"); // loaded only for Tachi
+    if (t.tachiModeFromEnv(process.env)) tachi = t.tachiPortsFromEnv(process.env, { key });
+  } else if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: key as `0x${string}` });
 } catch (e) {
-  if (!(e instanceof ChainConfigError || e instanceof TachiConfigError)) throw e;
-  console.error(e.message);
+  if (!(e instanceof ChainConfigError || (e as Error).name === "TachiConfigError")) throw e;
+  console.error((e as Error).message);
   process.exit(1);
 }
 
@@ -80,8 +82,8 @@ if (tachi) {
     console.error("PCBX_CHAIN=tachi needs PCBX_VERIFIER_STATE_FILE: the claim store of spent payments must survive a restart.");
     process.exit(1);
   }
-  const claims = await openTachiFileClaims((process.env.PCBX_X402_CLAIMS_FILE ?? "").trim() || `${stateFile}.tachi-claims.json`);
-  gate = tachi.sellerGate({ claims, settle: "after", handlerBudgetSeconds: GATE_HANDLER_BUDGET_SECONDS });
+  const claimsFile = (process.env.PCBX_X402_CLAIMS_FILE ?? "").trim() || `${stateFile}.tachi-claims.json`;
+  gate = await tachi.sellerGate({ claimsFile, settle: "after", handlerBudgetSeconds: GATE_HANDLER_BUDGET_SECONDS });
 } else if (payments === "x402") {
   if (!stateFile) {
     console.error("PCBX_PAYMENTS=x402 needs PCBX_VERIFIER_STATE_FILE: the claim store of spent payments must survive a restart, or a settled payment could be replayed.");

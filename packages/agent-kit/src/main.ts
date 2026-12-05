@@ -12,7 +12,7 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
-import { tachiModeFromEnv, tachiPortsFromEnv, TachiConfigError, type TachiPorts } from "@fabswarm/adapter-tachi";
+import type { TachiPorts } from "@fabswarm/adapter-tachi/agent";
 import { HttpFiles, HttpRegistry, withApiToken } from "@fabswarm/core";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { createCtx } from "./ctx.ts";
@@ -49,11 +49,13 @@ try {
 let chain: ChainPorts | null = null;
 let tachi: TachiPorts | null = null;
 try {
-  if (tachiModeFromEnv(process.env)) tachi = tachiPortsFromEnv(process.env, { key });
-  else if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: key as `0x${string}` });
+  if (process.env.PCBX_CHAIN?.trim()) {
+    const t = await import("@fabswarm/adapter-tachi/agent"); // loaded only for Tachi
+    if (t.tachiModeFromEnv(process.env)) tachi = t.tachiPortsFromEnv(process.env, { key });
+  } else if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: key as `0x${string}` });
 } catch (e) {
-  if (!(e instanceof ChainConfigError || e instanceof TachiConfigError)) throw e;
-  die(e.message);
+  if (!(e instanceof ChainConfigError || (e as Error).name === "TachiConfigError")) throw e;
+  die((e as Error).message);
 }
 let x402;
 try {

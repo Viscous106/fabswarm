@@ -13,7 +13,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chainModeFromEnv, chainPortsFromEnv } from "@fabswarm/adapter-evm";
-import { agentWalletAbi, tachiModeFromEnv, tachiPortsFromEnv, tachiTransport, type TachiPorts } from "@fabswarm/adapter-tachi";
+import { agentWalletAbi, tachiModeFromEnv, tachiPortsFromEnv, tachiTransport, type TachiPorts } from "@fabswarm/adapter-tachi/agent";
 import { createPublicClient } from "viem";
 import { HttpFiles, HttpRegistry, withApiToken } from "@fabswarm/core";
 import { getQuotes, createCtx, payAndPrint, postJob, X402_ASSET, X402_NETWORK, x402PaymentsFromEnv, type KitCtx, type QuoteEntry } from "@fabswarm/agent-kit";

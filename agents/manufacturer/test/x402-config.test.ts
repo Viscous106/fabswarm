@@ -14,9 +14,13 @@ const cfg = { name: "mill.fabswarm.eth", address: "0x000000000000000000000000000
 
 describe("createManufacturer payment modes", () => {
   test("exactly one of x402 and (paymentVerifier + claims)", () => {
-    expect(() => createManufacturer(cfg, { ...base() })).toThrow(/either x402, or paymentVerifier together with claims/);
-    expect(() => createManufacturer(cfg, { ...base(), x402, claims: new MemoryClaims() })).toThrow(/either x402/);
+    expect(() => createManufacturer(cfg, { ...base() })).toThrow(/exactly one of x402, gate, or paymentVerifier together with claims/);
+    expect(() => createManufacturer(cfg, { ...base(), x402, claims: new MemoryClaims() })).toThrow(/exactly one of/);
     expect(() => createManufacturer(cfg, { ...base(), paymentVerifier: new LedgerVerifier("http://x"), claims: new MemoryClaims() })).not.toThrow();
     expect(() => createManufacturer(cfg, { ...base(), x402 })).not.toThrow();
+    // an adapter's own gate (x402 on Tachi) is the third mode, and excludes the other two
+    expect(() => createManufacturer(cfg, { ...base(), gate: { middleware: () => async (_c: unknown, next: () => Promise<void>) => next(), refOf: () => null } as never })).not.toThrow();
+    expect(() => createManufacturer(cfg, { ...base(), gate: { middleware: () => async (_c: unknown, next: () => Promise<void>) => next(), refOf: () => null } as never, x402 })).toThrow(/exactly one of/);
+    expect(() => createManufacturer(cfg, { ...base(), gate: { middleware: () => async (_c: unknown, next: () => Promise<void>) => next(), refOf: () => null } as never, claims: new MemoryClaims() })).toThrow(/exactly one of/);
   });
 });

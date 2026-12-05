@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
-import { tachiModeFromEnv, tachiPortsFromEnv, TachiConfigError, type TachiPorts } from "@fabswarm/adapter-tachi";
+import type { TachiPorts } from "@fabswarm/adapter-tachi/agent";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { createCtx, X402_ASSET, X402_NETWORK, x402PaymentsFromEnv } from "@fabswarm/agent-kit";
 import { HttpFiles, HttpRegistry, withApiToken } from "@fabswarm/core";
@@ -35,11 +35,13 @@ try {
 let chain: ChainPorts | null = null;
 let tachi: TachiPorts | null = null;
 try {
-  if (tachiModeFromEnv(process.env)) tachi = tachiPortsFromEnv(process.env, { key: cli.key });
-  else if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: cli.key });
+  if (process.env.PCBX_CHAIN?.trim()) {
+    const t = await import("@fabswarm/adapter-tachi/agent"); // loaded only for Tachi
+    if (t.tachiModeFromEnv(process.env)) tachi = t.tachiPortsFromEnv(process.env, { key: cli.key });
+  } else if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: cli.key });
 } catch (e) {
-  if (!(e instanceof ChainConfigError || e instanceof TachiConfigError)) throw e;
-  console.error(e.message);
+  if (!(e instanceof ChainConfigError || (e as Error).name === "TachiConfigError")) throw e;
+  console.error((e as Error).message);
   process.exit(1);
 }
 // PCBX_PAYMENTS=x402 (chain mode only): the verifier fee is a signed Hedera transfer the verifier settles through the

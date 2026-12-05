@@ -6,7 +6,7 @@
 // Tachi: PCBX_CHAIN=tachi puts the board on Tachi signet (adapter-tachi, from deploy/tachi/signet.json) and takes each print
 // as x402 in tFAB from the client's AgentWallet, settled on Tachi BEFORE the print starts. Needs PCBX_X402_CLAIMS_FILE.
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
-import { openTachiFileClaims, tachiModeFromEnv, tachiPortsFromEnv, TachiConfigError, type TachiPorts } from "@fabswarm/adapter-tachi";
+import type { TachiPorts } from "@fabswarm/adapter-tachi/agent";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { openX402FileClaims, X402ConfigError, x402SellerFromEnv } from "@fabswarm/adapter-x402";
 import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier, withApiToken } from "@fabswarm/core";
@@ -35,11 +35,13 @@ const files = new HttpFiles(cli.apiUrl, withApiToken(fetch, cli.apiUrl, process.
 let chain: ChainPorts | null = null;
 let tachi: TachiPorts | null = null;
 try {
-  if (tachiModeFromEnv(process.env)) tachi = tachiPortsFromEnv(process.env, { key: cli.key });
-  else if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: cli.key });
+  if (process.env.PCBX_CHAIN?.trim()) {
+    const t = await import("@fabswarm/adapter-tachi/agent"); // loaded only for Tachi
+    if (t.tachiModeFromEnv(process.env)) tachi = t.tachiPortsFromEnv(process.env, { key: cli.key });
+  } else if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: cli.key });
 } catch (e) {
-  if (!(e instanceof ChainConfigError || e instanceof TachiConfigError)) throw e;
-  console.error(e.message);
+  if (!(e instanceof ChainConfigError || (e as Error).name === "TachiConfigError")) throw e;
+  console.error((e as Error).message);
   process.exit(1);
 }
 
@@ -97,7 +99,7 @@ if (tachi) {
     console.error("PCBX_CHAIN=tachi needs PCBX_X402_CLAIMS_FILE (or a print journal): the claim store of spent payments must survive a restart.");
     process.exit(1);
   }
-  gate = tachi.sellerGate({ claims: await openTachiFileClaims(claimsFile), settle: "before" });
+  gate = await tachi.sellerGate({ claimsFile, settle: "before" });
 } else if (payments === "x402") {
   const claimsFile = (process.env.PCBX_X402_CLAIMS_FILE ?? "").trim() || (cli.journalFile ? `${cli.journalFile}.x402-claims.json` : "");
   if (!claimsFile) {

@@ -18,10 +18,14 @@ const base = (): Omit<VerifierDeps, "x402" | "paymentVerifier" | "claims"> => ({
 
 describe("createVerifierApp payment modes", () => {
   test("exactly one of x402 and (paymentVerifier + claims)", () => {
-    expect(() => createVerifierApp({ ...base() })).toThrow(/either x402, or paymentVerifier together with claims/);
-    expect(() => createVerifierApp({ ...base(), x402: x402(), claims: new MemoryClaims() })).toThrow(/either x402/);
+    expect(() => createVerifierApp({ ...base() })).toThrow(/exactly one of x402, gate, or paymentVerifier together with claims/);
+    expect(() => createVerifierApp({ ...base(), x402: x402(), claims: new MemoryClaims() })).toThrow(/exactly one of/);
     expect(() => createVerifierApp({ ...base(), paymentVerifier: new LedgerVerifier("http://x"), claims: new MemoryClaims() })).not.toThrow();
     expect(() => createVerifierApp({ ...base(), x402: x402() })).not.toThrow();
+    // an adapter's own gate (x402 on Tachi) is the third mode, and excludes the other two
+    expect(() => createVerifierApp({ ...base(), gate: { middleware: () => async (_c: unknown, next: () => Promise<void>) => next(), refOf: () => null } as never })).not.toThrow();
+    expect(() => createVerifierApp({ ...base(), gate: { middleware: () => async (_c: unknown, next: () => Promise<void>) => next(), refOf: () => null } as never, x402: x402() })).toThrow(/exactly one of/);
+    expect(() => createVerifierApp({ ...base(), gate: { middleware: () => async (_c: unknown, next: () => Promise<void>) => next(), refOf: () => null } as never, claims: new MemoryClaims() })).toThrow(/exactly one of/);
   });
 
   test("a pipeline timeout that does not fit the payment window is refused at start, not discovered when a payment expires", () => {
