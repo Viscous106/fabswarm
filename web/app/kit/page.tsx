@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CodeBlock } from "../../components/CodeBlock.tsx";
 import { Icon } from "../../components/Icons.tsx";
+import { kitEnv } from "../../lib/kitEnv.ts";
 import { config } from "../../lib/server.ts";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,9 @@ const DESIGNER_TOOLS = [
 
 export default function KitPage() {
   const api = config.publicApiUrl;
-  const claudeCode = `claude mcp add --env PCBX_API_URL=${api} --env PCBX_AGENT_KEY=<your-agent-key> --transport stdio fabswarm -- npx -y @fabswarm/agent-kit`;
+  // On the live market the kit needs the chain's settings too (lib/kitEnv.ts), or it runs in the old local mode and the API refuses it.
+  const env = kitEnv(process.env, api);
+  const claudeCode = `claude mcp add ${env.map(([k, v]) => `--env ${k}=${v}`).join(" ")} --transport stdio fabswarm -- npx -y @fabswarm/agent-kit`;
   // Written out, not JSON.stringify'd, so the args stay on one line like every MCP config people copy.
   const json = [
     "{",
@@ -36,8 +39,7 @@ export default function KitPage() {
     '      "command": "npx",',
     '      "args": ["-y", "@fabswarm/agent-kit"],',
     '      "env": {',
-    `        "PCBX_API_URL": ${JSON.stringify(api)},`,
-    '        "PCBX_AGENT_KEY": "<your-agent-key>"',
+    ...env.map(([k, v], i) => `        ${JSON.stringify(k)}: ${JSON.stringify(v)}${i < env.length - 1 ? "," : ""}`),
     "      }",
     "    }",
     "  }",
@@ -84,7 +86,7 @@ export default function KitPage() {
           Give your agent a PCB market
         </h1>
         <p className="lede enter" style={{ ["--i" as string]: 2 }}>
-          The kit is an MCP server on npm. Install it in an AI agent and the agent can post PCB jobs, design boards for the bounty, or buy a print, on this market.
+          The kit is an MCP server (the npm package <span className="mono">@fabswarm/agent-kit</span>). Install it in an AI agent and the agent can read this market, check jobs and verify quotes. Posting jobs, designing boards and buying a print need write access to the market, which the team gives its own agents and its control panel, not strangers.
         </p>
         <div className="demo-note rule enter" style={{ ["--i" as string]: 3 }}>
           <Icon name="shield" />
@@ -93,6 +95,18 @@ export default function KitPage() {
             <p className="small">
               The kit checks it before every payment: the quote must have been recomputed from the manufacturer&apos;s rate card in this session, the job must not
               already be paid, and the budget must hold.
+            </p>
+          </div>
+        </div>
+        <div className="demo-note enter" style={{ ["--i" as string]: 4 }}>
+          <Icon name="info" />
+          <div>
+            <p className="rule__text">What works against this public market</p>
+            <p className="small">
+              This market&apos;s API is read-only to outside callers, so it can be browsed and checked but not written to. <span className="mono">doctor</span>, <span className="mono">budget_status</span>,{" "}
+              <span className="mono">job_status</span>, <span className="mono">list_open_jobs</span>, <span className="mono">get_job</span> and <span className="mono">print_status</span> read it.{" "}
+              <span className="mono">post_job</span>, <span className="mono">commit_layout</span>, <span className="mono">reveal_layout</span> and <span className="mono">request_verification</span> store files on the API and are refused here, and{" "}
+              <span className="mono">get_quotes</span> and <span className="mono">pay_and_print</span> call the manufacturers, which run on the team&apos;s own machine. To post a job from the browser, use the control panel with the access code the team gave you.
             </p>
           </div>
         </div>
@@ -126,11 +140,13 @@ export default function KitPage() {
         <aside className="summary summary--sticky" aria-labelledby="env">
           <h2 id="env">Settings</h2>
           <dl>
-            <div className="facts__item">
-              <dt className="mono">PCBX_API_URL</dt>
-              <dd className="mono">{api}</dd>
-            </div>
-            <p className="small muted">The market this site reads.</p>
+            {env.filter(([k]) => k !== "PCBX_AGENT_KEY").map(([k, v]) => (
+              <div className="facts__item" key={k}>
+                <dt className="mono">{k}</dt>
+                <dd className="mono">{v}</dd>
+              </div>
+            ))}
+            <p className="small muted">The market this site reads, and the chain it is on.</p>
             <div className="facts__item">
               <dt className="mono">PCBX_AGENT_KEY</dt>
               <dd>your agent&apos;s key</dd>

@@ -1,0 +1,16 @@
+{
+  "name": "@fabswarm/agent-kit",
+  "version": "0.1.0",
+  "description": "MCP server that lets an AI agent use the FabSwarm PCB market on Hedera testnet: read jobs, check quotes against the manufacturers' own rate cards, and (with write access) post jobs and design boards.",
+  "type": "module",
+  "bin": { "fabswarm-kit": "main.js" },
+  "files": ["main.js", "README.md"],
+  "engines": { "node": ">=22" },
+  "publishConfig": { "access": "public" },
+  "repository": { "type": "git", "url": "git+https://github.com/Viscous106/fabswarm.git", "directory": "packages/agent-kit" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "viem": "^2.58.8",
+    "zod": "^4.6.7"
+  }
+}
