@@ -13,3 +13,15 @@ writeFileSync(
 export const jobBoardAbi = ${JSON.stringify(abi, null, 2)} as const;
 `,
 );
+
+// Ratings (contracts/src/Ratings.sol): ABI and creation bytecode, so scripts/src/ratings.ts can deploy it on Hedera or Tachi.
+// The paris build runs on both (Tachi's Cancun EVM accepts paris bytecode).
+const ratings = JSON.parse(readFileSync(new URL("../../../contracts/out/Ratings.sol/Ratings.json", import.meta.url), "utf8")) as { abi: unknown; bytecode: { object: string } };
+writeFileSync(
+  new URL("../src/ratingsArtifact.ts", import.meta.url),
+  `// GENERATED from contracts/out/Ratings.sol/Ratings.json by scripts/gen-abi.ts. Do not edit; after changing Ratings.sol run
+//   (cd contracts && forge build) && pnpm -F @fabswarm/adapter-evm gen:abi
+export const ratingsAbi = ${JSON.stringify(ratings.abi, null, 2)} as const;
+export const ratingsBytecode = "${ratings.bytecode.object}" as const;
+`,
+);
