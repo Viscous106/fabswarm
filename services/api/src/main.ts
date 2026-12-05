@@ -81,6 +81,7 @@ serve({ fetch: app.fetch, port, hostname }, (info) => console.log(`fabswarm api 
 // Chain mode: the indexer starts only now that the API listens (so `pnpm seed` can write the payees) and, unless the registry
 // already has them, once it does or PCBX_CHAIN_INDEX_WAIT_SECONDS (default 120) has passed. See chain/startup.ts.
 if (chain && chainMode) {
+  chainMode.keepJobsWarm(); // the website waits 8 s and a rescan of the contract takes longer from a shared address: never make a visitor pay for one
   startIndexerWhenReady({
     mode: chainMode, registry, names: payeeNamesFromEnv(process.env), waitMs: (chain.indexWaitSeconds ?? DEFAULT_INDEX_WAIT_SECONDS) * 1000, indexerPollMs: chain.pollMs, log: (line) => console.error(line),
   });

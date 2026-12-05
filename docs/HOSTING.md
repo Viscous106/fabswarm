@@ -9,7 +9,9 @@ changes whenever the tunnel container restarts.
 transactions, one poll a second) Hashio answered **HTTP 429** to the box's address, every call that needs the node timed out (`/health` took 21 s, `/jobs` 40 s+),
 and the website said "the API is not reachable" (its follow-up health probe waits only 1.5 s). Stopping the API for a few minutes cleared the limit. The compose file
 now sets `PCBX_CHAIN_POLL_MS=5000` and `PCBX_CHAIN_JOBS_CACHE_MS=300000` (a `/jobs` read rescans the contract's whole log: 16-19 s from the box, and the website
-waits 8 s). The public relay is rate limited and this is a shared address: if 429 comes back, stop the API (`docker compose stop api`; the tunnel keeps its URL), wait
+waits 8 s). A single job page was just as slow (`GET /jobs/<id>` rescans the log too: 16-45 s), so the API now answers a job from the cached list and reloads
+that list in the background at 80% of its TTL (`ChainBoardView.getJob` and `keepWarm`, `services/api/src/chain/mode.ts`); the first visit after an indexed event
+(which clears the cache) can still be slow once. The public relay is rate limited and this is a shared address: if 429 comes back, stop the API (`docker compose stop api`; the tunnel keeps its URL), wait
 until `eth_blockNumber` answers 200 from the box, then start it with `docker compose up -d --no-deps api`; a keyed RPC provider is the lasting fix.
 
 ```

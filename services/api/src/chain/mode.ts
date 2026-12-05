@@ -49,6 +49,7 @@ export interface ChainMode {
   indexer: ChainIndexer;
   setWaiting(reason: string | null): void; // startup.ts: the indexer is held back; /health answers 503 with this reason until it is null
   health(): Promise<ChainHealth>;
+  keepJobsWarm(): () => void; // main.ts: reload GET /jobs' answer in the background before it expires (ChainBoardView.keepWarm)
 }
 
 export function createChainMode(o: ChainModeOptions): ChainMode {
@@ -74,6 +75,7 @@ export function createChainMode(o: ChainModeOptions): ChainMode {
     setWaiting(reason) {
       waiting = reason;
     },
+    keepJobsWarm: () => board.keepWarm(),
     async health() {
       const indexedBlock = indexer.indexedBlock();
       if (waiting !== null) {
@@ -130,11 +132,45 @@ export class ChainBoardView implements JobBoardPort {
     this.ttlMs = opts.ttlMs ?? DEFAULT_JOBS_CACHE_MS;
     this.clock = opts.clock ?? Date.now;
   }
+  private epoch = 0; // bumped by invalidate(): a background reload that started before it is dropped
   invalidate(): void {
     this.cached = null;
+    this.epoch++;
   }
-  getJob(jobId: number): Promise<JobView> {
+  // A job is read from the list the cache already holds: getJob on the contract rescans the whole log just as listJobs does (16-19 s from a
+  // shared address, against the website's 8 s), so one job page must not cost a scan of its own. A job the list does not have (newer than the
+  // cache) or a list that cannot be read falls back to the contract, which also gives NO_JOB for an id that does not exist.
+  async getJob(jobId: number): Promise<JobView> {
+    if (this.ttlMs > 0) {
+      try {
+        const hit = (await this.listJobs()).find((j) => j.jobId === jobId);
+        if (hit) return hit;
+      } catch {
+        // fall through to a direct read
+      }
+    }
     return this.evm.getJob(jobId).catch(asApiError);
+  }
+  // Keeps the list warm: loads it now, then reloads it in the background at 80% of the TTL and swaps the new answer in only when it has
+  // arrived, so no visitor waits for a rescan. A reload that failed is ignored (the old answer lives out its TTL); one that an invalidation
+  // overtook is dropped. Returns the function that stops it. Off when the cache is off.
+  keepWarm(): () => void {
+    if (this.ttlMs <= 0) return () => {};
+    if (!this.cached) this.listJobs().catch(() => {});
+    const timer = setInterval(() => void this.reload(), Math.max(1, Math.floor(this.ttlMs * 0.8)));
+    timer.unref();
+    return () => clearInterval(timer);
+  }
+  private async reload(): Promise<void> {
+    const epoch = this.epoch;
+    let jobs: JobView[];
+    try {
+      jobs = await this.evm.listJobs();
+    } catch {
+      return;
+    }
+    if (epoch !== this.epoch) return;
+    this.cached = { jobs: Promise.resolve(jobs), at: this.clock() };
   }
   listJobs(): Promise<JobView[]> {
     if (this.ttlMs <= 0) return this.evm.listJobs().catch(asApiError);
