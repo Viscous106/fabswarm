@@ -23,6 +23,7 @@ export interface ChainModeOptions {
   startBlock: bigint;
   confirmations?: number;
   maxBlockRange?: number;
+  memoTransfers?: boolean; // false: payments are x402, the indexer does not scan blocks for memo transfers (indexer.ts)
   backoffMs?: number;
   maxLag?: number; // /health is ok:false once the indexer is more than this many blocks behind the (confirmed) head (default 100)
   names?: PayeeNames; // the root and verifier names the payees are read under (default fabswarm.eth, verifier.fabswarm.eth)
@@ -65,6 +66,7 @@ export function createChainMode(o: ChainModeOptions): ChainMode {
     db: o.db, client, contract, chainId: o.chainId, units: o.units, startBlock: o.startBlock, payees: () => registeredPayees(registry, o.names), onIngest: () => board.invalidate(),
     ...(o.confirmations !== undefined ? { confirmations: o.confirmations } : {}),
     ...(o.maxBlockRange !== undefined ? { maxBlockRange: o.maxBlockRange } : {}),
+    ...(o.memoTransfers !== undefined ? { memoTransfers: o.memoTransfers } : {}),
     ...(o.backoffMs !== undefined ? { backoffMs: o.backoffMs } : {}),
     ...(o.log ? { log: o.log } : {}),
   });
@@ -217,6 +219,7 @@ export interface ChainSettings {
   names?: PayeeNames; // PCBX_ROOT_NAME / PCBX_VERIFIER_NAME, only when one is set
   indexWaitSeconds?: number; // PCBX_CHAIN_INDEX_WAIT_SECONDS, only when set (startup.ts: default 120)
   allowMainnet?: true; // PCBX_ALLOW_MAINNET=1: Hedera mainnet (295) is refused without it (adapter-evm's assertNotMainnet)
+  memoTransfers?: false; // PCBX_PAYMENTS=x402: no memo-transfer block scan (indexer.ts)
 }
 
 export class ChainSettingsError extends Error {
@@ -246,6 +249,8 @@ type Env = Readonly<Record<string, string | undefined>>;
 //   PCBX_CHAIN_POLL_MS        indexer poll interval (default 1000)
 //   PCBX_CHAIN_MAX_LAG        /health turns ok:false beyond this many blocks behind (default 100)
 //   PCBX_CHAIN_JOBS_CACHE_MS  how long GET /jobs may reuse its last read of the contract (default 2000; 0 = no cache)
+//   PCBX_PAYMENTS             x402: payments are facilitator-settled CryptoTransfers, so the indexer reads only the blocks holding a
+//                             contract log instead of every block (no native memo transfer to find)
 export function chainSettings(env: Env): ChainSettings | null {
   const rpcUrl = env.PCBX_CHAIN_RPC_URL?.trim() ?? "";
   const contract = env.PCBX_JOBBOARD_ADDRESS?.trim() ?? "";
@@ -281,6 +286,7 @@ export function chainSettings(env: Env): ChainSettings | null {
     ...(indexWaitSeconds !== undefined ? { indexWaitSeconds } : {}),
     ...(env.PCBX_ROOT_NAME?.trim() || env.PCBX_VERIFIER_NAME?.trim() ? { names: payeeNamesFromEnv(env) } : {}),
     ...(env.PCBX_ALLOW_MAINNET?.trim() === "1" ? { allowMainnet: true as const } : {}),
+    ...(env.PCBX_PAYMENTS?.trim() === "x402" ? { memoTransfers: false as const } : {}),
     confirmations: int("PCBX_CHAIN_CONFIRMATIONS", 0, 0),
     pollMs: int("PCBX_CHAIN_POLL_MS", 1000, 10),
     maxLag: int("PCBX_CHAIN_MAX_LAG", 100, 1),
@@ -326,7 +332,7 @@ export async function connectChain(s: ChainSettings, db: Db, log: (line: string)
   if (!code || code === "0x") throw new ChainSettingsError("PCBX_JOBBOARD_ADDRESS", `has no contract code on chain ${chainId}`);
   const startBlock = fromConfig(() => resolveStartBlock(chainId, s.startBlock));
   return createChainMode({
-    db, rpcUrl: s.rpcUrl, contract: s.contract, chainId, units, startBlock, confirmations: s.confirmations, maxLag: s.maxLag, log, ...(s.jobsCacheMs !== undefined ? { jobsCacheMs: s.jobsCacheMs } : {}), ...(s.names ? { names: s.names } : {}),
+    db, rpcUrl: s.rpcUrl, contract: s.contract, chainId, units, startBlock, confirmations: s.confirmations, maxLag: s.maxLag, log, ...(s.jobsCacheMs !== undefined ? { jobsCacheMs: s.jobsCacheMs } : {}), ...(s.names ? { names: s.names } : {}), ...(s.memoTransfers === false ? { memoTransfers: false } : {}),
     ...(transport ? { transport } : {}),
   });
 }

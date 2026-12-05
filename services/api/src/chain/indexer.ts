@@ -27,7 +27,11 @@ export interface ChainIndexerOptions {
   units: Units;
   startBlock: bigint; // the first block to read (the contract's deployment block); a fresh database only
   confirmations?: number; // read a block once this many newer blocks exist (default 0)
-  maxBlockRange?: number; // blocks per poll (default 200)
+  maxBlockRange?: number; // blocks per poll (default 200; 1000 when memoTransfers is false)
+  // Scan every block for native memo transfers (default true). false when payments are x402 (PCBX_PAYMENTS=x402): those
+  // are CryptoTransfers the facilitator submits, never a memo transfer, so only the blocks holding a contract log are read,
+  // for their timestamps. The scan is one request per block, which a public relay rate-limits on a long catch-up.
+  memoTransfers?: boolean;
   backoffMs?: number; // first retry delay after a failed poll, doubling up to 30 s (default 1000)
   log?: (line: string) => void;
   // The recipients a memo transfer may be labelled a quote payment for (payees.ts), read when a batch holds a memo
@@ -61,7 +65,8 @@ export class ChainIndexer {
     this.o = o;
     this.contract = o.contract.toLowerCase() as Address;
     this.confirmations = BigInt(o.confirmations ?? 0);
-    this.maxRange = BigInt(o.maxBlockRange ?? 200);
+    // 200 bounds the per-block scan (one getBlock each); without it a poll is one eth_getLogs, up to the relay's 1000-block cap.
+    this.maxRange = BigInt(o.maxBlockRange ?? (o.memoTransfers === false ? 1000 : 200));
     if (this.confirmations < 0n || this.maxRange < 1n) throw new Error("confirmations must be >= 0 and maxBlockRange >= 1");
     this.source = new JsonRpcEventSource({ client: o.client, address: this.contract, maxBlockRange: this.maxRange });
     o.db.exec(`
@@ -174,10 +179,17 @@ export class ChainIndexer {
 
     const blockTs = new Map<bigint, number>();
     const transfers: MemoTransfer[] = [];
+    const scan = this.o.memoTransfers ?? true;
     const numbers: bigint[] = [];
-    for (let n = from; n <= to; n++) numbers.push(n);
+    if (scan) for (let n = from; n <= to; n++) numbers.push(n);
+    else numbers.push(...new Set(logs.map((l) => l.blockNumber)));
     for (let i = 0; i < numbers.length; i += BLOCK_FETCH_CONCURRENCY) {
-      const blocks = await Promise.all(numbers.slice(i, i + BLOCK_FETCH_CONCURRENCY).map((n) => client.getBlock({ blockNumber: n, includeTransactions: true })));
+      const batch = numbers.slice(i, i + BLOCK_FETCH_CONCURRENCY);
+      if (!scan) {
+        for (const b of await Promise.all(batch.map((n) => client.getBlock({ blockNumber: n })))) blockTs.set(b.number, Number(b.timestamp));
+        continue;
+      }
+      const blocks = await Promise.all(batch.map((n) => client.getBlock({ blockNumber: n, includeTransactions: true })));
       for (const b of blocks) {
         blockTs.set(b.number, Number(b.timestamp));
         const candidates = b.transactions.filter((t) => t.to && t.value > 0n && decodeMemo(t.input) !== null);

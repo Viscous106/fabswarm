@@ -56,6 +56,13 @@ describe("chainSettings", () => {
     expect(chainSettings({ PCBX_CHAIN_RPC_URL: RPC, PCBX_JOBBOARD_ADDRESS: ADDR, PCBX_CHAIN_UNITS: "scaled" })?.units).toBe(SCALED_UNITS); // make demo-chain: anvil with tinybar-sized amounts
   });
 
+  test("PCBX_PAYMENTS=x402 turns the memo-transfer block scan off; any other value (or none) leaves the default", () => {
+    const base = { PCBX_CHAIN_RPC_URL: RPC, PCBX_JOBBOARD_ADDRESS: ADDR };
+    expect(chainSettings({ ...base, PCBX_PAYMENTS: "x402" })).toMatchObject({ memoTransfers: false });
+    expect(chainSettings(base)).not.toHaveProperty("memoTransfers");
+    expect(chainSettings({ ...base, PCBX_PAYMENTS: "native" })).not.toHaveProperty("memoTransfers");
+  });
+
   test("PCBX_CHAIN_JOBS_CACHE_MS is read when set (0 turns the GET /jobs cache off) and absent otherwise", () => {
     expect(chainSettings({ PCBX_CHAIN_RPC_URL: RPC, PCBX_JOBBOARD_ADDRESS: ADDR, PCBX_CHAIN_JOBS_CACHE_MS: "500" })?.jobsCacheMs).toBe(500);
     expect(chainSettings({ PCBX_CHAIN_RPC_URL: RPC, PCBX_JOBBOARD_ADDRESS: ADDR, PCBX_CHAIN_JOBS_CACHE_MS: "0" })?.jobsCacheMs).toBe(0);
