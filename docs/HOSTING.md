@@ -1,8 +1,16 @@
 # Hosting the demo for judging (website on Render, API on the Hetzner box, agents on the laptop)
 
-**Status (4 Dec):** the website is live at https://fabswarm-web.onrender.com (free plan). The API move to the Hetzner box is **prepared but not rolled
-out yet** (`deploy/hetzner/`, text-tested; the assistant cannot run Docker, so nobody has built it). Until it is, the website reads the laptop API
-through a Cloudflare tunnel (the fallback at the end of this page). After the rollout: put the date and the result of the mergit check here.
+**Status (5 Dec):** the website is live at https://fabswarm-web.onrender.com (free plan) and the API runs on the Hetzner box (`deploy/hetzner/`, rolled out
+5 Dec: image built on the laptop, snapshot restored, both containers healthy). The mergit check after the rollout: all nine mergit containers still `Up 4 weeks`,
+RAM available 5.3 GB (was 5.8), disk free 24 GB (was 25). The tunnel URL it ran with that day was `https://irrigation-britney-usa-inside.trycloudflare.com`; it
+changes whenever the tunnel container restarts.
+
+**What went wrong on the first day, so it is not a surprise again:** while the box's indexer caught up (about 49,000 blocks, every block read with its
+transactions, one poll a second) Hashio answered **HTTP 429** to the box's address, every call that needs the node timed out (`/health` took 21 s, `/jobs` 40 s+),
+and the website said "the API is not reachable" (its follow-up health probe waits only 1.5 s). Stopping the API for a few minutes cleared the limit. The compose file
+now sets `PCBX_CHAIN_POLL_MS=5000` and `PCBX_CHAIN_JOBS_CACHE_MS=300000` (a `/jobs` read rescans the contract's whole log: 16-19 s from the box, and the website
+waits 8 s). The public relay is rate limited and this is a shared address: if 429 comes back, stop the API (`docker compose stop api`; the tunnel keeps its URL), wait
+until `eth_blockNumber` answers 200 from the box, then start it with `docker compose up -d --no-deps api`; a keyed RPC provider is the lasting fix.
 
 ```
 visitor -> Render: website (free) -> https://<words>.trycloudflare.com -> Cloudflare

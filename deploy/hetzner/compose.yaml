@@ -24,6 +24,13 @@ services:
       PCBX_JOBBOARD_ADDRESS: "0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d"
       PCBX_CHAIN_UNITS: hedera
       PCBX_CHAIN_START_BLOCK: "43872549"
+      # Hashio (the public relay) answers 429 to an address that calls it too often, and it did to this box on 5 Dec while the indexer caught up
+      # at one poll a second (every block is read with its transactions). A longer pause between polls and a longer /jobs cache (a /jobs read
+      # rescans the contract's whole log: measured 16-19 s from this box, while the website waits 8 s) keep this API under that limit and keep
+      # that slow read away from visitors. The cache is dropped whenever the indexer ingests an event; what it can hold back is a phase that
+      # changes only with the clock (a deadline passing), by at most this long.
+      PCBX_CHAIN_POLL_MS: "5000"
+      PCBX_CHAIN_JOBS_CACHE_MS: "300000"
       # The faucet and the operator token are deliberately NOT set: chain mode refuses job and money writes, and registry writes stay off.
       # Read-only: this API is public and has no authentication, so it refuses every request that is not a read (405 READ_ONLY). Without it
       # anyone could POST 2 MB files until mergit's shared disk is full. The agents write to the laptop's API, never to this one.
