@@ -13,7 +13,10 @@
 // Chain mode: with PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS both set, the board and the payment verifier come from
 // the chain (adapter-evm's chainPortsFromEnv, signing with PCBX_AGENT_KEY) instead of the API; files and the registry
 // still use the API. Setting only one of the two is refused.
+// Tachi: PCBX_CHAIN=tachi puts the board on Tachi signet (adapter-tachi, from deploy/tachi/signet.json) and takes the fee as
+// x402 in tFAB from the designer's AgentWallet, settled on Tachi AFTER the check ran. Needs PCBX_VERIFIER_STATE_FILE.
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
+import { openTachiFileClaims, tachiModeFromEnv, tachiPortsFromEnv, TachiConfigError, type TachiPorts } from "@fabswarm/adapter-tachi";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { openX402FileClaims, X402ConfigError, x402SellerFromEnv } from "@fabswarm/adapter-x402";
 import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier, withApiToken } from "@fabswarm/core";
@@ -21,7 +24,7 @@ import { MemoryClaims } from "@fabswarm/core/server";
 import { serve } from "@hono/node-server";
 import { runPipeline } from "@fabswarm/pipeline-client";
 import { privateKeyToAccount } from "viem/accounts";
-import { createVerifierApp, type VerifierX402 } from "./app.ts";
+import { createVerifierApp, GATE_HANDLER_BUDGET_SECONDS, type VerifierX402 } from "./app.ts";
 import { openVerifierState, StateFileError, type VerifierState } from "./state.ts";
 
 const key = process.env.PCBX_AGENT_KEY ?? "";
@@ -43,10 +46,12 @@ try {
 console.log(`registry: ${describeRegistry(process.env)}`);
 
 let chain: ChainPorts | null = null;
+let tachi: TachiPorts | null = null;
 try {
-  if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: key as `0x${string}` });
+  if (tachiModeFromEnv(process.env)) tachi = tachiPortsFromEnv(process.env, { key });
+  else if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: key as `0x${string}` });
 } catch (e) {
-  if (!(e instanceof ChainConfigError)) throw e;
+  if (!(e instanceof ChainConfigError || e instanceof TachiConfigError)) throw e;
   console.error(e.message);
   process.exit(1);
 }
@@ -69,7 +74,15 @@ if (payments && payments !== "x402") {
   process.exit(1);
 }
 let x402: VerifierX402 | undefined;
-if (payments === "x402") {
+let gate;
+if (tachi) {
+  if (!stateFile) {
+    console.error("PCBX_CHAIN=tachi needs PCBX_VERIFIER_STATE_FILE: the claim store of spent payments must survive a restart.");
+    process.exit(1);
+  }
+  const claims = await openTachiFileClaims((process.env.PCBX_X402_CLAIMS_FILE ?? "").trim() || `${stateFile}.tachi-claims.json`);
+  gate = tachi.sellerGate({ claims, settle: "after", handlerBudgetSeconds: GATE_HANDLER_BUDGET_SECONDS });
+} else if (payments === "x402") {
   if (!stateFile) {
     console.error("PCBX_PAYMENTS=x402 needs PCBX_VERIFIER_STATE_FILE: the claim store of spent payments must survive a restart, or a settled payment could be replayed.");
     process.exit(1);
@@ -84,10 +97,12 @@ if (payments === "x402") {
 }
 
 const app = createVerifierApp({
-  board: chain?.board ?? new HttpJobBoard(apiUrl),
+  board: tachi?.board ?? chain?.board ?? new HttpJobBoard(apiUrl),
   registry: ensRegistry ?? new HttpRegistry(apiUrl),
   files: new HttpFiles(apiUrl, withApiToken(fetch, apiUrl, process.env.PCBX_API_TOKEN)),
-  ...(x402
+  ...(gate
+    ? { gate, network: tachi!.network, asset: tachi!.asset }
+    : x402
     ? { x402 }
     : {
         paymentVerifier: chain?.paymentVerifier ?? new LedgerVerifier(apiUrl),
@@ -103,4 +118,4 @@ const app = createVerifierApp({
   maxConcurrent: Number(process.env.PCBX_VERIFIER_CONCURRENCY ?? 2),
   scoreMarginSeconds: Number(process.env.PCBX_SCORE_MARGIN_SECONDS ?? 20),
 });
-serve({ fetch: app.fetch, port, hostname: process.env.PCBX_HOST ?? "127.0.0.1" }, (info) => console.log(`fabswarm verifier ${address} listening on http://localhost:${info.port} (api: ${apiUrl}${state ? `, state: ${stateFile}` : ""}${x402 ? ", payments: x402 on hedera:testnet" : ""}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""})`));
+serve({ fetch: app.fetch, port, hostname: process.env.PCBX_HOST ?? "127.0.0.1" }, (info) => console.log(`fabswarm verifier ${address} listening on http://localhost:${info.port} (api: ${apiUrl}${state ? `, state: ${stateFile}` : ""}${x402 ? ", payments: x402 on hedera:testnet" : ""}${tachi ? `, Tachi signet: board ${tachi.deployment.board}, fees as x402 in tFAB ${tachi.asset}` : ""}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""})`));
