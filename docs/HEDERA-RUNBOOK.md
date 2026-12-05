@@ -339,8 +339,9 @@ the quoted amount. From post to print done: 3 min 37 s.
    [`0x6f59c582…ef2b8b`](https://hashscan.io/testnet/transaction/0x6f59c5827246dc9615420347d03b573ff5e20c426b3e9882cf387d723cef2b8b),
    no commits.
 
-**Open after this run:** the 3 HBAR bounties of jobs 5 and 6 are still held by the contract (state `Scoring`, no pass). The client gets
-them back with `refund(5)` and `refund(6)` (anyone may call; "refund" in the control panel at <http://localhost:3000/control>). Also on
+**Open after this run:** the 3 HBAR bounties of jobs 5 and 6 were still held by the contract (state `Scoring`, no pass). **Refunded
+on 6 Dec** (fourth run below): job 5 [`0x630d1e36…adabc8`](https://hashscan.io/testnet/transaction/0x630d1e362d06f797340f198ee8ccd0e032ea39459d6a767d3963a279bcadabc8),
+job 6 [`0xd81077c5…365747`](https://hashscan.io/testnet/transaction/0xd81077c53718080028503ddf83c7095b8cc0bcd8db00ca800438266b5a365747). Also on
 this contract, from another run on 5 Dec 18:19 UTC: job 4 (posted, no commits, refunded) and the refund of job 1.
 
 ### x402 had already settled once, unrecorded (3 Dec)
@@ -350,3 +351,60 @@ payee records set to account ids by hand at the time: job 2's and job 3's verifi
 job 3's print, client → mill 0.69638 HBAR, `0.0.9185802@1796290903.836272447`, `SUCCESS` on the mirror node:
 <https://hashscan.io/testnet/transaction/1796290912.730747852>. It was never written down, and a later seed reverted the records, which
 is failure 3 above.
+
+## Fourth run (6 Dec 2026): escrowed print and on-chain ratings, twice
+
+Same JobBoard `0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d` (chain 296), the hosted keys, run from Yash's machine (Docker, the
+`fabswarm-pipeline:dev` image), **native HBAR, no x402** (x402 pays the print directly and would bypass the escrow). Two contracts next
+to the board, each only reading `board.getJob`; both read back `board() = 0x3A55a7cc…E523D`:
+
+- **PrintEscrow** `0xd09e34caf98679f96a3d9d8bd3ccb07f3f452175` (deployed by Shreyansh's agent): the print is locked, the manufacturer
+  marks it delivered with PrintDone, the client releases.
+- **Ratings** [`0xbbc6cac269189ac97356297b92cfeac8c201c077`](https://hashscan.io/testnet/contract/0xbbc6cac269189ac97356297b92cfeac8c201c077),
+  block 43976061, deployed by the client key with `scripts/src/ratings-deploy.ts`: tx [`0x783962fe…6ad7ff`](https://hashscan.io/testnet/transaction/0x783962fef202b8b804c3b2dbb8ce0a27a282f5358ca12e4d322d83e23d6ad7ff). See `docs/ratings.md`.
+
+```sh
+( set -a; . ./.env.hedera; set +a; node --env-file=.env.local scripts/src/ratings-deploy.ts )
+( set -a; . ./.env.hedera; set +a; unset PCBX_PAYMENTS; PCBX_ESCROW_ADDRESS=0xd09e34caf98679f96a3d9d8bd3ccb07f3f452175 \
+  PCBX_RATINGS_ADDRESS=0xbbc6cac269189ac97356297b92cfeac8c201c077 PCBX_EXPLORER_TX_URL='https://hashscan.io/testnet/transaction/{tx}' \
+  make demo-external )
+PCBX_STEP_MINUTES=2 make autopilot-chain      # twice, second terminal; .env.chain carries both addresses
+```
+
+`demo.sh` hands both addresses to every service (`/proc/<pid>/environ` of the API, mill and sim checked) and to `.env.chain`.
+
+| Step | Run 1: job 9 | Run 2: job 10 |
+| --- | --- | --- |
+| posted, 3 HBAR bounty into the board | [`0x4bda1ad8…b43d7f`](https://hashscan.io/testnet/transaction/0x4bda1ad83f6fa1246c6e61351240d2f756bc9fe6610697a272166fb4b3b43d7f) | [`0xcc8f0076…eb513b`](https://hashscan.io/testnet/transaction/0xcc8f007620e60c948d55fd3a0fbe79c16132a6ac279a09a21fa7ae327feb513b) |
+| commits (3) | [`0x07443dd0…fd22ad`](https://hashscan.io/testnet/transaction/0x07443dd0c1f944afbb0203711c794102de85d358adfb5183ae49775297fd22ad), [`0x11cc033f…080a8e`](https://hashscan.io/testnet/transaction/0x11cc033f04bd57f8f684970a7442c5645e126c8cdaad3f411884807e1e080a8e), [`0x09ff1e6d…cf730a`](https://hashscan.io/testnet/transaction/0x09ff1e6d5a94f6d06d524ffcec246ee25bfaffaa636f055f88467ec737cf730a) | [`0x968d0fa1…3f7b08`](https://hashscan.io/testnet/transaction/0x968d0fa1e642e2ec8ad07aa68ae7e1566d441fb70c9c9fdb278578ef493f7b08), [`0x906f56a5…6138ed`](https://hashscan.io/testnet/transaction/0x906f56a5e9938bf79486135d85550e2d75413bb6a510b32ad1d8e483536138ed), [`0xd471ba19…a224e6`](https://hashscan.io/testnet/transaction/0xd471ba19dab41d60f2b26a3d13b8c09593a6bb5cdf915499e1b0b4fd3ba224e6) |
+| reveals (3) | [`0x4914c2a1…49680a`](https://hashscan.io/testnet/transaction/0x4914c2a1c29bee828e02a2eaa1c0b98532f1d0420351ad3b8102c8a2f349680a), [`0xe91e6ba0…84d514`](https://hashscan.io/testnet/transaction/0xe91e6ba01473a5b6baa76b26b32eaf0ec5325980374c899759349836e084d514), [`0xd14ae4b9…8911ac`](https://hashscan.io/testnet/transaction/0xd14ae4b9abb0a047e90228cdb4c1a2ca40ad6a71ce61c2fa0d597b19958911ac) | [`0x060327e7…d0f451`](https://hashscan.io/testnet/transaction/0x060327e7218210f6cfac3ad10142a7650b555af084d5dd5dbfb115dee6d0f451), [`0xc412382a…7b5e2e`](https://hashscan.io/testnet/transaction/0xc412382a03cbc92582388a8bccb4efcc4d6960682708aed022eb0439c47b5e2e), [`0xbcee460f…6db44f`](https://hashscan.io/testnet/transaction/0xbcee460f67ec3676edc2319ad9bd7303d0cebba3a5fe9525b1ae5a09ff6db44f) |
+| verification fees, native, designer → verifier (3) | [`0x7129f208…17cec0`](https://hashscan.io/testnet/transaction/0x7129f2089efe7fe557fc47fdbc4fc23bb33a5ff0569b4cf68386e8c58017cec0), [`0xcd6a76d6…ea0421`](https://hashscan.io/testnet/transaction/0xcd6a76d63a6bbc5b8cded4d7d69e4d523f6b5ea3b76753030ea0b6f472ea0421), [`0x77a21f3e…2705e4`](https://hashscan.io/testnet/transaction/0x77a21f3ea494ef7c855a8617e0fb4f62227db44e8ff34ce63ed27c8c762705e4) | [`0x156a297d…f48752`](https://hashscan.io/testnet/transaction/0x156a297dd75eb290f8a3276ba7eb4bfccd982c69c7df98daa2cd857658f48752), [`0x8f95afd8…0dcd42`](https://hashscan.io/testnet/transaction/0x8f95afd853367cf2e76d2b09e52e2a3a58a9ac2f3a2900c29a6f6ffe700dcd42), [`0xa401677b…613e93`](https://hashscan.io/testnet/transaction/0xa401677bf401df1205149923fe69d2f6cdf47be3cdf28ea1d23c0ec6bb613e93) |
+| scores (d1 522, d2 201, d3 201 mm2; all pass) | [`0x383ddd2c…488e8b`](https://hashscan.io/testnet/transaction/0x383ddd2c78d868ecf731f6882807c79937f32022caf252708aa3898cea488e8b), [`0x49e5a432…01515b`](https://hashscan.io/testnet/transaction/0x49e5a43252995ac2f9f4df9016a394f52b55b4539e9d484c9cade7ad5c01515b), [`0xb4e43d2b…49b709`](https://hashscan.io/testnet/transaction/0xb4e43d2b865fe62ced444503eeed8cd194b090fe37363cffd6ac5644f949b709) | [`0x1aecb13a…a04187`](https://hashscan.io/testnet/transaction/0x1aecb13acb701acef5da5fead2ce18f7e811f9402d6b42ce533f2c3a49a04187), [`0x5c06c538…1e799c`](https://hashscan.io/testnet/transaction/0x5c06c53894c5959ab9676183b622a02e2492cf417221ff73aa96ff55a51e799c), [`0x0e3ba9e1…e31666`](https://hashscan.io/testnet/transaction/0x0e3ba9e16bfa4787eccc7209913802c7cdf099e4224f89a22880c002cee31666) |
+| finalize: winner d3 `0x487e10ed…`, 3 HBAR award (one `TOO_EARLY` retry) | [`0xde40c158…8af8fb`](https://hashscan.io/testnet/transaction/0xde40c158fd33219103942efde0a19b25c9539e95fc27c23d527a4ecdbe8af8fb) | [`0xe1ff9444…66bf7c`](https://hashscan.io/testnet/transaction/0xe1ff9444f281c8e1b1ac2cf81bc6284a7d6265d654ffa5f9e63a29cf0d66bf7c) |
+| quotes as the client read them | mill 0.69638 OK, `unrated (neutral 3)`; sim 0.56 vs 0.4 **REFUSED (AMOUNT)** | mill 0.69638 OK, **`rating 5 (1 job), effective 0.626742`**; sim refused |
+| **lock** 0.69638 HBAR, client → PrintEscrow (lock 1 / lock 2) | [`0x1ec78144…90d853`](https://hashscan.io/testnet/transaction/0x1ec7814441a6ae4a47af7c55cc5478528357f149dd864c3c4e2a84f9ee90d853) | [`0x986236c9…359a32`](https://hashscan.io/testnet/transaction/0x986236c9922a216a4f4c03f936469e90316336f2b8e8eb27fa4c3a783a359a32) |
+| PrintStarted (carries the lock tx) | [`0xc6a1111f…193eff`](https://hashscan.io/testnet/transaction/0xc6a1111fa0c7b0a2944c8e8f69af521bd0615678e089787ee1b4e7044a193eff) | [`0x351f2eea…3b01c7`](https://hashscan.io/testnet/transaction/0x351f2eea06700e2405623538b99d2ebc60ff8151159203467a4b78d45f3b01c7) |
+| PrintDone (**simulated print**) | [`0x977b1fd9…0be22c`](https://hashscan.io/testnet/transaction/0x977b1fd980750f4558958968ac94e4a53fc63b9870c05218171f8a78350be22c) | [`0x25a45a54…d88c52`](https://hashscan.io/testnet/transaction/0x25a45a547c88707f0584534165cffcf5fbd6036df091b91df83369fd7fd88c52) |
+| **delivered** (the mill's `markDelivered`) | [`0xa74f7ba0…15ea35`](https://hashscan.io/testnet/transaction/0xa74f7ba05eceeae39ab25593a3d4c9f4286f0f3b3c4a8fe03c631217d215ea35) | [`0x7f023890…c7ea6b`](https://hashscan.io/testnet/transaction/0x7f023890d95ffbe3f0c3d7c9ea6710de3599cae47acf1eccc31ba3d006c7ea6b) |
+| **release** by the client: mill +0.69638 HBAR in that block, exactly | [`0x02d857dc…85f3ee`](https://hashscan.io/testnet/transaction/0x02d857dc40c4de73ed14e4eabb2292bcf169e49a655dcd9464052e582985f3ee) (block 43976576) | [`0xc227a55d…374277`](https://hashscan.io/testnet/transaction/0xc227a55dce935bc2f3827eb977c53622d14997acbc7be6ab3e47a5a3f6374277) (block 43976790) |
+| **rating**: mill 5 | [`0x66058098…d97825`](https://hashscan.io/testnet/transaction/0x66058098ac540cf88cb8c7ea2466ffb069749432b2d900a7d74ed1fe44d97825) | [`0x2d296a75…f556ce`](https://hashscan.io/testnet/transaction/0x2d296a750d677349d4237acae54365cdedc2282f067614490be806bbc9f556ce) |
+| **rating**: winner d3 5 | [`0x621fccd5…d646cc`](https://hashscan.io/testnet/transaction/0x621fccd5012004234566feae1cac4102516bffc96f143822f80178a830d646cc) | [`0x75e57c77…f7ede3`](https://hashscan.io/testnet/transaction/0x75e57c77eb1560a11243b6668d37dcdaa084b70e3a27a2c3385843fb7bf7ede3) |
+
+After run 2, read from the contracts: `getLock(1|2).state = Released`; `scoreOf(mill, manufacturer) = {count 2, sum 10, weight
+600000000, weightedSum 3000000000}`, the same for d3 as designer, the sim `{count 0}`. The mill's balance rose by exactly 0.69638 HBAR
+(696380000000000000 weibar) in each release block and not at the lock.
+
+### What failed first, and the fixes
+
+1. **Cold designers missed a 1-minute window (job 8, under x402, before this run).** Freshly started designers first retried the old
+   jobs 5 and 6 they found open (verification `SCORE_CLOSED`, about 25 s), and reached job 8 after its commit deadline: finalize said
+   `NO_PASS`. Fix: jobs 5, 6 and 8 refunded (job 8 [`0x05ff7465…5105e9b`](https://hashscan.io/testnet/transaction/0x05ff74659ea84794dda4fc2a937d45b51d4c7ad1f61a8f1b09b1daf375105e9b)),
+   and the runs use `PCBX_STEP_MINUTES=2`.
+2. **`demo.sh` did not hand `PCBX_ESCROW_ADDRESS` (or `PCBX_RATINGS_ADDRESS`) to the services**: `start()` runs each with `env -i`, so
+   the manufacturer's `markDone` would never have marked the lock delivered. Fix: both go into `CHAIN_ENV` and `.env.chain` when set
+   (test in `scripts/test/demo-script.test.ts`).
+3. **The release raced the delivery (run 1).** The manufacturer marks the lock delivered in its own transaction after PrintDone; the
+   autopilot saw `Done` and read lock 1 one second later, still `Locked`, and did not release. Lock 1 was released by hand with the
+   fixed function. Fix: `releaseAfterPrint` re-reads a `Locked` lock up to 30 times, 2 s apart (`scripts/test/autopilot-escrow.test.ts`).
+   Run 2 shows it live: "lock 2 not marked delivered yet; waiting…", released 10 s later.
+

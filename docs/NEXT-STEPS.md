@@ -41,6 +41,8 @@ Hedera account (0 HBAR). Yash's hosted keys own the live JobBoard and hold HBAR,
    manufacturer once per job, after finalize / PrintDone), read by the autopilot to rank quotes by rating plus price.
    **Not inside `JobBoardCore`**: that core is shared by the Hedera JobBoard and the Tachi JobBoardToken, so an ABI change means
    redeploying and re-funding both chains and the hosted stack.
+   **DONE 6 Dec, live on Hedera:** Ratings `0xbbc6cac269189ac97356297b92cfeac8c201c077`, two autopilot runs with the escrow (jobs 9, 10),
+   run 2 read run 1's rating; every tx in `docs/ratings.md` and the runbook's "Fourth run". Tachi: `tachi ratings` (adapter-tachi).
 6. **Escrowed print payment** (Main, recommended): lock the quoted amount when the quote is accepted, release on PrintDone plus the
    client's confirmation or a timeout. Changes the money path; only after steps 1 to 3 are recorded.
 7. Real Ender calibration cut and one milled board (Main, optional; needs Shreyansh at the machine and his explicit "go").

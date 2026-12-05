@@ -89,6 +89,7 @@ The API database is a persistent file per chain and contract (`data/api-chain-<c
 a restart resumes where the indexer stopped; the first catch-up on a live chain can take many minutes and the start waits for it as
 long as it makes progress. Use the deployment block exactly as `PCBX_CHAIN_START_BLOCK` (it also goes to every agent and to `.env.chain`).
 **Run for real against Hedera testnet once (2 Dec 2026), through finalize; see `docs/HEDERA-RUNBOOK.md` "First live run" for what was and was not verified.**
+**On-chain ratings and the escrowed print, live (6 Dec 2026):** the client reads each manufacturer's rating from the `Ratings` contract and weighs verified quotes by it, the print is locked in `PrintEscrow` and released after PrintDone, then the client rates; run twice, the second run reading the first one's rating ([`docs/ratings.md`](docs/ratings.md), runbook "Fourth run").
 
 ### On Bitcoin with Tachi: `PCBX_CHAIN=tachi`
 
