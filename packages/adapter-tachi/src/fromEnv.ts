@@ -10,10 +10,11 @@
 // It signs this agent's own board transactions (its gas comes from its own VTXOs) and, for a payer, its x402 payments.
 // Nothing here prints the key.
 import type { Address, PaymentsPort } from "@fabswarm/core";
-import type { PaidEnv, PaymentClaims } from "@fabswarm/core/server";
+import type { PaidEnv } from "@fabswarm/core/server";
 import type { MiddlewareHandler } from "hono";
 import type { Hex } from "viem";
 import { TachiJobBoard } from "./board.ts";
+import { openTachiFileClaims } from "./claims.ts";
 import { DEPLOYMENT_FILE, loadDeployment, type TachiDeployment } from "./deployment.ts";
 import { tachiAccount } from "./keys.ts";
 import { SIGNET_RPC, TachiRpc } from "./rpc.ts";
@@ -55,7 +56,8 @@ export interface TachiPorts {
   deployment: TachiDeployment;
   rpc: TachiRpc;
   sender: TachiSender;
-  sellerGate(o: { claims: PaymentClaims; settle: "before" | "after"; handlerBudgetSeconds?: number }): PaymentGate;
+  // claimsFile: this seller's durable claim store (claims.ts), its only one. settle: before (a print) or after (a fee).
+  sellerGate(o: { claimsFile: string; settle: "before" | "after"; handlerBudgetSeconds?: number }): Promise<PaymentGate>;
 }
 
 export function tachiPortsFromEnv(env: Env, o: { key: string }): TachiPorts {
@@ -82,11 +84,15 @@ export function tachiPortsFromEnv(env: Env, o: { key: string }): TachiPorts {
     : { pay: async () => { throw new Error(`${account.address} has no AgentWallet in the Tachi deployment, so it cannot pay`); } };
   return {
     board, payments, network: TACHI_NETWORK, asset: deployment.token.toLowerCase() as Address, address: account.address as Address, deployment, rpc, sender,
-    sellerGate: (g) => ({
-      middleware: (getRequirements) =>
-        requireTachiPayment({ getRequirements, rpc, sender, payTo: account.address as Address, claims: g.claims, settle: g.settle, ...(g.handlerBudgetSeconds ? { handlerBudgetSeconds: g.handlerBudgetSeconds } : {}) }) as unknown as MiddlewareHandler<PaidEnv>,
-      refOf: tachiPaymentRefOf,
-    }),
+    sellerGate: async (g) => {
+      const claims = await openTachiFileClaims(g.claimsFile);
+      const budget = g.handlerBudgetSeconds ? { handlerBudgetSeconds: g.handlerBudgetSeconds } : {};
+      return {
+        middleware: (getRequirements) =>
+          requireTachiPayment({ getRequirements, rpc, sender, payTo: account.address as Address, claims, settle: g.settle, ...budget }) as unknown as MiddlewareHandler<PaidEnv>,
+        refOf: tachiPaymentRefOf,
+      };
+    },
   };
 }
 

@@ -5,7 +5,8 @@
   "type": "module",
   "description": "FabSwarm on Tachi (Bitcoin Signet, SatVM): the job board, x402 payments through a capped AgentWallet, keys, funding and deployment.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./agent": "./src/agent.ts"
   },
   "scripts": {
     "test": "vitest run",
