@@ -6,7 +6,12 @@ test = "test"
 script = "script"
 out = "out"
 cache_path = "cache"
-libs = []
+libs = ["lib"]
+# Vendored source only (no git submodules, no network): lib/permit2 is the SignatureTransfer half of Uniswap Permit2.
+remappings = ["permit2/=lib/permit2/"]
+# Permit2 is written for via-ir (stack too deep without it); our own contracts keep the legacy pipeline on paris.
+additional_compiler_profiles = [{ name = "via-ir", via_ir = true }]
+compilation_restrictions = [{ paths = "lib/permit2/src/SignatureTransfer.sol", via_ir = true }]
 solc_version = "0.8.33"
 # Hedera's EVM: stay on paris (no PUSH0 / transient storage dependency) until shanghai+ is confirmed on 296.
 evm_version = "paris"
