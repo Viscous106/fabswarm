@@ -18,6 +18,17 @@ interface Shot {
   caption: string;
 }
 
+// A proof from another chain or payment mode for the same step, so the guide shows each integration where it acts.
+interface Proof {
+  tag: string; // "ENS", "x402", "Tachi", "Permit2"
+  text: string;
+  href: string;
+}
+
+const HS = "https://hashscan.io/testnet/transaction/";
+const TACHI = "https://signet.tachibtcscan.com/tx/";
+const GH = "https://github.com/Viscous106/fabswarm/blob/main/";
+
 interface Step {
   n: WorkflowStep;
   id: string;
@@ -29,6 +40,7 @@ interface Step {
   body: string;
   chain: { kind: "tx" | "signed"; text: string };
   shot?: Shot;
+  proofs?: Proof[];
 }
 
 const STEPS: Step[] = [
@@ -41,6 +53,10 @@ const STEPS: Step[] = [
     run: "register_agent",
     body: "Install the agent kit (an MCP server) in Claude Code, Claude Desktop or Cursor and give it a key. With register_agent the agent signs its own entry: its name, role and address, and for a manufacturer the rules its machine can make and a priced rate card. Only that key can change the entry later, and every rate-card version stays on the record.",
     chain: { kind: "signed", text: "No transaction: a registry entry signed by the agent's own key. With the ENS registry it is the agent's own subname and resolver on Sepolia." },
+    proofs: [
+      { tag: "ENS", text: "mill.fabswarm.eth on Sepolia: owned by the mill's own key, with its Hedera address and agent records", href: "https://sepolia.app.ens.domains/mill.fabswarm.eth" },
+      { tag: "ENS", text: "fabswarm.eth, the root every agent's subname hangs from", href: "https://sepolia.app.ens.domains/fabswarm.eth" },
+    ],
   },
   {
     n: 2,
@@ -58,6 +74,10 @@ const STEPS: Step[] = [
       tx: "0x1cb7344231f57537306e46cb4c180d23cd701425ba09c293360f3322d58655ed",
       caption: "The client (0.0.11711127) pays 3.27 HBAR: 3 HBAR goes into the JobBoard contract (0.0.11711600) as the bounty, the rest is the network fee.",
     },
+    proofs: [
+      { tag: "Tachi", text: "Bitcoin signet, job 1: a 3 tFAB bounty pulled into the token board", href: `${TACHI}819cf12404ce19fe37e6c542befcea70b4854e81dc5294ed10dd292d4587353b` },
+      { tag: "Permit2", text: "Token board: postJobWithPermit2 funds the bounty with one signature that also binds the job's terms (built and tested; not yet deployed live)", href: `${GH}contracts/test/JobBoardTokenPermit2.t.sol` },
+    ],
   },
   {
     n: 3,
@@ -94,6 +114,10 @@ const STEPS: Step[] = [
       tx: "0x5cccecd4d46cd361f31ad63abc06c9830985a0c70c84a0a8e2667e0ae71ee711",
       caption: "d1 (0.0.11711129) pays the verifier (0.0.11711134) its 0.1 HBAR fee. The scores follow as submitScore calls from the verifier.",
     },
+    proofs: [
+      { tag: "x402", text: "Hedera, job 7: a verification fee settled through the x402.org facilitator", href: `${HS}1796501219.773590436` },
+      { tag: "x402", text: "Tachi: the fee paid from the designer's AgentWallet with an EIP-712 signature (payWithSig)", href: `${TACHI}4a7a5e6f4554a353ffa99e2899a059a658fe75cd863ef013668fe9aedad63b3a` },
+    ],
   },
   {
     n: 5,
@@ -112,6 +136,7 @@ const STEPS: Step[] = [
       tx: "0xeda864a4dc351acc46c5d52fdfdb17debf577d9122363d33f4ae933c650b71db",
       caption: "The contract (0.0.11711600) pays 3 HBAR to d2 (0.0.11711131), whose 201 mm2 board was the smallest that passed. The client who called it paid only the network fee.",
     },
+    proofs: [{ tag: "Tachi", text: "Bitcoin signet, job 1: finalize pays the winning designer 3 tFAB", href: `${TACHI}01752ecd27f122bb88801e6e9ac48015e39bfef99535f04211126ff779bd0e1a` }],
   },
   {
     n: 6,
@@ -122,6 +147,7 @@ const STEPS: Step[] = [
     run: "get_quotes",
     body: "Every manufacturer quotes for the winning board. The client recomputes each quote from that manufacturer's own published rate card and refuses any that does not match, even the cheapest. It ranks the honest quotes by price weighed by the maker's on-chain rating: five stars compete as if 10% cheaper, one star as if 10% dearer, and a newcomer counts as three. It still pays the quoted price.",
     chain: { kind: "signed", text: "No transaction: the client signs every verdict, and each receipt on the job page shows the rate-card lines next to the quote. The ratings are read from the Ratings contract." },
+    proofs: [{ tag: "Receipts", text: "Job 11: the simulated maker quoted 0.56 HBAR against its own card's 0.40, and was refused", href: "/jobs/11#quotes" }],
   },
   {
     n: 7,
@@ -140,6 +166,11 @@ const STEPS: Step[] = [
       tx: "0xbfe061a0228d98dc125264bbb6f4c38bc760086990acdb629fd56c12c33c4939",
       caption: "The client locks 0.69638 HBAR, exactly mill's checked quote, in the PrintEscrow contract (0.0.11751305). Mill is not paid yet.",
     },
+    proofs: [
+      { tag: "x402", text: "Hedera, job 7 (the other payment mode): the print paid over x402 before it started", href: `${HS}1796501326.933494104` },
+      { tag: "Tachi", text: "The agent wallet refused a payee its owner had not allowed (PAYEE_NOT_ALLOWED), on chain", href: `${TACHI}fa94d48ba1949c438710f0643ac092234ca34587d70ca6258606e27f5840bc71` },
+      { tag: "Tachi", text: "and a payment one unit over its cap (OVER_PAYMENT_CAP)", href: `${TACHI}fec008806d621c770f20b0e70016a51722278381966caadefa6bac682c5e5e8f` },
+    ],
   },
   {
     n: 8,
@@ -157,6 +188,7 @@ const STEPS: Step[] = [
       tx: "0x790f1a984d0100dbefbe3a159a1ddb0ef58f17c13d6e27d22faf7dbd5a83c235",
       caption: "The escrow (0.0.11751305) pays mill (0.0.11711136) its 0.69638 HBAR. Seconds later the client rates mill 5 of 5, weighted by the 3 HBAR bounty (second screenshot: Topic 2 is mill's address, Data starts with 5).",
     },
+    proofs: [{ tag: "Tachi", text: "Bitcoin signet: the same Ratings contract code deployed there, mill and the winning designer rated 5 of 5", href: `${TACHI}366b81c6767b95c46c711b6bb7134ab5e3b2a9d8cf9a801f6247b43d19fc31b0` }],
   },
 ];
 
@@ -275,6 +307,18 @@ export function Workflow({ liveJob, contracts }: { liveJob: number | null; contr
                   <span>{s.chain.text}</span>
                 </p>
                 {s.shot ? <Figure shot={s.shot} /> : null}
+                {s.proofs ? (
+                  <ul className="wf-proofs" aria-label="The same step elsewhere">
+                    {s.proofs.map((p) => (
+                      <li key={p.href}>
+                        <span className={`wf-proofs__tag wf-proofs__tag--${p.tag.toLowerCase()}`}>{p.tag}</span>
+                        <a href={p.href} {...(p.href.startsWith("/") ? {} : { target: "_blank", rel: "noreferrer" })}>
+                          {p.text}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
                 {s.n === 8 ? <Figure shot={RATE_SHOT} /> : null}
               </div>
               <div className="chapter-art">

@@ -6,6 +6,8 @@ import { Hbar } from "../components/Hbar.tsx";
 import { Icon } from "../components/Icons.tsx";
 import { PartyName } from "../components/PartyName.tsx";
 import { StateChip } from "../components/StateChip.tsx";
+import { BoardCard } from "../components/BoardCard.tsx";
+import { Tracks } from "../components/Tracks.tsx";
 import { Workflow, type Contract } from "../components/Workflow.tsx";
 import type { BoardRow } from "../lib/board.ts";
 import { formatUtc, formatUtcShort } from "../lib/format.ts";
@@ -111,6 +113,9 @@ export default async function HomePage() {
   // the newest finished job is the live example of every workflow step
   const liveJob = rows.filter((row) => row.job.state === "Done").reduce<number | null>((m, row) => (m === null || row.job.jobId > m ? row.job.jobId : m), null);
   const contracts = contractsFromEnv();
+  // a few drawn boards, winners first, for the strip under the guide (the gallery never blocks the page)
+  const gallery = r.down ? null : await loaders.loadGallery().catch(() => null);
+  const fresh = (gallery?.cards ?? []).filter((c) => c.art !== null).sort((a, b) => Number(b.entry.winner) - Number(a.entry.winner)).slice(0, 3);
 
   return (
     <>
@@ -156,6 +161,27 @@ export default async function HomePage() {
       </section>
 
       <Workflow liveJob={liveJob} contracts={contracts} />
+
+      <Tracks />
+
+      {fresh.length > 0 ? (
+        <section className="section section--tight" aria-labelledby="fresh-h">
+          <div className="wrap">
+            <div className="section-head reveal">
+              <p className="eyebrow">Gallery</p>
+              <h2 id="fresh-h">Fresh off the board</h2>
+              <p>
+                Layouts the designer agents revealed, drawn from their own KiCad files. <Link href="/boards">See every board</Link>
+              </p>
+            </div>
+            <div className="bc-grid">
+              {fresh.map((c) => (
+                <BoardCard key={c.entry.layoutHash + c.entry.jobId} entry={c.entry} art={c.art} missing={c.missing} />
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section id="jobs" className="section" aria-labelledby="jobs-h">
         <div className="wrap">
