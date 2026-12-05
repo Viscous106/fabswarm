@@ -90,6 +90,20 @@ a restart resumes where the indexer stopped; the first catch-up on a live chain 
 long as it makes progress. Use the deployment block exactly as `PCBX_CHAIN_START_BLOCK` (it also goes to every agent and to `.env.chain`).
 **Run for real against Hedera testnet once (2 Dec 2026), through finalize; see `docs/HEDERA-RUNBOOK.md` "First live run" for what was and was not verified.**
 
+### On Bitcoin with Tachi: `PCBX_CHAIN=tachi`
+
+The same market runs on Tachi signet (an EVM whose gas is paid in Bitcoin):
+
+- **The board:** `JobBoardToken` escrows bounties in a test ERC-20, tFAB.
+- **Payments:** each paying agent (the client, each designer) holds its money in an `AgentWallet`. The wallet enforces the
+  owner's per-payment cap, daily cap and payee allow-list on chain. Verifier fees and prints are x402 payments that the
+  agent signs and the seller settles through that wallet.
+- **Gas:** every agent pays its own gas in sats from its own VTXOs.
+
+Setup, deployment addresses, what is mocked, and the security note (key custody, spending controls, trusted services,
+limitations) are in [`docs/tachi.md`](docs/tachi.md). The code is in `packages/adapter-tachi`, `contracts/src/JobBoardToken.sol`
+and `contracts/src/AgentWallet.sol`.
+
 ## Test it
 
 | Command | What it runs | Docker |
