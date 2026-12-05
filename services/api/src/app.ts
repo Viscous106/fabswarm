@@ -3,7 +3,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import type { JobBoardPort } from "@fabswarm/core";
+import { hashBytes, type JobBoardPort } from "@fabswarm/core";
 import type { ChainMode } from "./chain/mode.ts";
 import { registerChainRoutes } from "./chain/routes.ts";
 import type { Db } from "./db.ts";
@@ -22,12 +22,20 @@ export interface ApiDeps {
   operatorToken: string; // PCBX_OPERATOR_TOKEN; empty disables registry writes over HTTP
   chain?: Pick<ChainMode, "health">; // chain mode (chain/mode.ts): board and ledger writes refused, /health reports the chain
   readOnly?: boolean; // PCBX_READ_ONLY=1: every request that is not GET, HEAD or OPTIONS answers 405 READ_ONLY (the public snapshot API)
+  writeToken?: string; // PCBX_WRITE_TOKEN (>= 16 characters): with readOnly, a bearer of it may POST /files and POST /logs/quote and nothing else
+  maxStoreBytes?: number; // PCBX_FILES_MAX_BYTES: with readOnly, the files table may not grow past this many bytes of content (507 STORE_FULL), so a leaked token cannot fill the disk
 }
+
+const MIN_WRITE_TOKEN = 16;
+// The only writes the trusted agents and the website's control panel make to a read-only API: the files they store and the signed quote verdicts.
+const TOKEN_ROUTES = new Set(["POST /files", "POST /logs/quote"]);
 
 const EVM = /^0x[0-9a-fA-F]{40}$/;
 const FAUCET_MAX = 100_000_000_000; // 1,000 HBAR per call
 
 export function createApp(d: ApiDeps): Hono {
+  if (d.writeToken && d.writeToken.length < MIN_WRITE_TOKEN) throw new Error(`PCBX_WRITE_TOKEN must be at least ${MIN_WRITE_TOKEN} characters`);
+  if (d.writeToken && !d.readOnly) throw new Error("PCBX_WRITE_TOKEN only means something with PCBX_READ_ONLY=1: without it every write is already open, and the token would be ignored");
   const app = new Hono();
 
   app.onError((err, c) => {
@@ -40,7 +48,9 @@ export function createApp(d: ApiDeps): Hono {
   // disk) or log rows (POST /logs/quote). The indexer writes to the database directly, never over HTTP, so reads and indexing are unaffected.
   if (d.readOnly) {
     app.use("*", async (c, next) => {
-      if (c.req.method === "GET" || c.req.method === "HEAD" || c.req.method === "OPTIONS") return next();
+      const method = c.req.method;
+      if (method === "GET" || method === "HEAD" || method === "OPTIONS") return next();
+      if (d.writeToken && TOKEN_ROUTES.has(`${method} ${c.req.path}`) && isOperator(c.req.header("authorization"), d.writeToken)) return next();
       return c.json({ code: "READ_ONLY" }, 405);
     });
   }
@@ -54,6 +64,10 @@ export function createApp(d: ApiDeps): Hono {
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     if (bytes.length > MAX_FILE_BYTES) throw new ApiError(413, "TOO_LARGE");
     if (bytes.length === 0) throw new ApiError(400, "EMPTY");
+    if (d.readOnly && d.maxStoreBytes !== undefined && !getFile(d.db, hashBytes(bytes))) {
+      const used = Number(d.db.prepare("SELECT COALESCE(SUM(LENGTH(bytes)), 0) AS n FROM files").get()?.n ?? 0);
+      if (used + bytes.length > d.maxStoreBytes) throw new ApiError(507, "STORE_FULL");
+    }
     const mime = c.req.header("content-type") ?? "application/octet-stream";
     return c.json({ hash: putFile(d.db, bytes, mime) });
   });

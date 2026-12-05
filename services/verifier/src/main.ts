@@ -16,7 +16,7 @@
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { openX402FileClaims, X402ConfigError, x402SellerFromEnv } from "@fabswarm/adapter-x402";
-import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier } from "@fabswarm/core";
+import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier, withApiToken } from "@fabswarm/core";
 import { MemoryClaims } from "@fabswarm/core/server";
 import { serve } from "@hono/node-server";
 import { runPipeline } from "@fabswarm/pipeline-client";
@@ -86,7 +86,7 @@ if (payments === "x402") {
 const app = createVerifierApp({
   board: chain?.board ?? new HttpJobBoard(apiUrl),
   registry: ensRegistry ?? new HttpRegistry(apiUrl),
-  files: new HttpFiles(apiUrl),
+  files: new HttpFiles(apiUrl, withApiToken(fetch, apiUrl, process.env.PCBX_API_TOKEN)),
   ...(x402
     ? { x402 }
     : {

@@ -10,7 +10,7 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
-import { HttpFiles, HttpRegistry } from "@fabswarm/core";
+import { HttpFiles, HttpRegistry, withApiToken } from "@fabswarm/core";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { createCtx } from "./ctx.ts";
 import { X402_ASSET, X402_NETWORK, x402PaymentsFromEnv } from "./x402.ts";
@@ -61,7 +61,7 @@ const home = process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {
 const ctx = chain
   ? createCtx({
       apiUrl, key: key as `0x${string}`, policy, ...home, ...(registry ? { registry } : {}), network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
-      ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(apiUrl), registry: new HttpRegistry(apiUrl) },
+      ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(apiUrl, withApiToken(fetch, apiUrl, process.env.PCBX_API_TOKEN)), registry: new HttpRegistry(apiUrl) },
     })
   : createCtx({ apiUrl, key: key as `0x${string}`, policy, ...home, ...(registry ? { registry } : {}) });
 if (ctx.budget.fault) console.error(`warning: ${ctx.budget.fault.message}`); // the server still starts: every paying tool refuses and shows this

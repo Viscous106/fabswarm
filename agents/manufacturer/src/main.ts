@@ -6,7 +6,7 @@
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { openX402FileClaims, X402ConfigError, x402SellerFromEnv } from "@fabswarm/adapter-x402";
-import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier } from "@fabswarm/core";
+import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier, withApiToken } from "@fabswarm/core";
 import { createGrblMachine, loadMachineConfig, MachineConfigError } from "@fabswarm/machine";
 import { MemoryClaims } from "@fabswarm/core/server";
 import { serve } from "@hono/node-server";
@@ -27,7 +27,7 @@ try {
 }
 
 const address = privateKeyToAccount(cli.key).address.toLowerCase() as `0x${string}`;
-const files = new HttpFiles(cli.apiUrl);
+const files = new HttpFiles(cli.apiUrl, withApiToken(fetch, cli.apiUrl, process.env.PCBX_API_TOKEN));
 
 let chain: ChainPorts | null = null;
 try {

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { createCtx, X402_ASSET, X402_NETWORK, x402PaymentsFromEnv } from "@fabswarm/agent-kit";
-import { HttpFiles, HttpRegistry } from "@fabswarm/core";
+import { HttpFiles, HttpRegistry, withApiToken } from "@fabswarm/core";
 import { runPipeline } from "@fabswarm/pipeline-client";
 import { CliError, parseCli } from "./cli.ts";
 import { createRunner } from "./run.ts";
@@ -54,7 +54,7 @@ const home = process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {
 const ctx = chain
   ? createCtx({
       apiUrl: cli.apiUrl, key: cli.key, ...home, ...(registry ? { registry } : {}), network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
-      ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(cli.apiUrl), registry: new HttpRegistry(cli.apiUrl) },
+      ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(cli.apiUrl, withApiToken(fetch, cli.apiUrl, process.env.PCBX_API_TOKEN)), registry: new HttpRegistry(cli.apiUrl) },
     })
   : createCtx({ apiUrl: cli.apiUrl, key: cli.key, ...home, ...(registry ? { registry } : {}) });
 const workRoot = cli.workDir ?? mkdtempSync(join(tmpdir(), "fabswarm-designer-"));

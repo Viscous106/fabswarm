@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chainModeFromEnv, chainPortsFromEnv } from "@fabswarm/adapter-evm";
-import { HttpFiles, HttpRegistry } from "@fabswarm/core";
+import { HttpFiles, HttpRegistry, withApiToken } from "@fabswarm/core";
 import { getQuotes, createCtx, payAndPrint, postJob, X402_ASSET, X402_NETWORK, x402PaymentsFromEnv, type KitCtx, type QuoteEntry } from "@fabswarm/agent-kit";
 import { Draft, type Address, type Hex, type JobBoardPort } from "@fabswarm/core";
 import { refuseChainVarsInKeysFile } from "./chain-env.ts";
@@ -47,7 +47,7 @@ export async function clientCtx(env: Record<string, string | undefined>, key: `0
   const x402 = await x402PaymentsFromEnv(env, key);
   return createCtx({
     apiUrl, key, home, ...reg, network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
-    ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(apiUrl), registry: new HttpRegistry(apiUrl) },
+    ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(apiUrl, withApiToken(fetch, apiUrl, process.env.PCBX_API_TOKEN)), registry: new HttpRegistry(apiUrl) },
   });
 }
 

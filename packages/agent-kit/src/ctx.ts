@@ -9,7 +9,7 @@
 // `fetch` is injectable so tests can route the manufacturers' and the verifier's URLs (read from the registry's
 // agent-endpoint[web]) to in-process apps; `now` is unix seconds, injectable for deadlines and the budget's day.
 import {
-  HttpFiles, HttpJobBoard, HttpRegistry, LedgerPayments,
+  HttpFiles, HttpJobBoard, HttpRegistry, LedgerPayments, withApiToken,
   type Address, type FilesPort, type JobBoardPort, type PaymentsPort, type RegistryPort,
 } from "@fabswarm/core";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
@@ -60,6 +60,9 @@ export interface CreateCtxOptions {
   asset?: string;
   links?: KitLinks;
   fetch?: typeof fetch;
+  // PCBX_API_TOKEN: the bearer a read-only API (PCBX_WRITE_TOKEN there) wants for POST /files and POST /logs/quote. Default: the process's PCBX_API_TOKEN.
+  // It goes only to the API's own origin (withApiToken), never to a manufacturer.
+  apiToken?: string;
   now?: () => number;
   // Where names, rules and rate cards are read. Default: the market API's registry (phase 1). Phase 3 passes an
   // ENS reader, so the client checks quotes against records it read from the chain itself, not through our API.
@@ -75,7 +78,8 @@ export function createCtx(o: CreateCtxOptions): KitCtx {
   if (o.ports && (!o.network || !o.asset)) {
     throw new Error(`createCtx: when ports are supplied, network and asset must be given explicitly (missing: ${[!o.network && "network", !o.asset && "asset"].filter(Boolean).join(", ")}); they are not defaulted to local/HBAR.`);
   }
-  const f = o.fetch ?? fetch;
+  const token = o.apiToken ?? process.env.PCBX_API_TOKEN;
+  const f = withApiToken(o.fetch ?? fetch, o.apiUrl, token);
   const budget = openBudget(o.home ?? kitHome(), { ...DEFAULT_POLICY, ...o.policy }, o.now);
   return {
     apiUrl: o.apiUrl,
@@ -85,7 +89,7 @@ export function createCtx(o: CreateCtxOptions): KitCtx {
     network: o.network ?? DEFAULT_NETWORK,
     asset: o.asset ?? DEFAULT_ASSET,
     ...(o.links ? { links: o.links } : {}),
-    ...(o.fetch ? { fetch: o.fetch } : {}),
+    ...(o.fetch || token ? { fetch: f } : {}),
     ...(o.now ? { now: o.now } : {}),
   };
 }

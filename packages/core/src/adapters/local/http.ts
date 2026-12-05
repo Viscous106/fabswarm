@@ -10,6 +10,26 @@ export class RemoteError extends Error {
   }
 }
 
+// A fetch that proves the caller is trusted to a read-only API (PCBX_WRITE_TOKEN there, PCBX_API_TOKEN here): it adds "Authorization: Bearer <token>"
+// to every request that is not a read and goes to the API's own origin (scheme, host and port). Nothing else gets it: not a manufacturer's
+// endpoint, not another host, and never over an Authorization the caller already set (the registry's operator token). No token: the same fetch back.
+export function withApiToken(base: typeof fetch, apiUrl: string, token: string | undefined): typeof fetch {
+  if (!token) return base;
+  const api = new URL(apiUrl);
+  // Only where the token cannot cross a network in clear: https, or a real loopback host (not "localhost.evil.example").
+  const loopback = api.hostname === "localhost" || /^127\.\d+\.\d+\.\d+$/.test(api.hostname) || api.hostname === "[::1]";
+  if (api.protocol !== "https:" && !(api.protocol === "http:" && loopback)) return base;
+  const origin = api.origin;
+  return ((input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+    if (url.origin !== origin || method === "GET" || method === "HEAD") return base(input, init);
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    if (!headers.has("authorization")) headers.set("authorization", `Bearer ${token}`);
+    return base(input, { ...init, headers, redirect: "error" }); // a redirect must not carry the token anywhere else
+  }) as typeof fetch;
+}
+
 export class Http {
   private readonly base: string;
   private readonly fetchImpl: typeof fetch;

@@ -5,7 +5,7 @@ import type { PaymentRequirements } from "../../payments.ts";
 import type { Address, BoardEvent, FilesPort, JobBoardPort, JobView, PaymentsPort, PaymentVerifierPort, RegistryPort, TxRef } from "../../ports.ts";
 import { Http, seg } from "./http.ts";
 
-export { RemoteError } from "./http.ts";
+export { RemoteError, withApiToken } from "./http.ts";
 
 export class HttpJobBoard implements JobBoardPort {
   private readonly http: Http;
