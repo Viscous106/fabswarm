@@ -10,3 +10,4 @@ export { PAYMENT_TYPES, requireTachiPayment, tachiPaymentRefOf, TACHI_NETWORK, T
 export { AGENTS, DEPLOYMENT_FILE, loadDeployment, saveDeployment, type AgentId, type TachiDeployment, type WalletDeployment } from "./deployment.ts";
 export { deployTachi, DEFAULT_PLAN, simulateDeploys, TFAB, type DeployPlan } from "./deploy.ts";
 export { tachiModeFromEnv, tachiPortsFromEnv, TachiConfigError, type PaymentGate, type TachiPorts } from "./fromEnv.ts";
+export { openTachiFileClaims } from "./claims.ts";
