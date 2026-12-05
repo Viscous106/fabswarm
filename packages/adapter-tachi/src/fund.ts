@@ -48,6 +48,20 @@ export function openFunder(mnemonic: string, o: { rpcUrl?: string } = {}): Funde
   return { receiveAddress: wallet.receiveAddress, wallet, signer, account };
 }
 
+// Wallet.sync uses the daemon's Bitcoin proxy, whose scantxoutset is one scan at a time for EVERY user of the public node:
+// "Scan already in progress" (or a transient RPC_ERROR) means someone else's scan holds it. Retry for a few minutes.
+async function syncWallet(f: Funder, tries = 40, delayMs = 6_000): Promise<void> {
+  for (let i = 1; ; i++) {
+    try {
+      return await f.wallet.sync();
+    } catch (e) {
+      const m = (e as Error).message ?? "";
+      if (i >= tries || !/scan already in progress|RPC_ERROR|bitcoin rpc error -1|timed? ?out|fetch failed/i.test(`${m} ${(e as { code?: string }).code ?? ""}`)) throw e;
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+}
+
 export interface FundStatus {
   receiveAddress: string;
   l1ConfirmedSats: bigint; // signet BTC at the receive address
@@ -57,7 +71,7 @@ export interface FundStatus {
 }
 
 export async function funderStatus(f: Funder, tachi: TachiRpc): Promise<FundStatus> {
-  await f.wallet.sync();
+  await syncWallet(f);
   const vtxos = await tachi.vtxos(f.account.pubKeyHex);
   return {
     receiveAddress: f.receiveAddress,
@@ -85,7 +99,7 @@ export async function depositToTachi(
   verifyVaultP2tr(vault.p2tr);
   step("vault", { address: vault.p2tr.address });
 
-  await f.wallet.sync();
+  await syncWallet(f);
   const deposit = await depositToVault({ vault, userWallet: f.wallet, rpc, amountSats: o.amountSats, feeRateSatVb: o.feeRateSatVb ?? 2, skipSync: true } as never);
   step("broadcast", { txid: deposit.txid, amountSats: deposit.amountSats, feeSats: deposit.feeSats });
 
