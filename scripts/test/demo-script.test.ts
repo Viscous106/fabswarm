@@ -63,6 +63,16 @@ describe("demo.sh chain modes", () => {
 });
 
 describe("demo.sh state and hints", () => {
+  test("the verifier and manufacturers are waited for while their process lives, not a fixed 20 s (a first board read on a days-old live contract took 35 s)", () => {
+    for (const [name, port] of [["verifier", 8788], ["mill", 8791], ["sim", 8792]] as const) {
+      const at = code.findIndex((l) => new RegExp(`^start ${name} `).test(l));
+      expect(at, name).toBeGreaterThanOrEqual(0);
+      expect(code.slice(at + 1).some((l) => new RegExp(`^${name.toUpperCase()}_PID="\\$LAST_PID"`).test(l)), name).toBe(true);
+      expect(code.some((l) => new RegExp(`wait_for_any http://localhost:${port}/health \\d+ "\\$${name.toUpperCase()}_PID"`).test(l)), name).toBe(true);
+      expect(code.some((l) => new RegExp(`wait_for http://localhost:${port}/health`).test(l)), name).toBe(false);
+    }
+  });
+
   test("the verifier is started with a state file in every mode", () => {
     const v = code.find((l) => /^start verifier /.test(l)) ?? "";
     expect(v).toMatch(/PCBX_VERIFIER_STATE_FILE="\$VERIFIER_STATE"/);

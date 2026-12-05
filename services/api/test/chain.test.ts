@@ -195,6 +195,54 @@ describe("the indexer ingests a job's whole life from the chain", () => {
   });
 });
 
+describe("with x402 payments (memoTransfers: false) no block is scanned for memo transfers", () => {
+  // x402 payments are CryptoTransfers the facilitator submits, never a memo transfer: scanning every block for one costs a
+  // request per block and got the API rate-limited by the public Hedera relay on a catch-up (Cloudflare 1015).
+  test("only the blocks holding a contract log are read (for their timestamps); the board events are the same, no memo transfer is labelled", async () => {
+    const m = await market();
+    const job = await lifecycle(m);
+    const full = chainApi(m);
+    await full.mode.indexer.sync();
+    const blocks: bigint[] = [];
+    const spy: Transport = custom({
+      async request({ method, params }) {
+        if (method === "eth_getBlockByNumber") blocks.push(BigInt((params as [Hex])[0]));
+        return rpc(method, params);
+      },
+    });
+    const x402 = chainApi(m, { transport: spy, memoTransfers: false });
+    expect(await x402.mode.indexer.sync()).toBe(9);
+    const strip = (es: BoardEvent[]) => es.map(({ seq: _seq, ...e }) => e);
+    expect(strip(await x402.events())).toEqual(strip((await full.events()).filter((e) => !(e.type === "Payment" && e.data.reason === "402-payment"))));
+    const logBlocks = new Set((await c.public.getLogs({ address: m.address, fromBlock: m.blockNumber })).map((l) => l.blockNumber));
+    expect(logBlocks.size).toBeGreaterThanOrEqual(Object.keys(job.tx).length); // the job's seven board calls, each in its own block
+    expect(new Set(blocks)).toEqual(logBlocks);
+    expect(blocks.length).toBe(logBlocks.size);
+  });
+
+  test("without the scan a poll covers up to 1000 blocks (the relay's eth_getLogs cap), not 200: a catch-up is 5x fewer requests", async () => {
+    const m = await market();
+    await c.test.mine({ blocks: 450 });
+    const ranges: bigint[] = [];
+    const spy: Transport = custom({
+      async request({ method, params }) {
+        if (method === "eth_getLogs") {
+          const [f] = params as [{ fromBlock: Hex; toBlock: Hex }];
+          ranges.push(BigInt(f.toBlock) - BigInt(f.fromBlock) + 1n);
+        }
+        return rpc(method, params);
+      },
+    });
+    await chainApi(m, { transport: spy, memoTransfers: false }).mode.indexer.sync();
+    expect(ranges).toHaveLength(1);
+    expect(ranges[0]!).toBeGreaterThan(450n);
+    ranges.length = 0;
+    await chainApi(m, { transport: spy }).mode.indexer.sync(); // with the scan: 200 per poll, as before
+    expect(ranges.length).toBeGreaterThanOrEqual(3);
+    expect(ranges.every((r) => r <= 200n)).toBe(true);
+  });
+});
+
 describe("ordering", () => {
   test("a memo payment and a board call mined in one block land in transaction order, whichever was found first", async () => {
     const m = await market();

@@ -10,7 +10,8 @@ the cheating manufacturer and pays the honest one, the board is exported) **runs
 and also on a local EVM chain, with a website and a control panel to drive it. **On Hedera testnet** (2 Dec) a full cycle ran
 through the paid print: job 2's mill quote was recomputed by the client, the cheating sim was refused, and the mill was paid in
 `0xe243951908f29f40d2484405014ff0dcbafce5bb183a64a1d205b82ebd39851d` (chain 296, block 43843589). **ENS is live on Sepolia**
-(fabswarm.eth, from block 12258100). x402 has not been sent live, and **no real machine has been connected**.
+(fabswarm.eth, from block 12258100). **x402 paid live on Hedera** (6 Dec, job 7: three verification fees and the print settled through
+the x402.org facilitator, every one `SUCCESS` on the mirror node; "Third run" in `HEDERA-RUNBOOK.md`), and **no real machine has been connected**.
 
 ## What is done, and how it was checked
 
@@ -26,7 +27,7 @@ through the paid print: job 2's mill quote was recomputed by the client, the che
 | Website (redesign by Shreyansh + our control panel, API-problem handling) | Done and merged | 486 tests; real-browser checks (screenshots in `rough/playwright/`, local only) |
 | End-to-end test with the real pipeline | Done | passes in ~20 s, exact balances asserted |
 | **Phase 2 locally:** Solidity `JobBoard`, EVM adapter, chain indexer, `make demo-chain`, `make demo-external` | Done on a local anvil | 33 contract tests, 134 adapter tests, real runs of the full cycle on chain |
-| **x402 adapter** (`packages/adapter-x402`) | **Written offline, not wired in, never run live.** Tested against a mock facilitator that wraps the real `@x402/hedera` verification | 121 tests; see `docs/LIVE-INTEGRATION.md` |
+| **x402 adapter** (`packages/adapter-x402`) | **Wired in (`PCBX_PAYMENTS=x402`) and run live on Hedera testnet** on 6 Dec: a full market cycle (job 7) paid the verifier's fees and the mill's print through the public facilitator; the live smoke script also passes | tx links in `docs/HEDERA-RUNBOOK.md` "Third run"; mock-facilitator tests |
 | **ENS adapter** (`packages/adapter-ens`, Shreyansh; `PCBX_REGISTRY=ens` is wired into the kit, agents and website) | **Live on Sepolia** since 2 Dec (fabswarm.eth, one agent-owned subname and resolver per agent, from block 12258100). The chain e2e runs with every name, rule and rate card read from ENS on a Sepolia fork, and a quote on a superseded card is refused `CARD_STALE` (`PCBX_E2E_ENS=1`) | issue #12 (closed), the adapter's README |
 | Board scoring (`packages/board-eval`, Shreyansh) | Done | 15 tests |
 | **Phase 4 software:** G-code safety clamp, arm switch, pcb2gcode step, job journal; a GRBL driver and the **Marlin driver for the Ender 3** (`--machine marlin`, relay spindle, allow-listed commands, checksums, abort) | Done on fakes (`FakeMarlin` / `FakeRelay`); the six checks to make on the real Ender are in `packages/machine/README.md` | 385 tests; never touched a real machine |
@@ -36,7 +37,6 @@ through the paid print: job 2's mill quote was recomputed by the client, the che
 
 | Item | Why | Needs |
 | --- | --- | --- |
-| Real x402 payments (`@x402/*`): the adapter exists, unwired; it also has a documented "must fix before wiring" (signed payload lives ~120 s, a verifier run can take 180 s) | facilitator not reachable | the same, plus the facilitator |
 | Hosting the whole stack on Render: the verifier, manufacturers and designers start the KiCad pipeline with `docker run`, which a Render service cannot do | hosting | a pipeline runner that calls `python3 -m pcbpipe` inside an image built from `pipeline/Dockerfile` |
 | The real machine: measurements, pcb2gcode, commissioning, tunnel, filming | hardware | the machine and a person next to it |
 | Demo video, sponsor write-ups, logo/banner/screenshots, hosting | creative and decisions | both of you; rubrics appear at kickoff |
@@ -49,8 +49,8 @@ through the paid print: job 2's mill quote was recomputed by the client, the che
    ask the organisers).
 2. **Pre-kickoff code.** The planning docs and the phase-1 code predate the hacking period; the Classic track forbids
    that. Ask in Discord (issue on blockers).
-3. **Unverified live behaviour.** x402 and the mirror-node event source are untested live, and the hosted stack has never
-   run. Budget time for the first hosted run.
+3. **Unverified live behaviour.** The mirror-node event source is untested live, and the hosted stack has never
+   run. (x402 ran live on Hedera on 6 Dec; see the runbook's "Third run".) Budget time for the first hosted run.
 4. **Machine numbers are placeholders** until measured (`packages/machine/README.md` lists them).
 
 ## The split (two people, two tracks)
