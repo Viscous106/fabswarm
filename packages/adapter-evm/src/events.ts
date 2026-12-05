@@ -66,41 +66,74 @@ export class JsonRpcEventSource implements EventSource {
   private readonly address: Address;
   private readonly fromBlock: bigint;
   private readonly maxBlockRange: bigint;
+  private readonly uncachedBlocks: bigint;
   private readonly blockTs = new Map<bigint, number>();
+  // Every board log (all jobs) in blocks fromBlock..cachedTo, ascending. Blocks are final on Hedera and anvil, so a block read
+  // once is never read again: without this every getJob / listJobs re-read the chain from the deployment block, ~100 requests
+  // per call on a contract a few days old, and the public relay banned the IP. Filled by one caller at a time (`filling`).
+  private readonly cache: RawLog[] = [];
+  private cachedTo: bigint;
+  private filling: Promise<void> = Promise.resolve();
 
-  constructor(opts: { client: PublicClient; address: Address; fromBlock?: bigint; maxBlockRange?: bigint }) {
+  constructor(opts: { client: PublicClient; address: Address; fromBlock?: bigint; maxBlockRange?: bigint; uncachedBlocks?: bigint }) {
     this.client = opts.client;
     this.address = opts.address;
     this.fromBlock = opts.fromBlock ?? 0n;
     this.maxBlockRange = opts.maxBlockRange ?? 1_000n;
+    // The last blocks below the head are re-read on every call, never cached: a relay whose log index trails its head (Hashio's
+    // is fed by the mirror node, seconds behind) may not report their logs yet. 20 blocks is about 40 s on Hedera.
+    this.uncachedBlocks = opts.uncachedBlocks ?? 20n;
     if (this.maxBlockRange < 1n) throw new Error("maxBlockRange must be >= 1");
+    if (this.uncachedBlocks < 0n) throw new Error("uncachedBlocks must be >= 0");
+    this.cachedTo = this.fromBlock - 1n;
   }
 
   async logs(q: { since: number; jobId?: number }): Promise<RawLog[]> {
     try {
       const sinceBlock = BigInt(Math.max(0, Math.floor(q.since / SEQ_PER_BLOCK)));
-      const start = sinceBlock > this.fromBlock ? sinceBlock : this.fromBlock;
       const head = await this.client.getBlockNumber();
-      const out: RawLog[] = [];
-      for (let from = start; from <= head; from += this.maxBlockRange) {
-        const to = from + this.maxBlockRange - 1n < head ? from + this.maxBlockRange - 1n : head;
-        const topics: (Hex | Hex[] | null)[] = [BOARD_TOPICS, q.jobId === undefined ? null : jobTopic(q.jobId)];
-        const logs = (await this.client.request({
-          method: "eth_getLogs",
-          params: [{ address: this.address, fromBlock: numberToHex(from), toBlock: numberToHex(to), topics }],
-        })) as unknown as RpcLog[];
-        for (const l of logs) {
-          if (l.removed || l.blockNumber === null || l.logIndex === null || l.transactionHash === null) continue;
-          const block = BigInt(l.blockNumber);
-          const seq = seqOf(block, Number(l.logIndex));
-          if (seq <= q.since) continue;
-          out.push({ seq, ts: await this.timestamp(block, l.blockTimestamp), txRef: l.transactionHash, topics: l.topics, data: l.data });
-        }
-      }
+      await this.fill(head - this.uncachedBlocks);
+      const job = q.jobId === undefined ? null : jobTopic(q.jobId);
+      const out = this.cache.filter((l) => l.seq > q.since && (job === null || l.topics[1] === job));
+      const fresh = this.cachedTo + 1n;
+      out.push(...(await this.read(sinceBlock > fresh ? sinceBlock : fresh, head, job)).filter((l) => l.seq > q.since));
       return out.sort((a, b) => a.seq - b.seq);
     } catch (e) {
       throw toRemoteError(e);
     }
+  }
+
+  // Extend the cache to `upTo`, one chunk at a time (a failure keeps the chunks already read).
+  private fill(upTo: bigint): Promise<void> {
+    const run = this.filling.then(async () => {
+      while (this.cachedTo < upTo) {
+        const from = this.cachedTo + 1n;
+        const to = from + this.maxBlockRange - 1n < upTo ? from + this.maxBlockRange - 1n : upTo;
+        this.cache.push(...(await this.read(from, to, null)));
+        this.cachedTo = to;
+      }
+    });
+    this.filling = run.catch(() => {});
+    return run;
+  }
+
+  // The board's logs in blocks from..to (inclusive), only one job's when `job` is its topic, ascending.
+  private async read(fromBlock: bigint, toBlock: bigint, job: Hex | null): Promise<RawLog[]> {
+    const out: RawLog[] = [];
+    for (let from = fromBlock; from <= toBlock; from += this.maxBlockRange) {
+      const to = from + this.maxBlockRange - 1n < toBlock ? from + this.maxBlockRange - 1n : toBlock;
+      const topics: (Hex | Hex[] | null)[] = [BOARD_TOPICS, job];
+      const logs = (await this.client.request({
+        method: "eth_getLogs",
+        params: [{ address: this.address, fromBlock: numberToHex(from), toBlock: numberToHex(to), topics }],
+      })) as unknown as RpcLog[];
+      for (const l of logs) {
+        if (l.removed || l.blockNumber === null || l.logIndex === null || l.transactionHash === null) continue;
+        const block = BigInt(l.blockNumber);
+        out.push({ seq: seqOf(block, Number(l.logIndex)), ts: await this.timestamp(block, l.blockTimestamp), txRef: l.transactionHash, topics: l.topics, data: l.data });
+      }
+    }
+    return out.sort((a, b) => a.seq - b.seq);
   }
 
   // Every log of the contract in blocks fromBlock..toBlock (inclusive), NO topic filter, in chain order. For a reader that
