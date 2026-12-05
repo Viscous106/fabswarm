@@ -38,6 +38,22 @@ describe("releaseAfterPrint: the money moves to the manufacturer only after deli
       expect(f.released).toEqual([]);
     }
   });
+  it("waits for the manufacturer's markDelivered (its own transaction after PrintDone), then releases; gives up after `tries`", async () => {
+    const states: State[] = ["Locked", "Locked", "Delivered"];
+    const f = fakeEscrow({ isLock: true, state: "Locked" });
+    const sleeps: number[] = [];
+    (f.escrow as { getLock: () => Promise<unknown> }).getLock = async () => ({ lockId: 4, amount: 1n, payee: "0xa1", state: states.shift() ?? "Delivered" });
+    const lines: string[] = [];
+    const tx = await releaseAfterPrint(f.escrow, REF, CLIENT, (l) => lines.push(l), undefined, { tries: 5, delayMs: 2000, sleep: async (ms) => void sleeps.push(ms) });
+    expect(tx).toBe(`0x${"cd".repeat(32)}`);
+    expect(sleeps).toEqual([2000, 2000]);
+    expect(lines[0]).toMatch(/waiting for the manufacturer's markDelivered/);
+    const never = fakeEscrow({ isLock: true, state: "Locked" });
+    const n: number[] = [];
+    expect(await releaseAfterPrint(never.escrow, REF, CLIENT, () => {}, undefined, { tries: 3, sleep: async (ms) => void n.push(ms) })).toBeNull();
+    expect(n).toHaveLength(2);
+    expect(never.released).toEqual([]);
+  });
   it("a plain payment has nothing to release", async () => {
     const p = fakeEscrow({ isLock: false, state: "Delivered" });
     expect(await releaseAfterPrint(p.escrow, "ledger-tx-1", CLIENT, () => {})).toBeNull();

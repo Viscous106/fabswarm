@@ -149,10 +149,22 @@ function walletAllows(tachi: TachiPorts): (payTo: string) => Promise<boolean> {
 
 // After PrintDone the client releases the escrowed print to the manufacturer (money moves only now). Returns the release tx, or
 // null with the reason logged when there is nothing to release (no lock for that payment, or not marked delivered yet).
-export async function releaseAfterPrint(escrow: EvmEscrow, paymentRef: string, client: Address, log: (line: string) => void, link: (hash: string) => string = (h) => h): Promise<string | null> {
+// `wait`: the manufacturer marks the lock delivered in its OWN transaction right after PrintDone, so a client that sees Done can
+// read the lock before that lands (seen live on Hedera, 6 Dec: lock 1 was still Locked 1 s after Done). A Locked lock is re-read
+// up to `tries` times, `delayMs` apart; any other state is final at once. Default: one read.
+export async function releaseAfterPrint(
+  escrow: EvmEscrow, paymentRef: string, client: Address, log: (line: string) => void, link: (hash: string) => string = (h) => h,
+  wait: { tries?: number; delayMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<string | null> {
   const lock = await escrow.lockOf(paymentRef);
   if (!lock) return (log(`escrow: no lock for the print payment ${paymentRef}: nothing to release`), null);
-  const now = await escrow.getLock(lock.lockId);
+  const tries = Math.max(1, wait.tries ?? 1);
+  let now = await escrow.getLock(lock.lockId);
+  for (let i = 1; i < tries && now.state === "Locked"; i++) {
+    if (i === 1) log(`escrow: lock ${lock.lockId} not marked delivered yet; waiting for the manufacturer's markDelivered`);
+    await (wait.sleep ?? sleepReal)(wait.delayMs ?? 2000);
+    now = await escrow.getLock(lock.lockId);
+  }
   if (now.state !== "Delivered") return (log(`escrow: lock ${lock.lockId} is ${now.state}, not Delivered: not released`), null);
   const tx = await escrow.release(lock.lockId, client);
   log(`escrow: released lock ${lock.lockId} (${hbar(Number(lock.amount))}) to ${lock.payee}: ${link(tx)}`);
@@ -234,7 +246,7 @@ export async function runCycle(ctx: KitCtx, o: CycleOptions): Promise<CycleResul
   say(done ? `print done. Look at ${bought.printStatusLink}` : "the print has not finished after 2 minutes; it keeps running on the manufacturer");
   if (o.escrow && done) {
     try {
-      result.releaseTx = await releaseAfterPrint(o.escrow, bought.paymentRef, lowerAddress(ctx), say, link);
+      result.releaseTx = await releaseAfterPrint(o.escrow, bought.paymentRef, lowerAddress(ctx), say, link, { tries: 30, delayMs: 2000, sleep });
     } catch (e) {
       say(`escrow: release refused: ${(e as Error).message}`);
     }
