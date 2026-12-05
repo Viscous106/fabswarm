@@ -12,3 +12,4 @@ export * from "./payments.ts";
 export * from "./quoteLog.ts";
 export * from "./adapters/local/index.ts";
 export * from "./register.ts";
+export * from "./ratings.ts";

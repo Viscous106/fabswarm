@@ -94,3 +94,18 @@ export interface RegistryPort {
   // The block of the latest change to this one record, not the chain head. A quote's rateCardBlock must equal it.
   currentBlock(name: string, key: string): Promise<number>;
 }
+
+// Reputation earned on the board (contracts/src/Ratings.sol): only a job's client rates, once per job and role, after the job is
+// finalized; each rating is weighted by that job's bounty. The rated agent cannot write its own score.
+export type RatingRole = "designer" | "manufacturer";
+export interface RatingScore {
+  count: number;
+  sum: number; // sum of 1..5 scores
+  weight: bigint; // sum of the rated jobs' bounties (contract units)
+  weightedSum: bigint; // sum of score * bounty
+}
+export interface RatingsPort {
+  scoreOf(subject: Address, role: RatingRole): Promise<RatingScore>;
+  // Returns the transaction reference. Refused (ALREADY_RATED, NOT_CLIENT, NOT_FINALIZED, NOT_WINNER, BAD_SUBJECT) before anything is spent.
+  rate(o: { from: Address; jobId: number; subject: Address; role: RatingRole; score: number; noteHash?: Hex }): Promise<string>;
+}
