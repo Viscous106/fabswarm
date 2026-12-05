@@ -102,6 +102,19 @@ Each message is a comment with a human line on top and a JSON payload; the sende
   `G92` at the operator's touch-off and enforces `zsafe >= 5`. Tested on `FakeMarlin`/`FakeRelay` only; the README lists what
   to confirm on the real Ender. Runs natively on Windows (Docker cannot open COM ports).
 
+- **Tachi (Bitcoin signet, SatVM)** (`packages/adapter-tachi`, `docs/tachi.md`): `PCBX_CHAIN=tachi` switches the API, the
+  verifier, the manufacturers, the designers, the kit and the autopilot to the Tachi deployment in `deploy/tachi/signet.json`.
+  Services load the adapter lazily from `@fabswarm/adapter-tachi/agent`, so other modes start as fast as before.
+  - **Contracts:** contracts there cannot hold native value, so the board is `JobBoardToken` (a tFAB bounty, the shared
+    `JobBoardCore` rules, the views behind a DELEGATECALL to stay under the 1,000,000-gas deploy cap). The Hedera `JobBoard`
+    keeps the same external ABI and tests.
+  - **Payments:** every fee and print is x402 through the payer's `AgentWallet`. The owner sets caps and the payee
+    allow-list; the agent signs EIP-712; the seller submits `payWithSig` and checks the `Transfer`. Seller apps take it as
+    a `PaymentGate` (core/server).
+  - **Keys:** Tachi keys must be even-y. The funder and the per-agent keys come from `tachi keys` and live only in
+    `.env.local`. Never print them.
+  - **Failed transactions:** a failed Tachi transaction still costs gas, so always simulate first.
+
 ## Open risks (keep this list current)
 
 1. **Track eligibility:** much of the code predates kickoff; the team must settle Classic vs Continuity with the
