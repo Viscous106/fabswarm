@@ -7,7 +7,7 @@
 // units and are converted to port units (tinybars) with the services' own units rule.
 import { checkUnitsForChain, fromContractValue, printEscrowAbi, RATING_ROLE, ratingsAbi, unitsByName } from "@fabswarm/adapter-evm";
 import { effectivePrice, ratingAverage, type RatingScore } from "@fabswarm/core";
-import { createPublicClient, http, type PublicClient } from "viem";
+import { createPublicClient, http, pad, toEventSelector, toHex, type PublicClient } from "viem";
 import type { ChainInfo } from "./api.ts";
 
 export interface ManufacturerRating {
@@ -29,6 +29,42 @@ export interface EscrowLock {
   reviewSeconds: number;
   releasableAt: number | null; // once delivered: when anyone may release if the client has not disputed
   lockTx?: string | null; // the lock transaction: the board's PrintStarted reference for this payee (set by the loader)
+  deliveredTx?: string | null; // the markDelivered transaction (Hedera: from the mirror node's contract logs)
+  settledTx?: string | null; // the release or refund transaction
+}
+
+// Hedera's JSON-RPC relay refuses wide log queries, but the mirror node filters a contract's logs by topic within a time
+// window (at most 7 days). Each lock bounds its own window: delivered at deliveredAt, settled after it (or after the deadline).
+const MIRRORS: Record<number, string> = { 295: "https://mainnet.mirrornode.hedera.com", 296: "https://testnet.mirrornode.hedera.com", 297: "https://previewnet.mirrornode.hedera.com" };
+const TOPIC = {
+  Delivered: toEventSelector("Delivered(uint256,bytes32)"),
+  Released: toEventSelector("Released(uint256,address,uint256,address)"),
+  Refunded: toEventSelector("Refunded(uint256,address,uint256,address)"),
+};
+const WEEK = 7 * 86400;
+type Fetch = (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
+async function firstLogTx(f: Fetch, mirror: string, escrow: string, topic0: string, lockId: number, from: number, to: number): Promise<string | null> {
+  const lo = Math.max(0, Math.floor(from));
+  const hi = Math.min(Math.floor(to), lo + WEEK - 1);
+  const url = `${mirror}/api/v1/contracts/${escrow}/results/logs?topic0=${topic0}&topic1=${pad(toHex(lockId), { size: 32 })}&timestamp=gte:${lo}&timestamp=lte:${hi}&order=asc&limit=1`;
+  const r = await f(url);
+  if (!r.ok) return null;
+  const body = (await r.json()) as { logs?: { transaction_hash?: string }[] };
+  const tx = body.logs?.[0]?.transaction_hash;
+  return typeof tx === "string" && /^0x[0-9a-fA-F]{64}$/.test(tx) ? tx.toLowerCase() : null;
+}
+export async function lockEvents(o: { fetch: Fetch; mirror: string; escrow: string; now: number }, l: EscrowLock): Promise<Pick<EscrowLock, "deliveredTx" | "settledTx">> {
+  const out: Pick<EscrowLock, "deliveredTx" | "settledTx"> = { deliveredTx: null, settledTx: null };
+  try {
+    if (l.deliveredAt !== null) out.deliveredTx = await firstLogTx(o.fetch, o.mirror, o.escrow, TOPIC.Delivered, l.lockId, l.deliveredAt - 120, l.deliveredAt + 120);
+    if (l.state === "Released" || l.state === "Refunded") {
+      const start = (l.deliveredAt ?? l.deliverBy - WEEK) - 120;
+      out.settledTx = await firstLogTx(o.fetch, o.mirror, o.escrow, TOPIC[l.state], l.lockId, start, o.now);
+    }
+  } catch {
+    // the links are extra: a mirror-node failure leaves them out, the lock state from the contract still shows
+  }
+  return out;
 }
 export interface JobTrust {
   ratingsAddress: string | null;
@@ -47,7 +83,11 @@ const isAddress = (a: string) => /^0x[0-9a-f]{40}$/.test(a);
 
 type Reader = Pick<PublicClient, "readContract">;
 
-export function chainTrustFrom(o: { client: Reader; ratings?: string | null; escrow?: string | null; envUnits?: string | undefined; maxScan?: number }): ChainTrust {
+export function chainTrustFrom(o: {
+  client: Reader; ratings?: string | null; escrow?: string | null; envUnits?: string | undefined; maxScan?: number;
+  mirror?: string | null; // Hedera mirror node for the lock's event links; default by chain id (none on anvil)
+  fetch?: Fetch; now?: () => number;
+}): ChainTrust {
   const ratingsAddress = o.ratings?.trim().toLowerCase() || null;
   const escrowAddress = o.escrow?.trim().toLowerCase() || null;
   if (ratingsAddress && !isAddress(ratingsAddress)) throw new ChainTrustError("PCBX_RATINGS_ADDRESS is not an address");
@@ -112,6 +152,11 @@ export function chainTrustFrom(o: { client: Reader; ratings?: string | null; esc
           };
         })
         .sort((a, b) => a.lockId - b.lockId);
+      const mirror = o.mirror === undefined ? (MIRRORS[chain.chainId] ?? null) : o.mirror;
+      if (mirror) {
+        const ev = { fetch: o.fetch ?? ((u: string) => fetch(u, { signal: AbortSignal.timeout(6000) })), mirror: mirror.replace(/\/+$/, ""), escrow: escrowAddress, now: (o.now ?? (() => Math.floor(Date.now() / 1000)))() };
+        locks = await Promise.all(locks.map(async (l) => ({ ...l, ...(await lockEvents(ev, l)) })));
+      }
     }
     return { ratingsAddress, escrowAddress, ratings, locks, scanned, totalLocks };
   };
@@ -126,7 +171,7 @@ export function chainTrustFromEnv(env: Record<string, string | undefined>): Chai
   const client = createPublicClient({ transport: http(url, { timeout: 8000 }) });
   let read: ChainTrust;
   try {
-    read = chainTrustFrom({ client, ratings, escrow, envUnits: env.PCBX_CHAIN_UNITS });
+    read = chainTrustFrom({ client, ratings, escrow, envUnits: env.PCBX_CHAIN_UNITS, ...(env.PCBX_MIRROR_URL?.trim() ? { mirror: env.PCBX_MIRROR_URL.trim() } : {}) });
   } catch (e) {
     // a misconfigured address shows on the page as a note; it must not take the whole website down at start
     const err = e as ChainTrustError;
@@ -169,4 +214,10 @@ export function lockSentence(l: EscrowLock, now: number): string {
 export function ratingSentence(r: ManufacturerRating): string {
   if (r.average === null) return "not rated yet (counts as 3)";
   return `${r.average.toFixed(1)} of 5 from ${r.count} rating${r.count === 1 ? "" : "s"}`;
+}
+
+// The lock's transactions that are known, in order: what the panel links ("Locked", "Delivered", "Released" or "Refunded").
+export function lockSteps(l: EscrowLock): [string, string][] {
+  const steps: [string, string | null | undefined][] = [["Locked", l.lockTx], ["Delivered", l.deliveredTx], [l.state === "Refunded" ? "Refunded" : "Released", l.settledTx]];
+  return steps.filter((x): x is [string, string] => typeof x[1] === "string");
 }

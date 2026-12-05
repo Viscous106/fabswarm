@@ -3040,3 +3040,11 @@ li[id] {
 .trust__state--refunded {
   color: var(--color-destructive-strong);
 }
+.trust__steps {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}

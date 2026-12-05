@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { toEventSelector } from "viem";
 import { createLoaders } from "../lib/loaders.ts";
-import { chainTrustFrom, chainTrustFromEnv, ChainTrustError, lockSentence, ratingSentence, type EscrowLock } from "../lib/trust.ts";
+import { chainTrustFrom, chainTrustFromEnv, ChainTrustError, lockSentence, lockSteps, ratingSentence, type EscrowLock } from "../lib/trust.ts";
 import { fakeApi, fakeData } from "./fixtures/fakeApi.ts";
 import { applyEscrow, quoteHeadline, type Receipt } from "../lib/quotes.ts";
 
@@ -37,7 +38,7 @@ function fakeClient(calls: Call[] = []) {
 describe("chainTrustFrom: ratings and escrow locks straight from the contracts", () => {
   it("rates each quoted manufacturer once and keeps only this job's locks, in tinybars", async () => {
     const calls: Call[] = [];
-    const read = chainTrustFrom({ client: fakeClient(calls) as never, ratings: RATINGS, escrow: ESCROW });
+    const read = chainTrustFrom({ client: fakeClient(calls) as never, ratings: RATINGS, escrow: ESCROW, mirror: null });
     const t = await read(7, [MILL, MILL.toUpperCase().replace("0X", "0x"), SIM, "not-an-address"], CHAIN);
     expect(t.ratings).toEqual([
       { address: MILL, count: 2, average: 4, priceFactor: 0.95 }, // weighted 4 of 5: competes 5% cheaper
@@ -51,13 +52,13 @@ describe("chainTrustFrom: ratings and escrow locks straight from the contracts",
     expect(calls.filter((c) => c.functionName === "scoreOf")).toHaveLength(2);
   });
   it("scans only the newest locks when there are many, and says so", async () => {
-    const read = chainTrustFrom({ client: fakeClient() as never, escrow: ESCROW, maxScan: 1 });
+    const read = chainTrustFrom({ client: fakeClient() as never, escrow: ESCROW, maxScan: 1, mirror: null });
     const t = await read(7, [], CHAIN);
     expect(t.locks.map((l) => l.lockId)).toEqual([3]);
     expect(t).toMatchObject({ scanned: 1, totalLocks: 3, ratings: [] });
   });
   it("refuses units that would misprice the amounts, and bad addresses", async () => {
-    const read = chainTrustFrom({ client: fakeClient() as never, escrow: ESCROW });
+    const read = chainTrustFrom({ client: fakeClient() as never, escrow: ESCROW, mirror: null });
     await expect(read(7, [], { ...CHAIN, units: "scaled" as never })).rejects.toThrow(ChainTrustError);
     expect(() => chainTrustFrom({ client: fakeClient() as never, ratings: "0x12" })).toThrow(/PCBX_RATINGS_ADDRESS/);
   });
@@ -132,5 +133,36 @@ describe("applyEscrow: an escrowed print counts as paid once its lock is release
     const locks = [{ lockId: 4, payee: MILL, amount: 1, state: "Released" as const }, { lockId: 5, payee: SIM, amount: 69_638_000, state: "Released" as const }];
     expect(applyEscrow([receipt({})], locks)[0]).toMatchObject({ verdict: "accepted", payment: null });
     expect(applyEscrow([receipt({ verdict: "refused" })], [{ lockId: 6, payee: MILL, amount: 69_638_000, state: "Released" }])[0]!.verdict).toBe("refused");
+  });
+});
+
+describe("lock event links from the Hedera mirror node", () => {
+  const D_TX = `0x${"de".repeat(32)}`;
+  const R_TX = `0x${"5e".repeat(32)}`;
+  it("finds each lock's Delivered and Released transactions inside the lock's own time window", async () => {
+    const urls: string[] = [];
+    const f = async (u: string) => {
+      urls.push(u);
+      const tx = u.includes(`topic0=${toEventSelector("Delivered(uint256,bytes32)")}`) ? D_TX : R_TX;
+      return { ok: true, json: async () => ({ logs: [{ transaction_hash: tx }] }) };
+    };
+    const read = chainTrustFrom({ client: fakeClient() as never, escrow: ESCROW, mirror: "https://mirror.example/", fetch: f, now: () => 3000 });
+    const t = await read(7, [], CHAIN);
+    const released = t.locks.find((l) => l.lockId === 1)!;
+    expect(released).toMatchObject({ deliveredTx: D_TX, settledTx: R_TX });
+    expect(lockSteps({ ...released, lockTx: `0x${"1e".repeat(32)}` }).map((x) => x[0])).toEqual(["Locked", "Delivered", "Released"]);
+    expect(urls.find((u) => u.includes("topic1=0x" + "0".repeat(63) + "1") && u.includes("lte:1620"))).toMatch(/^https:\/\/mirror\.example\/api\/v1\/contracts\/0x0+ee\/results\/logs\?topic0=0x[0-9a-f]{64}&topic1=0x0{63}1&timestamp=gte:1380&timestamp=lte:1620/);
+    expect(t.locks.find((l) => l.lockId === 3)!.settledTx).toBeNull(); // delivered, not settled: no release query
+  });
+  it("a failing mirror node only drops the links", async () => {
+    const read = chainTrustFrom({ client: fakeClient() as never, escrow: ESCROW, mirror: "https://mirror.example", fetch: async () => { throw new Error("down"); } });
+    const t = await read(7, [], CHAIN);
+    expect(t.locks.map((l) => [l.state, l.deliveredTx, l.settledTx])).toEqual([["Released", null, null], ["Delivered", null, null]]);
+  });
+  it("the paid receipt links the release, not the lock, when the release is known", () => {
+    const party = { kind: "name" as const, address: MILL, name: "mill.fabswarm.eth", label: "mill.fabswarm.eth", role: "manufacturer" as const, listed: true, simulated: false };
+    const r = { seq: 1, at: 0, manufacturer: party, verdict: "accepted", quoted: 5n, quotedRaw: "5", expected: 5, overcharge: null, cheapest: false, reasons: [], arithmetic: null, note: null, issues: [], signer: "", signature: "", payment: null } as unknown as Receipt;
+    const [p] = applyEscrow([r], [{ lockId: 1, payee: MILL, amount: 5, state: "Released", lockTx: `0x${"1e".repeat(32)}`, settledTx: R_TX }]);
+    expect(p!.payment!.txId).toBe(R_TX);
   });
 });

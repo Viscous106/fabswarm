@@ -55,10 +55,10 @@ export interface Receipt {
 // An escrowed print is not a direct payment to the manufacturer (client -> PrintEscrow, then PrintEscrow -> manufacturer
 // on release), so findPayment cannot see it. Given the job's locks read from the contract, an accepted quote whose
 // manufacturer has a lock for exactly the quoted amount gets that lock; a Released lock makes it paid, linked to the
-// lock transaction (the board's PrintStarted reference). Refused quotes and direct payments are left as they are.
+// release transaction (or, when it could not be looked up, the lock transaction: the board's PrintStarted reference). Refused quotes and direct payments are left as they are.
 export function applyEscrow(
   receipts: readonly Receipt[],
-  locks: readonly { lockId: number; payee: string; amount: number; state: NonNullable<Receipt["escrow"]>["state"]; lockTx?: string | null }[],
+  locks: readonly { lockId: number; payee: string; amount: number; state: NonNullable<Receipt["escrow"]>["state"]; lockTx?: string | null; settledTx?: string | null }[],
 ): Receipt[] {
   return receipts.map((r) => {
     if (r.verdict !== "accepted" || r.manufacturer.address === null || r.quoted === null) return r;
@@ -67,7 +67,8 @@ export function applyEscrow(
     if (!lock) return r;
     const escrow = { lockId: lock.lockId, state: lock.state };
     if (lock.state !== "Released") return { ...r, escrow };
-    return { ...r, escrow, verdict: "paid", payment: lock.lockTx ? { txId: lock.lockTx, amount: lock.amount } : r.payment };
+    const tx = lock.settledTx ?? lock.lockTx; // the release is the payment; the lock when the release could not be looked up
+    return { ...r, escrow, verdict: "paid", payment: tx ? { txId: tx, amount: lock.amount } : r.payment };
   });
 }
 

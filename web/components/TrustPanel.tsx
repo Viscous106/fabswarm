@@ -1,6 +1,6 @@
 import type { NameBook } from "../lib/names.ts";
 import { describeAddress } from "../lib/names.ts";
-import { lockSentence, ratingSentence, type JobTrust } from "../lib/trust.ts";
+import { lockSentence, lockSteps, ratingSentence, type JobTrust } from "../lib/trust.ts";
 import { Hbar } from "./Hbar.tsx";
 import { PartyName } from "./PartyName.tsx";
 import { TxLink } from "./TxLink.tsx";
@@ -51,12 +51,15 @@ export function TrustPanel({ trust, note, names, now }: { trust: JobTrust | null
                   <strong>Lock {l.lockId}</strong>: <Hbar tinybars={l.amount} /> for <PartyName party={describeAddress(names, l.payee)} />
                   <br />
                   <span className={`trust__state trust__state--${l.state.toLowerCase()}`}>{lockSentence(l, now)}</span>
-                  {l.lockTx ? (
-                    <>
-                      <br />
-                      <span className="small muted">Lock transaction: </span>
-                      <TxLink tx={l.lockTx} short />
-                    </>
+                  {lockSteps(l).length > 0 ? (
+                    <ol className="trust__steps">
+                      {lockSteps(l).map(([what, tx]) => (
+                        <li key={what}>
+                          <span className="small muted">{what}: </span>
+                          <TxLink tx={tx} short />
+                        </li>
+                      ))}
+                    </ol>
                   ) : null}
                 </li>
               ))}
