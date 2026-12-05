@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createLoaders } from "../lib/loaders.ts";
 import { chainTrustFrom, chainTrustFromEnv, ChainTrustError, lockSentence, ratingSentence, type EscrowLock } from "../lib/trust.ts";
 import { fakeApi, fakeData } from "./fixtures/fakeApi.ts";
+import { applyEscrow, quoteHeadline, type Receipt } from "../lib/quotes.ts";
 
 const RATINGS = "0x00000000000000000000000000000000000000aa";
 const ESCROW = "0x00000000000000000000000000000000000000ee";
@@ -111,5 +112,25 @@ describe("loadJob with a trust reader", () => {
     }).loadJob(1);
     expect(page!.trust).toBeNull();
     expect(page!.trustNote).toMatch(/did not answer/);
+  });
+});
+
+describe("applyEscrow: an escrowed print counts as paid once its lock is released", () => {
+  const party = (address: string, label: string) => ({ kind: "name" as const, address, name: label, label, role: "manufacturer" as const, listed: true, simulated: false });
+  const receipt = (over: Partial<Receipt>): Receipt =>
+    ({ seq: 1, at: 0, manufacturer: party(MILL, "mill.fabswarm.eth"), verdict: "accepted", quoted: 69_638_000n, quotedRaw: "69638000", expected: 69_638_000, overcharge: null, cheapest: false, reasons: [], arithmetic: null, note: null, issues: [], signer: "", signature: "", payment: null, ...over }) as Receipt;
+  const LOCK_TX = `0x${"1e".repeat(32)}`;
+  it("Released for the quoted amount: paid, linked to the lock tx; the headline says through the escrow", () => {
+    const [r] = applyEscrow([receipt({})], [{ lockId: 2, payee: MILL.toUpperCase().replace("0X", "0x"), amount: 69_638_000, state: "Released", lockTx: LOCK_TX }]);
+    expect(r).toMatchObject({ verdict: "paid", escrow: { lockId: 2, state: "Released" }, payment: { txId: LOCK_TX, amount: 69_638_000 } });
+    expect(quoteHeadline([r!])).toBe("mill.fabswarm.eth matched its rate card and was paid through the escrow, after delivery.");
+  });
+  it("Locked or Delivered: still accepted, marked as in escrow; another amount, payee or a refused quote is untouched", () => {
+    const [d] = applyEscrow([receipt({})], [{ lockId: 3, payee: MILL, amount: 69_638_000, state: "Delivered" }]);
+    expect(d).toMatchObject({ verdict: "accepted", escrow: { lockId: 3, state: "Delivered" } });
+    expect(quoteHeadline([d!])).toMatch(/payment is in escrow \(Delivered\)/);
+    const locks = [{ lockId: 4, payee: MILL, amount: 1, state: "Released" as const }, { lockId: 5, payee: SIM, amount: 69_638_000, state: "Released" as const }];
+    expect(applyEscrow([receipt({})], locks)[0]).toMatchObject({ verdict: "accepted", payment: null });
+    expect(applyEscrow([receipt({ verdict: "refused" })], [{ lockId: 6, payee: MILL, amount: 69_638_000, state: "Released" }])[0]!.verdict).toBe("refused");
   });
 });

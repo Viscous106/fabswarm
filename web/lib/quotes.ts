@@ -48,6 +48,27 @@ export interface Receipt {
   signer: string;
   signature: string;
   payment: { txId: string; amount: number } | null; // a print payment to this manufacturer for exactly the quoted amount
+  // the print was paid into PrintEscrow (chain mode, read from the contract): its lock and state. Released = paid.
+  escrow?: { lockId: number; state: "Locked" | "Delivered" | "Disputed" | "Released" | "Refunded" } | null;
+}
+
+// An escrowed print is not a direct payment to the manufacturer (client -> PrintEscrow, then PrintEscrow -> manufacturer
+// on release), so findPayment cannot see it. Given the job's locks read from the contract, an accepted quote whose
+// manufacturer has a lock for exactly the quoted amount gets that lock; a Released lock makes it paid, linked to the
+// lock transaction (the board's PrintStarted reference). Refused quotes and direct payments are left as they are.
+export function applyEscrow(
+  receipts: readonly Receipt[],
+  locks: readonly { lockId: number; payee: string; amount: number; state: NonNullable<Receipt["escrow"]>["state"]; lockTx?: string | null }[],
+): Receipt[] {
+  return receipts.map((r) => {
+    if (r.verdict !== "accepted" || r.manufacturer.address === null || r.quoted === null) return r;
+    const to = normalizeAccount(r.manufacturer.address);
+    const lock = [...locks].reverse().find((l) => normalizeAccount(l.payee) === to && BigInt(l.amount) === r.quoted);
+    if (!lock) return r;
+    const escrow = { lockId: lock.lockId, state: lock.state };
+    if (lock.state !== "Released") return { ...r, escrow };
+    return { ...r, escrow, verdict: "paid", payment: lock.lockTx ? { txId: lock.lockTx, amount: lock.amount } : r.payment };
+  });
 }
 
 const REASONS: Record<string, string> = {
@@ -159,7 +180,8 @@ export function quoteHeadline(receipts: readonly Receipt[]): string | null {
   for (const r of receipts) {
     const name = r.manufacturer.label;
     if (r.verdict === "refused") parts.push(`${name}${r.cheapest ? " was the cheapest quote and" : ""} was refused.`);
-    else if (r.verdict === "paid") parts.push(`${name} matched its rate card and was paid.`);
+    else if (r.verdict === "paid") parts.push(`${name} matched its rate card and was paid${r.escrow ? " through the escrow, after delivery" : ""}.`);
+    else if (r.escrow) parts.push(`${name} matched its rate card; its payment is in escrow (${r.escrow.state}).`);
     else parts.push(`${name} matched its rate card and has not been paid yet.`);
   }
   // refusals first: that is the news

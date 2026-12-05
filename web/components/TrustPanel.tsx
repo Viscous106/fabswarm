@@ -3,6 +3,7 @@ import { describeAddress } from "../lib/names.ts";
 import { lockSentence, ratingSentence, type JobTrust } from "../lib/trust.ts";
 import { Hbar } from "./Hbar.tsx";
 import { PartyName } from "./PartyName.tsx";
+import { TxLink } from "./TxLink.tsx";
 
 // On-chain trust for one job: each quoted manufacturer's rating from the Ratings contract (only clients of finalized jobs
 // can rate, once per job) and every PrintEscrow lock for the job. Read on the server from the contracts themselves.
@@ -19,7 +20,8 @@ export function TrustPanel({ trust, note, names, now }: { trust: JobTrust | null
       </p>
       {trust.ratingsAddress ? (
         <>
-          <h3 className="trust__h">Manufacturer ratings</h3>
+          <h3 className="trust__h">Manufacturer ratings (current record)</h3>
+          <p className="small muted">Each manufacturer's rating as it stands now, from every finalized job its clients rated; a past job's client may have seen fewer ratings.</p>
           {trust.ratings.length === 0 ? (
             <p className="muted">No manufacturer has quoted this job yet.</p>
           ) : (
@@ -49,6 +51,13 @@ export function TrustPanel({ trust, note, names, now }: { trust: JobTrust | null
                   <strong>Lock {l.lockId}</strong>: <Hbar tinybars={l.amount} /> for <PartyName party={describeAddress(names, l.payee)} />
                   <br />
                   <span className={`trust__state trust__state--${l.state.toLowerCase()}`}>{lockSentence(l, now)}</span>
+                  {l.lockTx ? (
+                    <>
+                      <br />
+                      <span className="small muted">Lock transaction: </span>
+                      <TxLink tx={l.lockTx} short />
+                    </>
+                  ) : null}
                 </li>
               ))}
             </ul>

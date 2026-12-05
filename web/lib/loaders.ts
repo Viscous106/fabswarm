@@ -10,7 +10,7 @@ import { boardRows, type BoardRow } from "./board.ts";
 import { asPayment, lastSeq, quotesOf, type PaymentData, type QuoteEvent } from "./events.ts";
 import { buildFlow, type FlowGroup } from "./flow.ts";
 import { RECORD, verifierName } from "./keys.ts";
-import { buildReceipts, latestRefusal, type CardVersion, type LatestRefusal, type Receipt } from "./quotes.ts";
+import { applyEscrow, buildReceipts, latestRefusal, type CardVersion, type LatestRefusal, type Receipt } from "./quotes.ts";
 import { parseCardHistory, parseRateCard, parseRules, rateCardHash, type CardHistoryEntry } from "./registry.ts";
 import { parseReportFile, type LoadedReport } from "./reports.ts";
 import { buildTimeline, type TimelineStep } from "./timeline.ts";
@@ -171,7 +171,7 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
         const p = asPayment(e);
         return p ? [p] : [];
       });
-      const receipts = buildReceipts({ quotes, payments, history, features: winnerReport?.report.features ?? null, book, order, jobRules, mfrRules: Object.fromEntries(mfrRulesList) });
+      let receipts = buildReceipts({ quotes, payments, history, features: winnerReport?.report.features ?? null, book, order, jobRules, mfrRules: Object.fromEntries(mfrRulesList) });
 
       let trust: JobTrust | null = null;
       let trustNote: string | null = null;
@@ -180,7 +180,14 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
         if (c) {
           const mfrs = receipts.map((r) => r.manufacturer.address).filter((a): a is string => typeof a === "string");
           try {
-            trust = await cfg.chainTrust(jobId, mfrs, c);
+            const t = await cfg.chainTrust(jobId, mfrs, c);
+            // the lock transaction is the payment reference on the board's PrintStarted from that manufacturer
+            const locks = t.locks.map((l) => ({
+              ...l,
+              lockTx: job.prints.find((p) => p.type === "PrintStarted" && normalizeAccount(p.manufacturer) === normalizeAccount(l.payee) && /^0x[0-9a-fA-F]{64}$/.test(p.ref))?.ref ?? null,
+            }));
+            trust = { ...t, locks };
+            receipts = applyEscrow(receipts, locks);
           } catch (e) {
             trustNote = e instanceof Error ? e.message : "the chain node did not answer";
           }

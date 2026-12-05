@@ -28,6 +28,7 @@ export interface EscrowLock {
   deliveredAt: number | null;
   reviewSeconds: number;
   releasableAt: number | null; // once delivered: when anyone may release if the client has not disputed
+  lockTx?: string | null; // the lock transaction: the board's PrintStarted reference for this payee (set by the loader)
 }
 export interface JobTrust {
   ratingsAddress: string | null;

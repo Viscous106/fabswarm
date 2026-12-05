@@ -38,12 +38,13 @@ export function ReceiptCard({ r, board }: { r: Receipt; board: BoardSource | nul
         ) : r.verdict === "paid" ? (
           <p className="stamp stamp--paid">
             <span>PAID {"②"}</span>
-            <span className="stamp__sub">{r.payment ? <TxLink tx={r.payment.txId} /> : null}</span>
+            {r.escrow ? <span className="stamp__sub">via escrow lock {r.escrow.lockId}, released after delivery</span> : null}
+            <span className="stamp__sub">{r.payment ? <TxLink tx={r.payment.txId} short={Boolean(r.escrow)} /> : null}</span>
           </p>
         ) : (
           <p className="stamp stamp--accepted">
             <span>ACCEPTED</span>
-            <span className="stamp__sub">not paid yet</span>
+            <span className="stamp__sub">{r.escrow ? `paid into escrow (lock ${r.escrow.lockId}, ${r.escrow.state})` : "not paid yet"}</span>
           </p>
         )}
       </header>
