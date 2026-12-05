@@ -45,7 +45,7 @@ export async function clientCtx(env: Record<string, string | undefined>, key: `0
   if (tachi) {
     return createCtx({
       apiUrl, key, home, ...reg, network: tachi.network, asset: tachi.asset,
-      ports: { board: tachi.board, payments: tachi.payments, files: new HttpFiles(apiUrl), registry: new HttpRegistry(apiUrl) },
+      ports: { board: tachi.board, payments: tachi.payments, files: new HttpFiles(apiUrl, withApiToken(fetch, apiUrl, process.env.PCBX_API_TOKEN)), registry: new HttpRegistry(apiUrl) },
     });
   }
   if (!chainModeFromEnv(env)) {

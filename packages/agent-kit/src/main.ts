@@ -68,7 +68,7 @@ const home = process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {
 const ctx = tachi
   ? createCtx({
       apiUrl, key: key as `0x${string}`, policy, ...home, ...(registry ? { registry } : {}), network: tachi.network, asset: tachi.asset,
-      ports: { board: tachi.board, payments: tachi.payments, files: new HttpFiles(apiUrl), registry: new HttpRegistry(apiUrl) },
+      ports: { board: tachi.board, payments: tachi.payments, files: new HttpFiles(apiUrl, withApiToken(fetch, apiUrl, process.env.PCBX_API_TOKEN)), registry: new HttpRegistry(apiUrl) },
     })
   : chain
   ? createCtx({
