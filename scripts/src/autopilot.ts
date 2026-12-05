@@ -16,7 +16,7 @@ import { registryFromEnv } from "@fabswarm/adapter-ens";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chainModeFromEnv, chainPortsFromEnv } from "@fabswarm/adapter-evm";
+import { chainModeFromEnv, chainPortsFromEnv, type EvmEscrow } from "@fabswarm/adapter-evm";
 import { agentWalletAbi, explorerTx, tachiModeFromEnv, tachiPortsFromEnv, tachiTransport, type TachiPorts } from "@fabswarm/adapter-tachi/agent";
 import { createPublicClient } from "viem";
 import { HttpFiles, HttpRegistry, withApiToken } from "@fabswarm/core";
@@ -80,7 +80,8 @@ export function demoDraft(library: Hex): Draft {
 
 // The client's kit context: the API's ports in phase 1, the chain's board and payments in chain mode (one chain variable
 // without the other is refused by chainModeFromEnv).
-export async function clientCtx(env: Record<string, string | undefined>, key: `0x${string}`, home: string, tachi?: TachiPorts): Promise<KitCtx> {
+// `out.escrow` receives the PrintEscrow (PCBX_ESCROW_ADDRESS, chain mode) so the run can release the lock after PrintDone.
+export async function clientCtx(env: Record<string, string | undefined>, key: `0x${string}`, home: string, tachi?: TachiPorts, out?: { escrow?: EvmEscrow }): Promise<KitCtx> {
   const apiUrl = env.PCBX_API_URL ?? "http://localhost:8787";
   const registry = registryFromEnv(env) ?? undefined; // PCBX_REGISTRY=ens: the client checks quotes against the rate card on ENS
   const reg = registry ? { registry } : {};
@@ -98,6 +99,7 @@ export async function clientCtx(env: Record<string, string | undefined>, key: `0
   // PCBX_PAYMENTS=x402: the print is a signed Hedera transfer the manufacturer settles through the facilitator; the bounty is
   // still the JobBoard's. The client's own account is looked up from its key (a complete ECDSA account is required).
   const x402 = await x402PaymentsFromEnv(env, key);
+  if (out && chain.escrow && !x402) out.escrow = chain.escrow;
   return createCtx({
     apiUrl, key, home, ...reg, ...(chain.ratings ? { ratings: chain.ratings } : {}), network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
     ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(apiUrl, withApiToken(fetch, apiUrl, process.env.PCBX_API_TOKEN)), registry: new HttpRegistry(apiUrl) },
@@ -126,6 +128,23 @@ export async function finalizeWithRetry(
   }
 }
 
+// The last step of a locked print: the money moves to the manufacturer only now. `paymentRef` is the lock transaction; a
+// plain payment (no escrow, or x402) has no lock and nothing to release. Released only when the lock says Delivered (the
+// manufacturer's PrintDone marked it); otherwise the lock waits, and is refunded to the client after its deadline.
+export async function releaseAfterPrint(
+  escrow: Pick<EvmEscrow, "lockOf" | "getLock" | "release">,
+  p: { paymentRef: string; client: Address; done: boolean },
+): Promise<{ released: string | null; lockId: number | null; state: string | null; why: string }> {
+  const lock = await escrow.lockOf(p.paymentRef);
+  if (!lock) return { released: null, lockId: null, state: null, why: "the payment was not a lock: nothing to release" };
+  const now = await escrow.getLock(lock.lockId);
+  if (now.state !== "Delivered") {
+    return { released: null, lockId: lock.lockId, state: now.state, why: p.done ? `the lock is ${now.state}, not Delivered: not released` : `the print is not done: lock ${lock.lockId} stays ${now.state}, refundable to the client after its deadline` };
+  }
+  const tx = await escrow.release(lock.lockId, p.client);
+  return { released: tx, lockId: lock.lockId, state: "Released", why: "the board was delivered: payment released to the manufacturer" };
+}
+
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const say = (m: string) => console.log(`[autopilot ${new Date().toISOString().slice(11, 19)}] ${m}`);
 let unit = "HBAR"; // tFAB on Tachi: the same 8 decimals
@@ -139,7 +158,7 @@ function walletAllows(tachi: TachiPorts): (payTo: string) => Promise<boolean> {
   return async (payTo) => (await pub.readContract({ address: wallet as Address, abi: agentWalletAbi, functionName: "allowedPayee", args: [payTo as Address] })) as boolean;
 }
 
-async function run(ctx: KitCtx, stepMinutes: number, allowed?: (payTo: string) => Promise<boolean>, link: (hash: string) => string = (h) => h): Promise<void> {
+async function run(ctx: KitCtx, stepMinutes: number, allowed?: (payTo: string) => Promise<boolean>, link: (hash: string) => string = (h) => h, escrow?: EvmEscrow): Promise<void> {
   if (ctx.ratings) say("ratings: on chain; quotes are compared by the price weighed by each manufacturer's rating");
   const library = (await ctx.ports.registry.getText("fabswarm.eth", "eth.fabswarm.library")) as Hex | null;
   if (!library) throw new Error("the registry has no eth.fabswarm.library record: is the API seeded?");
@@ -180,6 +199,14 @@ async function run(ctx: KitCtx, stepMinutes: number, allowed?: (payTo: string) =
     if (!done) await sleep(1000);
   }
   say(done ? `print done. Look at ${bought.printStatusLink}` : "the print has not finished after 2 minutes; it keeps running on the manufacturer");
+  if (escrow) {
+    try {
+      const r = await releaseAfterPrint(escrow, { paymentRef: bought.paymentRef, client: ctx.account.address.toLowerCase() as Address, done });
+      say(r.released ? `escrow lock ${r.lockId}: ${r.why}: ${link(r.released)}` : `escrow: ${r.why}`);
+    } catch (e) {
+      say(`escrow release refused: ${(e as Error).message}`);
+    }
+  }
   if (!ctx.ratings) return;
 
   // The client's on-chain ratings: what the next client's choice reads.
@@ -221,9 +248,11 @@ if (import.meta.main) {
   }
   // A fresh budget file per run unless PCBX_KIT_HOME says otherwise: the demo ledger is fake money, and a new demo database
   // restarts job ids at 1, which an old budget file would mistake for jobs that were already paid.
-  clientCtx(env, key, env.PCBX_KIT_HOME ?? mkdtempSync(join(tmpdir(), "fabswarm-autopilot-")), tachi).then((ctx) => {
+  const out: { escrow?: EvmEscrow } = {};
+  clientCtx(env, key, env.PCBX_KIT_HOME ?? mkdtempSync(join(tmpdir(), "fabswarm-autopilot-")), tachi, out).then((ctx) => {
+    if (out.escrow) say(`escrow: prints are locked in PrintEscrow ${out.escrow.cfg.escrow} and released after PrintDone`);
     const link = (hash: string) => txLink(hash, { template: env.PCBX_EXPLORER_TX_URL, tachi: Boolean(tachi), network: env.PCBX_CHAIN_ID?.trim() ? `chain:${env.PCBX_CHAIN_ID.trim()}` : ctx.network });
-    return run(ctx, Number(env.PCBX_STEP_MINUTES ?? 1), tachi ? walletAllows(tachi) : undefined, link);
+    return run(ctx, Number(env.PCBX_STEP_MINUTES ?? 1), tachi ? walletAllows(tachi) : undefined, link, out.escrow);
   }).catch((e: Error) => {
     console.error(`autopilot stopped: ${e.message}`);
     process.exit(1);
