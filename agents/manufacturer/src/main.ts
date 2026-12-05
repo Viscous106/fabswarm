@@ -3,7 +3,10 @@
 // the agent starts, answers /health and quotes with the machine unplugged.
 // Chain mode: with PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS both set, the board and the payment verifier come from the
 // chain (adapter-evm's chainPortsFromEnv, signing with PCBX_AGENT_KEY); files and the registry still use the API.
+// Tachi: PCBX_CHAIN=tachi puts the board on Tachi signet (adapter-tachi, from deploy/tachi/signet.json) and takes each print
+// as x402 in tFAB from the client's AgentWallet, settled on Tachi BEFORE the print starts. Needs PCBX_X402_CLAIMS_FILE.
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
+import { openTachiFileClaims, tachiModeFromEnv, tachiPortsFromEnv, TachiConfigError, type TachiPorts } from "@fabswarm/adapter-tachi";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { openX402FileClaims, X402ConfigError, x402SellerFromEnv } from "@fabswarm/adapter-x402";
 import { HttpFiles, HttpJobBoard, HttpRegistry, LedgerVerifier, withApiToken } from "@fabswarm/core";
@@ -30,10 +33,12 @@ const address = privateKeyToAccount(cli.key).address.toLowerCase() as `0x${strin
 const files = new HttpFiles(cli.apiUrl, withApiToken(fetch, cli.apiUrl, process.env.PCBX_API_TOKEN));
 
 let chain: ChainPorts | null = null;
+let tachi: TachiPorts | null = null;
 try {
-  if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: cli.key });
+  if (tachiModeFromEnv(process.env)) tachi = tachiPortsFromEnv(process.env, { key: cli.key });
+  else if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: cli.key });
 } catch (e) {
-  if (!(e instanceof ChainConfigError)) throw e;
+  if (!(e instanceof ChainConfigError || e instanceof TachiConfigError)) throw e;
   console.error(e.message);
   process.exit(1);
 }
@@ -85,7 +90,15 @@ if (payments && payments !== "x402") {
   process.exit(1);
 }
 let x402: ManufacturerX402 | undefined;
-if (payments === "x402") {
+let gate;
+if (tachi) {
+  const claimsFile = (process.env.PCBX_X402_CLAIMS_FILE ?? "").trim() || (cli.journalFile ? `${cli.journalFile}.x402-claims.json` : "");
+  if (!claimsFile) {
+    console.error("PCBX_CHAIN=tachi needs PCBX_X402_CLAIMS_FILE (or a print journal): the claim store of spent payments must survive a restart.");
+    process.exit(1);
+  }
+  gate = tachi.sellerGate({ claims: await openTachiFileClaims(claimsFile), settle: "before" });
+} else if (payments === "x402") {
   const claimsFile = (process.env.PCBX_X402_CLAIMS_FILE ?? "").trim() || (cli.journalFile ? `${cli.journalFile}.x402-claims.json` : "");
   if (!claimsFile) {
     console.error("PCBX_PAYMENTS=x402 needs PCBX_X402_CLAIMS_FILE (or a print journal): the claim store of spent payments must survive a restart.");
@@ -103,12 +116,14 @@ if (payments === "x402") {
 const m = createManufacturer(
   { name: cli.name, address, cheat: cli.cheat, simulate: cli.simulate, printSeconds: cli.printSeconds },
   {
-    board: chain?.board ?? new HttpJobBoard(cli.apiUrl),
+    board: tachi?.board ?? chain?.board ?? new HttpJobBoard(cli.apiUrl),
     registry: ensRegistry ?? new HttpRegistry(cli.apiUrl),
     files,
     ...(machine ? { machine } : {}),
     ...(journal ? { journal } : {}),
-    ...(x402
+    ...(gate
+      ? { gate, network: tachi!.network, asset: tachi!.asset }
+      : x402
       ? { x402 }
       : {
           paymentVerifier: chain?.paymentVerifier ?? new LedgerVerifier(cli.apiUrl),
@@ -122,5 +137,5 @@ const m = createManufacturer(
 );
 const resumed = await m.resume().catch((e) => (console.error("resume failed:", errorLabel(e)), 0));
 serve({ fetch: m.app.fetch, port: cli.port, hostname: process.env.PCBX_HOST ?? "127.0.0.1" }, (info) =>
-  console.log(`fabswarm manufacturer ${cli.name} (${address})${cli.cheat > 1 ? ` CHEATING x${cli.cheat}` : ""} listening on http://localhost:${info.port} (api: ${cli.apiUrl}${x402 ? ", payments: x402 on hedera:testnet" : ""}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""}, resumed ${resumed} print(s))`),
+  console.log(`fabswarm manufacturer ${cli.name} (${address})${cli.cheat > 1 ? ` CHEATING x${cli.cheat}` : ""} listening on http://localhost:${info.port} (api: ${cli.apiUrl}${x402 ? ", payments: x402 on hedera:testnet" : ""}${tachi ? `, Tachi signet: board ${tachi.deployment.board}, x402 in tFAB ${tachi.asset}` : ""}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""}, resumed ${resumed} print(s))`),
 );
