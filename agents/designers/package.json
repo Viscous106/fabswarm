@@ -14,8 +14,9 @@
   },
   "dependencies": {
     "@fabswarm/adapter-ens": "workspace:*",
-    "@fabswarm/agent-kit": "workspace:*",
     "@fabswarm/adapter-evm": "workspace:*",
+    "@fabswarm/adapter-tachi": "workspace:*",
+    "@fabswarm/agent-kit": "workspace:*",
     "@fabswarm/core": "workspace:*",
     "@fabswarm/pipeline-client": "workspace:*",
     "viem": "^2.58.8",

@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
+import { tachiModeFromEnv, tachiPortsFromEnv, TachiConfigError, type TachiPorts } from "@fabswarm/adapter-tachi";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { createCtx, X402_ASSET, X402_NETWORK, x402PaymentsFromEnv } from "@fabswarm/agent-kit";
 import { HttpFiles, HttpRegistry, withApiToken } from "@fabswarm/core";
@@ -29,11 +30,15 @@ try {
 // Chain mode (PCBX_CHAIN_RPC_URL + PCBX_JOBBOARD_ADDRESS): the board and the payments are the chain's, signed with this
 // designer's own key; files stay on the API; the registry is the API's unless PCBX_REGISTRY=ens. The kit is told which
 // network and asset to expect.
+// PCBX_CHAIN=tachi: the board is on Tachi signet and the verifier fee is x402 in tFAB, signed for this designer's
+// AgentWallet (whose owner set its cap and its only payee, the verifier); this designer never sends the money itself.
 let chain: ChainPorts | null = null;
+let tachi: TachiPorts | null = null;
 try {
-  if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: cli.key });
+  if (tachiModeFromEnv(process.env)) tachi = tachiPortsFromEnv(process.env, { key: cli.key });
+  else if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: cli.key });
 } catch (e) {
-  if (!(e instanceof ChainConfigError)) throw e;
+  if (!(e instanceof ChainConfigError || e instanceof TachiConfigError)) throw e;
   console.error(e.message);
   process.exit(1);
 }
@@ -41,7 +46,7 @@ try {
 // facilitator, not a transfer this designer sends itself. Settings: see packages/agent-kit/src/x402.ts.
 let x402;
 try {
-  x402 = await x402PaymentsFromEnv(process.env, cli.key);
+  x402 = tachi ? null : await x402PaymentsFromEnv(process.env, cli.key);
 } catch (e) {
   console.error((e as Error).message);
   process.exit(1);
@@ -51,7 +56,12 @@ if (x402 && !chain) {
   process.exit(1);
 }
 const home = process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {};
-const ctx = chain
+const ctx = tachi
+  ? createCtx({
+      apiUrl: cli.apiUrl, key: cli.key, ...home, ...(registry ? { registry } : {}), network: tachi.network, asset: tachi.asset,
+      ports: { board: tachi.board, payments: tachi.payments, files: new HttpFiles(cli.apiUrl), registry: new HttpRegistry(cli.apiUrl) },
+    })
+  : chain
   ? createCtx({
       apiUrl: cli.apiUrl, key: cli.key, ...home, ...(registry ? { registry } : {}), network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
       ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(cli.apiUrl, withApiToken(fetch, cli.apiUrl, process.env.PCBX_API_TOKEN)), registry: new HttpRegistry(cli.apiUrl) },
@@ -66,6 +76,6 @@ const runner = createRunner({
 });
 const stop = new AbortController();
 for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => stop.abort());
-console.log(`fabswarm designer ${name} (${cli.strategy}) polling ${cli.apiUrl}${x402 ? " payments: x402" : ""}${chain ? ` (chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()})` : ""} every ${cli.pollMs / 1000}s; ${cli.maxDesignsPerHour ? `at most ${cli.maxDesignsPerHour} designs per hour` : "no design cap"}; registry: ${describeRegistry(process.env)}; work in ${workRoot}`);
+console.log(`fabswarm designer ${name} (${cli.strategy}) polling ${cli.apiUrl}${x402 ? " payments: x402" : ""}${tachi ? ` (Tachi signet: board ${tachi.deployment.board}, fees as x402 in tFAB)` : ""}${chain ? ` (chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()})` : ""} every ${cli.pollMs / 1000}s; ${cli.maxDesignsPerHour ? `at most ${cli.maxDesignsPerHour} designs per hour` : "no design cap"}; registry: ${describeRegistry(process.env)}; work in ${workRoot}`);
 await runner.loop({ signal: stop.signal, pollMs: cli.pollMs });
 console.log("designer stopped");
