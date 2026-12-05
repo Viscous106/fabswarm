@@ -6,6 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "health-watch": "node scripts/src/health-watch.ts",
     "test": "pnpm -r test",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
