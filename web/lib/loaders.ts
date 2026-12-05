@@ -5,8 +5,10 @@
 import { Draft, hashBytes, orderOf, RemoteError, Rules, type JobView, type Order, type RateCard } from "@fabswarm/core";
 import { ApiUnavailable, type Api, type ChainInfo } from "./api.ts";
 import type { ChainBalances } from "./chainBalances.ts";
-import type { ChainTrust, JobTrust } from "./trust.ts";
+import type { ChainRatings, ChainTrust, JobTrust } from "./trust.ts";
+import { agentCards, lanesOf, marketFeed, marketStats, type AgentCard, type AgentRating, type FeedItem, type MarketStats } from "./market.ts";
 import { boardRows, type BoardRow } from "./board.ts";
+import { artFromBytes, layoutEntries, type BoardArt, type LayoutEntry } from "./boardArt.ts";
 import { asPayment, lastSeq, quotesOf, type PaymentData, type QuoteEvent } from "./events.ts";
 import { buildFlow, type FlowGroup } from "./flow.ts";
 import { RECORD, verifierName } from "./keys.ts";
@@ -23,7 +25,24 @@ export interface LoaderConfig {
   rootName: string; // fabswarm.eth
   chainBalances?: ChainBalances | null; // chain mode: balances read from the node (lib/chainBalances.ts); null = not configured
   chainTrust?: ChainTrust | null; // chain mode: ratings and escrow locks read from the contracts (lib/trust.ts); null = not configured
+  chainRatings?: ChainRatings | null; // chain mode with PCBX_RATINGS_ADDRESS: the agent directory's ratings
 }
+
+// One gallery card: a revealed layout, drawn when its file could be read (and re-hashed to the hash on chain).
+export interface GalleryCard {
+  entry: LayoutEntry;
+  art: BoardArt | null;
+  missing: string | null; // why there is no drawing
+}
+export interface GalleryPage {
+  cards: GalleryCard[];
+  jobs: number; // jobs with at least one revealed layout
+  winners: number;
+  drawn: number;
+}
+
+// Layout files are content-addressed, so a drawing made once is right forever: keep the parsed ones for the process.
+const artCache = new Map<string, BoardArt>();
 
 export type Memo = <T>(fn: () => Promise<T>) => () => Promise<T>;
 const noMemo: Memo = (fn) => fn;
@@ -59,6 +78,15 @@ export interface FlowPage {
   // chain mode: what the node says, at `block`; null when this server cannot ask a node (no RPC URL) or the node failed (`note`)
   chainBalances: { block: number; rows: { party: Party; balance: number; exact: boolean }[] } | null;
   chainBalancesNote: string | null;
+  lastSeq: number;
+}
+export interface MarketPage {
+  stats: MarketStats;
+  lanes: ReturnType<typeof lanesOf>;
+  agents: AgentCard[];
+  feed: FeedItem[];
+  ratingsNote: string | null; // why the directory shows no ratings, when the chain read failed
+  ratingsOn: boolean;
   lastSeq: number;
 }
 export interface NamePage {
@@ -108,7 +136,41 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
     }
   }
 
+  async function layoutArt(hash: string): Promise<{ art: BoardArt | null; missing: string | null }> {
+    const hit = artCache.get(hash.toLowerCase());
+    if (hit) return { art: hit, missing: null };
+    const bytes = await api.file(hash);
+    if (bytes === null) return { art: null, missing: "This API does not store the layout file" };
+    if (hashBytes(bytes).toLowerCase() !== hash.toLowerCase()) return { art: null, missing: "The file does not match its hash" };
+    const art = artFromBytes(bytes);
+    if (!art) return { art: null, missing: "Not a readable board" };
+    if (artCache.size > 500) artCache.clear();
+    artCache.set(hash.toLowerCase(), art);
+    return { art, missing: null };
+  }
+
   return {
+    // Revealed layouts as gallery cards (all jobs, or one), each drawn from its own file. A file that cannot be fetched
+    // or does not hash right gets a card that says so; it is never replaced by a stand-in picture.
+    async loadGallery(jobId?: number, limit = 60): Promise<GalleryPage> {
+      const [list, evs, book] = await Promise.all([jobs(), events(), names()]);
+      const entries = layoutEntries(evs, book, list, jobId).slice(0, limit);
+      const cards: GalleryCard[] = [];
+      for (let i = 0; i < entries.length; i += 6) {
+        const batch = entries.slice(i, i + 6);
+        const arts = await Promise.all(batch.map((e) => layoutArt(e.layoutHash).catch(() => ({ art: null, missing: "The layout file could not be read" }))));
+        batch.forEach((entry, k) => cards.push({ entry, ...arts[k]! }));
+      }
+      // drawn boards first (a gallery is for looking), each group still newest job first
+      cards.sort((a, b) => Number(b.art !== null) - Number(a.art !== null));
+      return {
+        cards,
+        jobs: new Set(entries.map((e) => e.jobId)).size,
+        winners: entries.filter((e) => e.winner).length,
+        drawn: cards.filter((c) => c.art !== null).length,
+      };
+    },
+
     // The layout's one question: where does the live stream start. An unreachable API must not break the chrome.
     async loadShell(): Promise<Shell> {
       try {
@@ -209,6 +271,24 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
     },
 
     chain,
+
+    async loadMarket(): Promise<MarketPage> {
+      const [list, evs, book, c] = await Promise.all([jobs(), events(), names(), chain()]);
+      const rows = boardRows(list, evs, book);
+      let ratings = new Map<string, AgentRating>();
+      let ratingsNote: string | null = null;
+      const ratingsOn = Boolean(c && cfg.chainRatings);
+      if (c && cfg.chainRatings) {
+        const subjects = book.records.flatMap((r) => (r.address && (r.role === "designer" || r.role === "manufacturer") ? [{ address: r.address, role: r.role }] : []));
+        try {
+          ratings = await cfg.chainRatings(subjects);
+        } catch (e) {
+          ratingsNote = e instanceof Error ? e.message : "the chain node did not answer";
+        }
+      }
+      const agents = agentCards(book, evs, rows, ratings);
+      return { stats: marketStats(rows, agents), lanes: lanesOf(rows), agents, feed: marketFeed(evs, book, 30), ratingsNote, ratingsOn, lastSeq: lastSeq(evs) };
+    },
 
     async loadFlow(): Promise<FlowPage> {
       const [evs, book, c] = await Promise.all([events(), names(), chain()]);

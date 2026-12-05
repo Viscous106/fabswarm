@@ -509,6 +509,9 @@ importers:
       '@fabswarm/agent-kit':
         specifier: workspace:*
         version: link:../packages/agent-kit
+      '@fabswarm/board-eval':
+        specifier: workspace:*
+        version: link:../packages/board-eval
       '@fabswarm/core':
         specifier: workspace:*
         version: link:../packages/core

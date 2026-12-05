@@ -221,3 +221,48 @@ export function lockSteps(l: EscrowLock): [string, string][] {
   const steps: [string, string | null | undefined][] = [["Locked", l.lockTx], ["Delivered", l.deliveredTx], [l.state === "Refunded" ? "Refunded" : "Released", l.settledTx]];
   return steps.filter((x): x is [string, string] => typeof x[1] === "string");
 }
+
+// Ratings for the marketplace's agent directory: each subject's record in its role (designer or manufacturer), read
+// from the Ratings contract. Keyed by lowercase address.
+export type ChainRatings = (subjects: { address: string; role: "designer" | "manufacturer" }[]) => Promise<Map<string, { count: number; average: number | null }>>;
+
+export function chainRatingsFrom(o: { client: Reader; ratings: string }): ChainRatings {
+  const at = o.ratings.trim().toLowerCase();
+  if (!isAddress(at)) throw new ChainTrustError("PCBX_RATINGS_ADDRESS is not an address");
+  return async (subjects) => {
+    const out = new Map<string, { count: number; average: number | null }>();
+    const unique = subjects.filter((s, i) => isAddress(s.address.toLowerCase()) && subjects.findIndex((x) => x.address.toLowerCase() === s.address.toLowerCase() && x.role === s.role) === i);
+    await Promise.all(
+      unique.map(async (s) => {
+        const r = (await o.client.readContract({
+          address: at as `0x${string}`, abi: ratingsAbi, functionName: "scoreOf", args: [s.address.toLowerCase() as `0x${string}`, RATING_ROLE[s.role]],
+        })) as { count: bigint; sum: bigint; weight: bigint; weightedSum: bigint };
+        const score: RatingScore = { count: Number(r.count), sum: Number(r.sum), weight: r.weight, weightedSum: r.weightedSum };
+        out.set(s.address.toLowerCase(), { count: score.count, average: ratingAverage(score) });
+      }),
+    );
+    return out;
+  };
+}
+
+export function chainRatingsFromEnv(env: Record<string, string | undefined>): ChainRatings | null {
+  const url = env.PCBX_CHAIN_RPC_URL?.trim();
+  const ratings = env.PCBX_RATINGS_ADDRESS?.trim();
+  if (!url || !ratings) return null;
+  let read: ChainRatings;
+  try {
+    read = chainRatingsFrom({ client: createPublicClient({ transport: http(url, { timeout: 8000 }) }), ratings });
+  } catch (e) {
+    const err = e as ChainTrustError;
+    return async () => {
+      throw err;
+    };
+  }
+  return async (subjects) => {
+    try {
+      return await read(subjects);
+    } catch (e) {
+      throw e instanceof ChainTrustError ? e : new ChainTrustError("the chain node did not answer the ratings query");
+    }
+  };
+}

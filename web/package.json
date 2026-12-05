@@ -21,6 +21,7 @@
     "@fabswarm/adapter-ens": "workspace:*",
     "@fabswarm/agent-kit": "workspace:*",
     "@fabswarm/adapter-evm": "workspace:*",
+    "@fabswarm/board-eval": "workspace:*",
     "@fabswarm/core": "workspace:*",
     "next": "^16.4.6",
     "react": "^19.3.1",

@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 // The manufacturer names (with their SIMULATED badges) live in the footer and on the home page, so the header
-// stays as short as the theme's: five places and one call to action.
+// stays as short as the theme's: six places and one call to action.
 const LINKS = [
   { href: "/", label: "Jobs" },
+  { href: "/boards", label: "Boards" },
   { href: "/flow", label: "Money flow" },
   { href: "/kit", label: "Agent kit" },
   { href: "/stack", label: "Stack" },

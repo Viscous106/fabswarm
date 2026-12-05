@@ -9,6 +9,7 @@ import { PartyName } from "../../../components/PartyName.tsx";
 import { PhaseStrip } from "../../../components/PhaseStrip.tsx";
 import { ReceiptCard } from "../../../components/ReceiptCard.tsx";
 import { StateChip } from "../../../components/StateChip.tsx";
+import { BoardCard } from "../../../components/BoardCard.tsx";
 import { Timeline } from "../../../components/Timeline.tsx";
 import { TrustPanel } from "../../../components/TrustPanel.tsx";
 import { describeAddress } from "../../../lib/names.ts";
@@ -43,6 +44,8 @@ export default async function JobPage({ params }: Props) {
     ? { features: winnerReport.report.features, reportHash: winnerReportHash, verified: winnerReport.verified }
     : null;
   const headline = quoteHeadline(receipts);
+  // The revealed boards, drawn from their files; a failure here only hides the gallery, never the job.
+  const gallery = await loaders.loadGallery(job.jobId).catch(() => null);
 
   return (
     <div className="page wrap">
@@ -61,6 +64,22 @@ export default async function JobPage({ params }: Props) {
 
       <div className="book-layout">
         <div>
+          {gallery && gallery.cards.length > 0 ? (
+            <section className="panel enter" style={{ ["--i" as string]: 2 }} id="boards" aria-labelledby="boards-heading">
+              <h2 className="panel-title" id="boards-heading">
+                The boards
+              </h2>
+              <p className="panel-help">
+                Every layout revealed for this job, drawn from its own KiCad file (re-hashed first).{" "}
+                {gallery.winners > 0 ? "The winner is first." : "No winner yet."} <Link href="/boards">All boards</Link>
+              </p>
+              <div className="bc-grid bc-grid--job">
+                {gallery.cards.map((c) => (
+                  <BoardCard key={c.entry.layoutHash} entry={c.entry} art={c.art} missing={c.missing} />
+                ))}
+              </div>
+            </section>
+          ) : null}
           <section className="panel enter" style={{ ["--i" as string]: 2 }} id="quotes" aria-labelledby="quotes-heading">
             <h2 className="panel-title" id="quotes-heading">
               <span className="step-num" aria-hidden="true">

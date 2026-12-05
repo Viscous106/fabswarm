@@ -4,7 +4,7 @@ import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { cache } from "react";
 import { createApi } from "./api.ts";
 import { chainBalancesFromEnv } from "./chainBalances.ts";
-import { chainTrustFromEnv } from "./trust.ts";
+import { chainRatingsFromEnv, chainTrustFromEnv } from "./trust.ts";
 import { explainApiFailure, type ApiProblem } from "./apiProblem.ts";
 import { explorerTxUrl, parseExplorerTemplate } from "./explorer.ts";
 import { DEFAULT_ROOT_NAME } from "./keys.ts";
@@ -31,7 +31,7 @@ export const config = {
 const ens = registryFromEnv(process.env);
 export const api = createApi({ apiUrl: config.apiUrl, ...(ens ? { registry: ens } : {}) });
 // Chain mode: /flow reads balances from the node through this server's PCBX_CHAIN_RPC_URL (never shown on a page).
-export const loaders = createLoaders(api, { ...config, chainBalances: chainBalancesFromEnv(process.env), chainTrust: chainTrustFromEnv(process.env) }, cache);
+export const loaders = createLoaders(api, { ...config, chainBalances: chainBalancesFromEnv(process.env), chainTrust: chainTrustFromEnv(process.env), chainRatings: chainRatingsFromEnv(process.env) }, cache);
 
 // The block-explorer link for a ledger or chain transaction reference, or null when no explorer is configured.
 export const txHref = (tx: string): string | null => explorerTxUrl(config.explorer.template, tx);
