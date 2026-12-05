@@ -11,3 +11,4 @@ export { AGENTS, DEPLOYMENT_FILE, loadDeployment, saveDeployment, type AgentId, 
 export { deployTachi, DEFAULT_PLAN, simulateDeploys, TFAB, type DeployPlan } from "./deploy.ts";
 export { tachiModeFromEnv, tachiPortsFromEnv, TachiConfigError, type PaymentGate, type TachiPorts } from "./fromEnv.ts";
 export { openTachiFileClaims } from "./claims.ts";
+export { guardDemo, type GuardCase } from "./guard.ts";

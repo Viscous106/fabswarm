@@ -8,10 +8,12 @@
 //   deposit <sats>         lock <sats> of the funder's signet BTC in a vault and register it on Tachi (~10 min)
 //   register <txid> <sats> finish a deposit whose L1 transaction confirmed but whose registration did not
 //   check                  simulate every contract deploy on the live SatVM (no funds needed): gas against the cap
+//   guard [--send]         the client's AgentWallet allowing one payment and refusing two (wrong payee, over the cap), on
+//                          the live SatVM; --send commits them (explorer links in deploy/tachi/guard-signet.json)
 //   deploy                 deploy the contracts, give each agent gas and tokens, write deploy/tachi/signet.json
 //
 // Secrets: PCBX_TACHI_FUNDER_MNEMONIC and PCBX_TACHI_KEY_<AGENT> live only in .env.local. Nothing here prints them.
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { generateMnemonic } from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english";
 import { depositToTachi, funderStatus, openFunder, registerDeposit } from "../src/fund.ts";
@@ -102,6 +104,22 @@ switch (cmd) {
     for (const [name, g] of Object.entries(gas)) console.log(`${name.padEnd(20)} ${String(g).padStart(9)} gas${g > 1_000_000 ? "  OVER THE 1,000,000 CAP" : ""}`);
     break;
   }
+  case "guard": {
+    // the spending controls on the live chain (guard.ts); --send commits each case and records the links
+    const { guardDemo } = await import("../src/guard.ts");
+    const d = loadDeployment();
+    if (!d?.complete) die("deploy first");
+    const send = args.includes("--send");
+    const cases = await guardDemo({ rpc, deployment: d!, keys: { client: agentKey("client"), mill: agentKey("mill"), sim: agentKey("sim") }, send, log: (m) => console.log(m) });
+    if (send) {
+      const file = DEPLOYMENT_FILE.replace(/signet\.json$/, "guard-signet.json");
+      writeFileSync(file, `${JSON.stringify({ at: new Date().toISOString(), wallet: d!.wallets.client?.address, cases: cases.map((c) => ({ ...c, amount: String(c.amount) })) }, null, 2)}
+`);
+      console.log(`recorded in ${file}`);
+    }
+    if (cases.some((c) => c.outcome !== c.expected)) process.exit(1);
+    break;
+  }
   default:
-    die("commands: keys | check | status | deposit <sats> | register <txid> <sats> | deploy");
+    die("commands: keys | check | status | guard [--send] | deposit <sats> | register <txid> <sats> | deploy");
 }

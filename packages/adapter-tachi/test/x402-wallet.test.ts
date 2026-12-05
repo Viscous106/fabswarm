@@ -105,6 +105,12 @@ describe("TachiX402Payments against the real AgentWallet", () => {
     await expect(write(wallet, agentWalletAbi, "payWithSig", payWithSigArgs(paymentRef).args, SELLER)).rejects.toThrow(/OVER_PAYMENT_CAP/);
   });
 
+  test("the wallet refuses a payee its owner did not allow, even with the agent's valid signature", async () => {
+    const r = req("1000", { payTo: OWNER.address.toLowerCase() }); // OWNER is not on the payee list
+    const { paymentRef } = await buyer().pay(r, AGENT.address, { payTo: r.payTo });
+    await expect(write(wallet, agentWalletAbi, "payWithSig", payWithSigArgs(paymentRef).args, OWNER)).rejects.toThrow(/PAYEE_NOT_ALLOWED/);
+  });
+
   test("a seller that raises the amount breaks the signature", async () => {
     const r = req("1000");
     const { paymentRef } = await buyer().pay(r, AGENT.address, { payTo: r.payTo });
