@@ -8,6 +8,8 @@ const NAMES = [
   ["JobBoardToken", "JobBoardTokenViews"],
   ["JobBoardToken", "JobBoardToken"],
   ["AgentWallet", "AgentWallet"],
+  // The SignatureTransfer half of Uniswap Permit2 (vendored in contracts/lib/permit2), for chains without the canonical one.
+  ["SignatureTransfer", "SignatureTransfer"],
 ] as const;
 
 const read = (file: string, name: string) =>
@@ -21,9 +23,9 @@ for (const [file, name] of NAMES) {
   const id = name[0]!.toLowerCase() + name.slice(1);
   out += `\nexport const ${id}Abi = ${JSON.stringify(a.abi, null, 2)} as const;\nexport const ${id}Bytecode = "${a.bytecode.object}" as const;\n`;
 }
-// The board as callers see it: its own functions plus the views it serves through its fallback.
+// The board as callers see it: its own functions plus the views it serves through its fallback (and their extra errors).
 out += `\n// JobBoardToken's functions plus the views its fallback serves (getJob, getEntry, commitmentOf, markPrinting, markDone).
-export const tokenBoardAbi = [...jobBoardTokenAbi.filter((x) => x.type !== "fallback"), ...jobBoardTokenViewsAbi.filter((x) => x.type === "function")] as const;
+export const tokenBoardAbi = [...jobBoardTokenAbi.filter((x) => x.type !== "fallback"), ...jobBoardTokenViewsAbi.filter((x) => x.type === "function" || (x.type === "error" && !jobBoardTokenAbi.some((y) => y.type === "error" && y.name === x.name)))] as const;
 `;
 writeFileSync(new URL("../src/artifacts.ts", import.meta.url), out);
 console.log("wrote src/artifacts.ts");

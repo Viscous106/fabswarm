@@ -3,6 +3,8 @@
 //   PCBX_CHAIN=tachi          required to use this; anything else leaves the service on its other chain modes
 //   PCBX_TACHI_RPC_URL        optional; default the public signet daemon
 //   PCBX_TACHI_DEPLOYMENT     optional; default deploy/tachi/signet.json (what `tachi deploy` wrote: board, token, wallets)
+//   PCBX_TACHI_PERMIT2        optional; 1 posts bounties with one Permit2 signature (postJobWithPermit2) instead of
+//                             approving the board. Needs a deployment whose board has a Permit2 (`permit2` in the file).
 //   PCBX_PAYMENTS             unset or x402. Tachi contracts cannot hold native value, so every fee and print is paid
 //                             as x402 in the deployment's token through the payer's AgentWallet; there is no other mode.
 //
@@ -14,6 +16,7 @@ import type { Address, PaymentsPort, RatingsPort } from "@fabswarm/core";
 import type { PaidEnv } from "@fabswarm/core/server";
 import type { MiddlewareHandler } from "hono";
 import type { Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import { TachiJobBoard } from "./board.ts";
 import { openTachiFileClaims } from "./claims.ts";
 import { DEPLOYMENT_FILE, loadDeployment, type TachiDeployment } from "./deployment.ts";
@@ -76,9 +79,13 @@ export function tachiPortsFromEnv(env: Env, o: { key: string }): TachiPorts {
   const rpc = new TachiRpc({ baseUrl: env.PCBX_TACHI_RPC_URL?.trim() || deployment.rpc || SIGNET_RPC });
   const sender = new TachiSender({ rpc, keys: [o.key] });
   const transport = tachiTransport({ rpc, sender });
+  const permit2 = env.PCBX_TACHI_PERMIT2?.trim();
+  if (permit2 && permit2 !== "1" && permit2 !== "0") throw new TachiConfigError(`PCBX_TACHI_PERMIT2=${permit2}: use 1 (or leave it unset)`);
+  if (permit2 === "1" && !deployment.permit2) throw new TachiConfigError(`PCBX_TACHI_PERMIT2=1, but the board in ${file} has no Permit2 (redeploy with plan.permit2)`);
   const board = new TachiJobBoard({
     transport, rpcUrl: rpc.baseUrl, board: deployment.board as Address, token: deployment.token as Address,
     actors: [account.address as Address], fromBlock: BigInt(deployment.startHeight),
+    ...(permit2 === "1" ? { permit2: { address: deployment.permit2 as Address, signer: privateKeyToAccount(o.key as Hex) } } : {}),
   });
   const wallet = Object.values(deployment.wallets).find((w) => w?.agent.toLowerCase() === account.address);
   const payments: PaymentsPort = wallet

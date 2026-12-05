@@ -1,6 +1,7 @@
 // @fabswarm/adapter-tachi: FabSwarm on Tachi (Bitcoin Signet, SatVM). See README.md.
 export * from "./artifacts.ts";
-export { TachiJobBoard, tachiChain, type TachiBoardConfig } from "./board.ts";
+export { TachiJobBoard, tachiChain, type TachiBoardConfig, type TachiPermit2Config } from "./board.ts";
+export { CANONICAL_PERMIT2, POST_JOB_PERMIT2_TYPES, postJobPermit2TypedData, randomPermit2Nonce, type Permit2Signer, type PostJobPermit, type PostJobTerms } from "./permit2.ts";
 export { depositToTachi, funderStatus, openFunder, registerDeposit, type Funder, type FundStatus } from "./fund.ts";
 export { evenYKey, generateTachiKey, isEvenY, tachiAccount, TachiKeyError, type TachiAccount } from "./keys.ts";
 export { explorerAddress, explorerTx, MAX_LOG_RANGE, SIGNET_EXPLORER, SIGNET_RPC, strip0x, TachiRpc, TachiRpcError, with0x, type TachiLog, type TachiReceipt } from "./rpc.ts";

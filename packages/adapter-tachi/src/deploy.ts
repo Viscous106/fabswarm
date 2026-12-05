@@ -3,15 +3,18 @@
 // Order (each step is one Tachi transaction, recorded in the deployment file as soon as it commits, so a run that stops
 // part-way resumes where it stopped instead of deploying twice):
 //   token          FabToken (tFAB); the SAME transaction pays each agent its gas money as a VTXO output
-//   views, board   JobBoardTokenViews, then JobBoardToken(verifier, token, views)
+//   views          JobBoardTokenViews (the board's reads, print events and postJobWithPermit2)
+//   permit2        only with plan.permit2 = "deploy": the vendored Permit2 SignatureTransfer (Tachi has no canonical one)
+//   board          JobBoardToken(verifier, token, views, permit2); permit2 is address(0) unless the plan names or deploys
+//                  one, and then postJobWithPermit2 is disabled
 //   wallet:<id>    an AgentWallet per paying agent: the owner (funder) sets caps and payees, the agent only signs
 //   payee:<id>:<p> the sellers each wallet may pay: client -> mill and verifier; designers -> verifier. The SIMULATED
 //                  manufacturer is deliberately NOT a payee, so paying it is refused on-chain (the spending-control demo)
 //   mint:<to>      tFAB for the client (bounties) and for each wallet (x402 payments)
 //   approve:client the client lets the board pull bounties
 // Nothing here is simulated: every address comes from a committed receipt and every step is checked on chain.
-import { encodeDeployData, encodeFunctionData, maxUint256, type Hex } from "viem";
-import { agentWalletAbi, agentWalletBytecode, fabTokenAbi, fabTokenBytecode, jobBoardTokenAbi, jobBoardTokenBytecode, jobBoardTokenViewsAbi, jobBoardTokenViewsBytecode } from "./artifacts.ts";
+import { encodeDeployData, encodeFunctionData, maxUint256, zeroAddress, type Hex } from "viem";
+import { agentWalletAbi, agentWalletBytecode, fabTokenAbi, fabTokenBytecode, jobBoardTokenAbi, jobBoardTokenBytecode, jobBoardTokenViewsAbi, jobBoardTokenViewsBytecode, signatureTransferAbi, signatureTransferBytecode } from "./artifacts.ts";
 import { AGENTS, loadDeployment, saveDeployment, type AgentId, type TachiDeployment, type WalletDeployment } from "./deployment.ts";
 import { tachiAccount } from "./keys.ts";
 import { SIGNET_EXPLORER, TachiRpc, with0x, explorerTx } from "./rpc.ts";
@@ -24,6 +27,9 @@ export interface DeployPlan {
   gasSatsPerAgent: bigint; // VTXO each agent receives for its own gas
   clientTokens: bigint; // tFAB minted to the client for bounties
   wallets: Partial<Record<AgentId, { payees: AgentId[]; perPayment: bigint; daily: bigint; mint: bigint }>>;
+  // The board's Permit2 for postJobWithPermit2: "deploy" deploys the vendored SignatureTransfer first, an address uses
+  // an existing one, unset leaves the board without (address(0): the approve path only, as before).
+  permit2?: "deploy" | Hex;
 }
 
 export const DEFAULT_PLAN: DeployPlan = {
@@ -86,7 +92,7 @@ export async function deployTachi(o: DeployOptions): Promise<TachiDeployment> {
     return at;
   };
 
-  const needSats = plan.gasSatsPerAgent * BigInt(AGENTS.length) + 10_000n; // the agents' gas plus ~17 funder transactions
+  const needSats = plan.gasSatsPerAgent * BigInt(AGENTS.length) + 10_000n + (plan.permit2 === "deploy" ? 1_000n : 0n); // the agents' gas plus ~17 funder transactions (and Permit2)
   const have = await sender.balanceSats(funder.address);
   if (!dep.txs.token && have < needSats) throw new Error(`the funder has ${have} sats on Tachi; deploying needs about ${needSats} (run \`deposit\` first)`);
 
@@ -94,7 +100,11 @@ export async function deployTachi(o: DeployOptions): Promise<TachiDeployment> {
   if (token) dep.token = token;
   const views = await deployed("views", encodeDeployData({ abi: jobBoardTokenViewsAbi, bytecode: jobBoardTokenViewsBytecode }));
   if (views) dep.views = views;
-  const board = await deployed("board", encodeDeployData({ abi: jobBoardTokenAbi, bytecode: jobBoardTokenBytecode, args: [agents.verifier.address, dep.token as Hex, dep.views as Hex] }));
+  if (plan.permit2 === "deploy") {
+    const p2 = await deployed("permit2", encodeDeployData({ abi: signatureTransferAbi, bytecode: signatureTransferBytecode }));
+    if (p2) dep.permit2 = p2;
+  } else if (plan.permit2 && !dep.txs.board) dep.permit2 = plan.permit2.toLowerCase();
+  const board = await deployed("board", encodeDeployData({ abi: jobBoardTokenAbi, bytecode: jobBoardTokenBytecode, args: [agents.verifier.address, dep.token as Hex, dep.views as Hex, (dep.permit2 ?? zeroAddress) as Hex] }));
   if (board) dep.board = board;
   saveDeployment(dep, o.file);
 
@@ -123,7 +133,8 @@ export async function simulateDeploys(rpc: TachiRpc, from: string): Promise<Reco
   const inits: Record<string, Hex> = {
     FabToken: encodeDeployData({ abi: fabTokenAbi, bytecode: fabTokenBytecode }),
     JobBoardTokenViews: encodeDeployData({ abi: jobBoardTokenViewsAbi, bytecode: jobBoardTokenViewsBytecode }),
-    JobBoardToken: encodeDeployData({ abi: jobBoardTokenAbi, bytecode: jobBoardTokenBytecode, args: [any, any, any] }),
+    JobBoardToken: encodeDeployData({ abi: jobBoardTokenAbi, bytecode: jobBoardTokenBytecode, args: [any, any, any, any] }),
+    SignatureTransfer: encodeDeployData({ abi: signatureTransferAbi, bytecode: signatureTransferBytecode }), // Permit2, for plan.permit2 = "deploy"
     AgentWallet: encodeDeployData({ abi: agentWalletAbi, bytecode: agentWalletBytecode, args: [from as Hex, any, any, TFAB, 10n * TFAB] }),
   };
   const out: Record<string, number> = {};

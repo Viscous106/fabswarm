@@ -12,7 +12,9 @@
 //                          the live SatVM; --send commits them (explorer links in deploy/tachi/guard-signet.json)
 //   ratings                deploy the Ratings contract next to the board (reputation the job's client writes after
 //                          finalize); recorded as `ratings` in deploy/tachi/signet.json
-//   deploy                 deploy the contracts, give each agent gas and tokens, write deploy/tachi/signet.json
+//   deploy [--permit2]     deploy the contracts, give each agent gas and tokens, write deploy/tachi/signet.json;
+//                          --permit2 also deploys the vendored Permit2 SignatureTransfer and gives the board its
+//                          address, so a client can post with one signature (PCBX_TACHI_PERMIT2=1)
 //
 // Secrets: PCBX_TACHI_FUNDER_MNEMONIC and PCBX_TACHI_KEY_<AGENT> live only in .env.local. Nothing here prints them.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -93,10 +95,11 @@ switch (cmd) {
     break;
   }
   case "deploy": {
-    const { deployTachi } = await import("../src/deploy.ts");
+    const { deployTachi, DEFAULT_PLAN } = await import("../src/deploy.ts");
     const f = funder();
     const keys = Object.fromEntries(AGENTS.map((id) => [id, agentKey(id)])) as Record<(typeof AGENTS)[number], string>;
-    const d = await deployTachi({ rpc, funderKey: f.account.key, agentKeys: keys, onStep: (m) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`) });
+    const plan = args.includes("--permit2") ? { ...DEFAULT_PLAN, permit2: "deploy" as const } : DEFAULT_PLAN;
+    const d = await deployTachi({ rpc, funderKey: f.account.key, agentKeys: keys, plan, onStep: (m) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`) });
     console.log(`\ndeployed: board ${d.board}, token ${d.token}; written to ${DEPLOYMENT_FILE}`);
     break;
   }
