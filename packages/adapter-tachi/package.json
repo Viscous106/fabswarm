@@ -16,6 +16,7 @@
     "@fabswarm/adapter-evm": "workspace:*",
     "@fabswarm/core": "workspace:*",
     "@noble/curves": "^1.9.1",
+    "@scure/bip39": "^1.6.0",
     "@tachibtc/tachi-sdk-ts": "0.3.0",
     "@tachibtc/taurus-vault-core": "0.4.1",
     "@tachibtc/taurus-wallet-aggregator": "0.4.5",

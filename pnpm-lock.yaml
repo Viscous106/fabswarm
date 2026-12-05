@@ -142,6 +142,9 @@ importers:
       '@noble/curves':
         specifier: ^1.9.1
         version: 1.9.1
+      '@scure/bip39':
+        specifier: ^1.6.0
+        version: 1.6.0
       '@tachibtc/tachi-sdk-ts':
         specifier: 0.3.0
         version: 0.3.0
