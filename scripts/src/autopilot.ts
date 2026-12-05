@@ -3,6 +3,10 @@
 //   each, refuse what does not verify → pay the cheapest quote that does → wait for the print.
 // It prints every step. Needs the stack from `pnpm demo` (or equivalent) and the keys from `pnpm keys` + `pnpm seed`.
 // Env: PCBX_ENV_FILE (.env.local), PCBX_API_URL, PCBX_KIT_HOME (default: a fresh temp dir per run), PCBX_STEP_MINUTES (1: whole minutes, the length of each of the commit, reveal and score windows).
+// Ratings: with PCBX_RATINGS_ADDRESS in chain mode (or a Tachi deployment that has a Ratings contract) the client reads each
+// manufacturer's ON-CHAIN rating, chooses among VERIFIED quotes by the price weighed by it (core effectivePrice), and after the
+// print rates the manufacturer (5 if PrintDone arrived in time, else 2) and the winning designer (5). Without it: as before.
+// PCBX_EXPLORER_TX_URL ({tx} or {rawtx}) links the rating transactions; default HashScan on Hedera testnet, tachibtcscan on Tachi.
 import { registryFromEnv } from "@fabswarm/adapter-ens";
 // Chain mode: with PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS set (as `make demo-chain` does, and PCBX_CHAIN_UNITS) the client's
 // board and payments are the chain's, signed with the client key; files and the registry stay on the API.
@@ -13,18 +17,56 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chainModeFromEnv, chainPortsFromEnv } from "@fabswarm/adapter-evm";
-import { agentWalletAbi, tachiModeFromEnv, tachiPortsFromEnv, tachiTransport, type TachiPorts } from "@fabswarm/adapter-tachi/agent";
+import { agentWalletAbi, explorerTx, tachiModeFromEnv, tachiPortsFromEnv, tachiTransport, type TachiPorts } from "@fabswarm/adapter-tachi/agent";
 import { createPublicClient } from "viem";
 import { HttpFiles, HttpRegistry, withApiToken } from "@fabswarm/core";
-import { getQuotes, createCtx, payAndPrint, postJob, X402_ASSET, X402_NETWORK, x402PaymentsFromEnv, type KitCtx, type QuoteEntry } from "@fabswarm/agent-kit";
+import { getQuotes, createCtx, payAndPrint, postJob, rateJob, X402_ASSET, X402_NETWORK, x402PaymentsFromEnv, type KitCtx, type QuoteEntry } from "@fabswarm/agent-kit";
 import { Draft, type Address, type Hex, type JobBoardPort } from "@fabswarm/core";
 import { refuseChainVarsInKeysFile } from "./chain-env.ts";
 import { parseActors, parseEnv } from "./keys.ts";
 
-// The cheapest quote among those whose recomputation matched: a manufacturer that cannot prove its price is not a candidate.
+// Among the quotes whose recomputation matched, the lowest EFFECTIVE price: the quote weighed by the manufacturer's on-chain
+// rating (the kit's effectiveAmount; without ratings it equals the quote, so this is the plain cheapest). A manufacturer that
+// cannot prove its price is never a candidate, whatever its rating. Ties keep the first listed.
+const effective = (q: QuoteEntry): number => q.effectiveAmount ?? Number(q.amount);
+const verified = (quotes: QuoteEntry[]) => quotes.filter((q) => q.verdict?.ok === true && q.amount !== null);
 export function chooseQuote(quotes: QuoteEntry[]): QuoteEntry | null {
-  const ok = quotes.filter((q) => q.verdict?.ok === true && q.amount !== null);
-  return ok.length === 0 ? null : ok.reduce((a, b) => (Number(b.amount) < Number(a.amount) ? b : a));
+  const ok = verified(quotes);
+  return ok.length === 0 ? null : ok.reduce((a, b) => (effective(b) < effective(a) ? b : a));
+}
+
+// The rating part of a quote's line: "rating 4.75 (2 jobs), effective 0.91 HBAR"; "" when the client reads no ratings.
+export function ratingNote(q: QuoteEntry, fmt: (n: number) => string): string {
+  if (q.ratingError) return ` | rating not read (${q.ratingError}), counted as neutral`;
+  if (!q.rating) return "";
+  const r = q.rating.average === null ? "unrated (neutral 3)" : `rating ${q.rating.average} (${q.rating.count} job${q.rating.count === 1 ? "" : "s"})`;
+  return ` | ${r}${q.effectiveAmount == null ? "" : `, effective ${fmt(Math.round(q.effectiveAmount))}`}`;
+}
+
+// Why `pick` won, in one line.
+export function whyChosen(quotes: QuoteEntry[], pick: QuoteEntry, fmt: (n: number) => string): string {
+  const others = verified(quotes).filter((q) => q !== pick);
+  const refused = quotes.filter((q) => q.verdict && !q.verdict.ok).map((q) => q.manufacturer);
+  const tail = refused.length ? `; refused, whatever their rating: ${refused.join(", ")}` : "";
+  if (others.length === 0) return `${pick.manufacturer} is the only verified quote${tail}`;
+  const rated = quotes.some((q) => q.rating != null);
+  const cheapest = others.reduce((a, b) => (Number(b.amount) < Number(a.amount) ? b : a));
+  const rest = others.map((q) => `${q.manufacturer} ${fmt(Math.round(effective(q)))}`).join(", ");
+  if (!rated) return `${pick.manufacturer} is the cheapest verified quote (${fmt(Number(pick.amount))}; next: ${others.map((q) => `${q.manufacturer} ${fmt(Number(q.amount))}`).join(", ")})${tail}`;
+  if (Number(pick.amount) > Number(cheapest.amount)) {
+    return `${pick.manufacturer} won on its rating: it quoted more than ${cheapest.manufacturer} (${fmt(Number(pick.amount))} vs ${fmt(Number(cheapest.amount))}), but its effective price ${fmt(Math.round(effective(pick)))} is the lowest (${rest})${tail}`;
+  }
+  return `${pick.manufacturer} has the lowest effective price ${fmt(Math.round(effective(pick)))} (${rest})${tail}`;
+}
+
+// An explorer link for a transaction hash: PCBX_EXPLORER_TX_URL ({tx} or {rawtx}), else tachibtcscan on Tachi, HashScan on
+// Hedera testnet (chain 296), else the bare hash.
+export function txLink(hash: string, o: { template?: string; tachi?: boolean; network?: string }): string {
+  const t = o.template?.trim();
+  if (t) return t.replaceAll("{rawtx}", hash.replace(/^0x/, "")).replaceAll("{tx}", hash);
+  if (o.tachi) return explorerTx(hash);
+  if (o.network === "chain:296" || o.network === "hedera:testnet") return `https://hashscan.io/testnet/transaction/${hash}`;
+  return hash;
 }
 
 export function demoDraft(library: Hex): Draft {
@@ -44,7 +86,7 @@ export async function clientCtx(env: Record<string, string | undefined>, key: `0
   const reg = registry ? { registry } : {};
   if (tachi) {
     return createCtx({
-      apiUrl, key, home, ...reg, network: tachi.network, asset: tachi.asset,
+      apiUrl, key, home, ...reg, ...(tachi?.ratings ? { ratings: tachi.ratings } : {}), network: tachi.network, asset: tachi.asset,
       ports: { board: tachi.board, payments: tachi.payments, files: new HttpFiles(apiUrl, withApiToken(fetch, apiUrl, process.env.PCBX_API_TOKEN)), registry: new HttpRegistry(apiUrl) },
     });
   }
@@ -57,7 +99,7 @@ export async function clientCtx(env: Record<string, string | undefined>, key: `0
   // still the JobBoard's. The client's own account is looked up from its key (a complete ECDSA account is required).
   const x402 = await x402PaymentsFromEnv(env, key);
   return createCtx({
-    apiUrl, key, home, ...reg, network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
+    apiUrl, key, home, ...reg, ...(chain.ratings ? { ratings: chain.ratings } : {}), network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
     ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(apiUrl, withApiToken(fetch, apiUrl, process.env.PCBX_API_TOKEN)), registry: new HttpRegistry(apiUrl) },
   });
 }
@@ -97,7 +139,8 @@ function walletAllows(tachi: TachiPorts): (payTo: string) => Promise<boolean> {
   return async (payTo) => (await pub.readContract({ address: wallet as Address, abi: agentWalletAbi, functionName: "allowedPayee", args: [payTo as Address] })) as boolean;
 }
 
-async function run(ctx: KitCtx, stepMinutes: number, allowed?: (payTo: string) => Promise<boolean>): Promise<void> {
+async function run(ctx: KitCtx, stepMinutes: number, allowed?: (payTo: string) => Promise<boolean>, link: (hash: string) => string = (h) => h): Promise<void> {
+  if (ctx.ratings) say("ratings: on chain; quotes are compared by the price weighed by each manufacturer's rating");
   const library = (await ctx.ports.registry.getText("fabswarm.eth", "eth.fabswarm.library")) as Hex | null;
   if (!library) throw new Error("the registry has no eth.fabswarm.library record: is the API seeded?");
   const posted = await postJob(ctx, demoDraft(library), 300_000_000, { commitMin: stepMinutes, revealMin: stepMinutes, scoreMin: stepMinutes });
@@ -116,8 +159,8 @@ async function run(ctx: KitCtx, stepMinutes: number, allowed?: (payTo: string) =
   const quotes = await getQuotes(ctx, posted.jobId);
   for (const q of quotes) {
     if (!q.verdict) say(`${q.manufacturer}: no quote (${q.error})`);
-    else if (q.verdict.ok) say(`${q.manufacturer}: quoted ${hbar(q.amount!)}, recomputed ${hbar(q.verdict.expected)} -> OK`);
-    else say(`${q.manufacturer}: quoted ${hbar(q.amount!)}, recomputed ${hbar(q.verdict.expected)} -> REFUSED (${q.verdict.reasons.join(", ")})`);
+    else if (q.verdict.ok) say(`${q.manufacturer}: quoted ${hbar(q.amount!)}, recomputed ${hbar(q.verdict.expected)} -> OK${ratingNote(q, hbar)}`);
+    else say(`${q.manufacturer}: quoted ${hbar(q.amount!)}, recomputed ${hbar(q.verdict.expected)} -> REFUSED (${q.verdict.reasons.join(", ")})${ratingNote(q, hbar)}`);
   }
   const payable: QuoteEntry[] = [];
   for (const q of quotes) {
@@ -127,14 +170,29 @@ async function run(ctx: KitCtx, stepMinutes: number, allowed?: (payTo: string) =
   }
   const pick = chooseQuote(payable);
   if (!pick) return say("no manufacturer's quote verified: nothing was paid");
+  if (ctx.ratings) say(`chose ${pick.manufacturer}: ${whyChosen(payable, pick, hbar)}`);
 
   const bought = await payAndPrint(ctx, posted.jobId, pick.manufacturer);
   say(`paid ${hbar(bought.amount)} to ${pick.manufacturer} (${bought.paymentRef}); status ${bought.status}`);
-  for (let i = 0; i < 120; i++) {
-    if ((await job()).state === "Done") return say(`print done. Look at ${bought.printStatusLink}`);
-    await sleep(1000);
+  let done = false;
+  for (let i = 0; i < 120 && !done; i++) {
+    done = (await job()).state === "Done";
+    if (!done) await sleep(1000);
   }
-  say("the print has not finished after 2 minutes; it keeps running on the manufacturer");
+  say(done ? `print done. Look at ${bought.printStatusLink}` : "the print has not finished after 2 minutes; it keeps running on the manufacturer");
+  if (!ctx.ratings) return;
+
+  // The client's on-chain ratings: what the next client's choice reads.
+  const manufacturerScore = done ? 5 : 2;
+  try {
+    const r = await rateJob(ctx, { jobId: posted.jobId, manufacturer: pick.manufacturer, manufacturerScore, designerScore: 5 });
+    for (const x of [r.manufacturer, r.designer]) {
+      const who = x.role === "manufacturer" ? pick.manufacturer : `designer ${x.subject}`;
+      say(x.tx ? `rated ${who} ${x.score}/5 on chain: ${link(x.tx)}` : `rating ${who} refused: ${x.refused} (${x.message})`);
+    }
+  } catch (e) {
+    say(`rating refused: ${(e as Error).message}`);
+  }
 }
 
 if (import.meta.main) {
@@ -163,7 +221,10 @@ if (import.meta.main) {
   }
   // A fresh budget file per run unless PCBX_KIT_HOME says otherwise: the demo ledger is fake money, and a new demo database
   // restarts job ids at 1, which an old budget file would mistake for jobs that were already paid.
-  clientCtx(env, key, env.PCBX_KIT_HOME ?? mkdtempSync(join(tmpdir(), "fabswarm-autopilot-")), tachi).then((ctx) => run(ctx, Number(env.PCBX_STEP_MINUTES ?? 1), tachi ? walletAllows(tachi) : undefined)).catch((e: Error) => {
+  clientCtx(env, key, env.PCBX_KIT_HOME ?? mkdtempSync(join(tmpdir(), "fabswarm-autopilot-")), tachi).then((ctx) => {
+    const link = (hash: string) => txLink(hash, { template: env.PCBX_EXPLORER_TX_URL, tachi: Boolean(tachi), network: env.PCBX_CHAIN_ID?.trim() ? `chain:${env.PCBX_CHAIN_ID.trim()}` : ctx.network });
+    return run(ctx, Number(env.PCBX_STEP_MINUTES ?? 1), tachi ? walletAllows(tachi) : undefined, link);
+  }).catch((e: Error) => {
     console.error(`autopilot stopped: ${e.message}`);
     process.exit(1);
   });

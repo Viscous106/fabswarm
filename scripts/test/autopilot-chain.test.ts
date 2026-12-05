@@ -1,6 +1,8 @@
 // The autopilot's kit context: HTTP ports in phase 1, the chain's ports when PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS are set.
 import { deployJobBoard, startAnvil, ANVIL_KEYS, type Anvil } from "@fabswarm/adapter-evm/testing";
-import { ChainConfigError } from "@fabswarm/adapter-evm";
+import { ChainConfigError, ratingsDeployData } from "@fabswarm/adapter-evm";
+import { createWalletClient, createPublicClient, http } from "viem";
+import { foundry } from "viem/chains";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { clientCtx } from "../src/autopilot.ts";
@@ -43,6 +45,18 @@ describe("clientCtx", () => {
     const native = await clientCtx(env, KEY, home());
     expect(native.network).toBe("chain:31337");
     expect(native.asset).toBe("ETH");
+  });
+
+  test("PCBX_RATINGS_ADDRESS gives the ctx the Ratings contract (signed with the client key); without it there is none", async () => {
+    const env = { PCBX_API_URL: "http://127.0.0.1:1", PCBX_CHAIN_RPC_URL: anvil.rpcUrl, PCBX_JOBBOARD_ADDRESS: contract };
+    expect((await clientCtx(env, KEY, home())).ratings).toBeUndefined();
+    const wallet = createWalletClient({ chain: foundry, transport: http(anvil.rpcUrl), account: privateKeyToAccount(ANVIL_KEYS[0]!) });
+    const hash = await wallet.sendTransaction({ data: ratingsDeployData(contract as `0x${string}`) });
+    const ratings = (await createPublicClient({ chain: foundry, transport: http(anvil.rpcUrl) }).waitForTransactionReceipt({ hash })).contractAddress!;
+    const ctx = await clientCtx({ ...env, PCBX_RATINGS_ADDRESS: ratings }, KEY, home());
+    expect(await ctx.ratings!.scoreOf("0x00000000000000000000000000000000000000a1", "manufacturer")).toMatchObject({ count: 0 });
+    // the client key signs: a rating of an unknown job reaches the contract and is refused there (simulated, nothing spent)
+    await expect(ctx.ratings!.rate({ from: ctx.account.address, jobId: 1, subject: "0x00000000000000000000000000000000000000a1", role: "manufacturer", score: 5 })).rejects.toMatchObject({ code: expect.any(String) });
   });
 
   test("only one chain variable is refused, never a silent fall back to phase 1", async () => {
