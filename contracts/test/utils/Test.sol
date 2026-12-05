@@ -28,6 +28,9 @@ interface Vm {
     function toString(uint256) external pure returns (string memory);
     function toString(address) external pure returns (string memory);
     function toString(bytes32) external pure returns (string memory);
+    function addr(uint256 privateKey) external pure returns (address);
+    function sign(uint256 privateKey, bytes32 digest) external pure returns (uint8 v, bytes32 r, bytes32 s);
+    function chainId(uint256) external;
 }
 
 abstract contract Test {

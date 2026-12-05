@@ -23,3 +23,13 @@ runs = 512
 [lint]
 # Deadlines are hours apart; a validator's few seconds of timestamp drift cannot change an outcome that matters.
 exclude_lints = ["block-timestamp"]
+
+# Tachi (Bitcoin Signet, SatVM): Cancun EVM (Prague is not supported there) and a hard cap of 1,000,000 gas per
+# transaction, deploys included. via-ir with optimizer_runs = 1 favours small code, which is what the cap limits.
+# Build with FOUNDRY_PROFILE=tachi; artifacts go to out-tachi/ so they never mix with the Hedera (paris) build.
+[profile.tachi]
+evm_version = "cancun"
+via_ir = true
+optimizer_runs = 1
+out = "out-tachi"
+cache_path = "cache-tachi"
