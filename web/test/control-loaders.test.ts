@@ -6,7 +6,7 @@ import { CLIENT } from "./fixtures/addresses.ts";
 import { fakeApi } from "./fixtures/fakeApi.ts";
 import { T0 } from "./fixtures/jobs.ts";
 
-const cfg = { rootName: "fabswarm.eth", apiUrl: "http://api.test" };
+const cfg = { rootName: "fabswarm.eth", apiUrl: "http://localhost:8787" } // a local site: loopback agents are probed (a public one shows them off-site);
 
 describe("createControlLoaders.loadOverview", () => {
   it("gathers the health strip's targets, designer activity, recent jobs and the client's balance", async () => {
@@ -16,7 +16,7 @@ describe("createControlLoaders.loadOverview", () => {
     expect(o.services.map((s) => [s.id, s.up])).toEqual([["api", true], ["verifier.fabswarm.eth", true], ["mill.fabswarm.eth", true], ["sim.fabswarm.eth", true]]);
     expect(o.services.find((s) => s.id === "sim.fabswarm.eth")?.simulated).toBe(true);
     expect(seen).toContain("http://localhost:8791/health"); // the registry's endpoint for the mill
-    expect(seen).toContain("http://api.test/health");
+    expect(seen).toContain("http://localhost:8787/health");
     expect(o.designers.map((d) => d.name)).toEqual(["d1.fabswarm.eth", "d2.fabswarm.eth", "d3.fabswarm.eth"]);
     expect(o.recentJobs.map((j) => j.jobId)).toEqual([3, 2, 1]);
     expect(o.clientBalance).toBe(1_232_360_000);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTargets, checkAll, checkService, designerActivity, type ServiceTarget } from "../lib/control/health.ts";
+import { buildTargets, checkAll, checkService, designerActivity, serviceActivity, type ServiceTarget } from "../lib/control/health.ts";
 import { buildNameBook } from "../lib/names.ts";
 import { EVENTS } from "./fixtures/events.ts";
 import { T0 } from "./fixtures/jobs.ts";
@@ -78,6 +78,39 @@ describe("buildTargets: which services to probe, from the registry", () => {
   it("a manufacturer without a known port has no url", () => {
     const b = buildNameBook([...NAME_RECORDS, { name: "z.fabswarm.eth", role: "manufacturer", address: null, agentContext: null }]);
     expect(buildTargets({ apiUrl: "http://x", book: b, endpoints: {}, rootName: "fabswarm.eth" }).find((x) => x.id === "z.fabswarm.eth")?.url).toBeNull();
+  });
+});
+
+describe("off-site agents: a loopback endpoint seen from a public website", () => {
+  const endpoints = { "verifier.fabswarm.eth": "http://localhost:8788", "mill.fabswarm.eth": "http://127.0.0.1:8791", "sim.fabswarm.eth": "https://sim.example.org" };
+
+  it("is marked elsewhere, never probed, and never reported down", async () => {
+    const t = buildTargets({ apiUrl: "https://api.example.org", book, endpoints, rootName: "fabswarm.eth" });
+    expect(t.map((x) => [x.id, !!x.elsewhere])).toEqual([
+      ["api", false],
+      ["verifier.fabswarm.eth", true],
+      ["mill.fabswarm.eth", true],
+      ["sim.fabswarm.eth", false],
+    ]);
+    let probed = 0;
+    const s = await checkService(t[1]!, async () => {
+      probed++;
+      return new Response("{}");
+    });
+    expect(probed).toBe(0);
+    expect(s).toMatchObject({ up: false, elsewhere: true, detail: expect.stringMatching(/team's own machine/) });
+  });
+
+  it("a local website still probes loopback endpoints", () => {
+    const t = buildTargets({ apiUrl: "http://localhost:8787", book, endpoints, rootName: "fabswarm.eth" });
+    expect(t.some((x) => x.elsewhere)).toBe(false);
+  });
+
+  it("serviceActivity finds each agent's latest act on the board", () => {
+    const seen = serviceActivity(EVENTS, book, "verifier.fabswarm.eth");
+    const scored = EVENTS.filter((e) => e.type === "Scored");
+    if (scored.length > 0) expect(seen.get("verifier.fabswarm.eth")).toMatchObject({ what: "scored", at: Math.max(...scored.map((e) => e.ts)) });
+    for (const v of seen.values()) expect(v.at).toBeGreaterThan(0);
   });
 });
 

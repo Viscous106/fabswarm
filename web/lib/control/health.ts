@@ -1,6 +1,7 @@
 // Is the stack up? One short GET /health per service, in parallel, from the server (never the browser).
 // Designers have no port, so they are shown by the last thing they did on the board.
 import type { BoardEvent } from "@fabswarm/core";
+import { asQuote } from "../events.ts";
 import { verifierName } from "../keys.ts";
 import { describeName, type NameBook } from "../names.ts";
 
@@ -10,6 +11,9 @@ export interface ServiceTarget {
   url: string | null; // base URL; null when nothing is known
   simulated: boolean;
   note: string | null; // e.g. "demo port: the registry lists no endpoint"
+  // The endpoint is loopback but this website reaches the API at a public address: the agent runs on the team's own
+  // machine, which this server cannot probe. It is shown by its last activity on the board, never called "down".
+  elsewhere?: boolean;
 }
 
 export interface ServiceStatus extends ServiceTarget {
@@ -17,12 +21,20 @@ export interface ServiceStatus extends ServiceTarget {
   catchingUp?: boolean; // chain mode: the API answers 503 while its indexer catches up; that is "waiting", not "down"
   detail: string;
   ms: number | null;
+  seen?: Seen | null; // its latest activity on the board (manufacturers and the verifier)
+}
+
+export interface Seen {
+  what: string; // e.g. "scored", "printed", "quoted"
+  jobId: number;
+  at: number;
 }
 
 export const HEALTH_TIMEOUT_MS = 1500;
 
 export async function checkService(t: ServiceTarget, fetchImpl: typeof fetch, timeoutMs = HEALTH_TIMEOUT_MS): Promise<ServiceStatus> {
   if (t.url === null) return { ...t, up: false, detail: "no endpoint in the registry", ms: null };
+  if (t.elsewhere) return { ...t, up: false, detail: "runs on the team's own machine; this website cannot reach it", ms: null };
   const url = `${t.url.replace(/\/+$/, "")}/health`;
   const started = Date.now();
   try {
@@ -71,12 +83,23 @@ export interface TargetInput {
   rootName: string;
 }
 
+export const isLoopback = (url: string | null): boolean => {
+  if (!url) return false;
+  try {
+    return ["localhost", "127.0.0.1", "[::1]", "::1"].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+};
+
 export function buildTargets(i: TargetInput): ServiceTarget[] {
+  // A loopback endpoint means "on the machine that runs the agents"; that is this server only if the API is local too.
+  const remoteSite = !isLoopback(i.apiUrl);
   const entry = (name: string, label: string, simulated: boolean): ServiceTarget => {
     const listed = i.endpoints[name];
-    if (listed) return { id: name, label, url: listed, simulated, note: null };
-    const url = demoUrl(name);
-    return { id: name, label, url, simulated, note: url ? "demo port: the registry lists no endpoint" : null };
+    const url = listed || demoUrl(name);
+    const t: ServiceTarget = { id: name, label, url, simulated, note: listed ? null : url ? "demo port: the registry lists no endpoint" : null };
+    return remoteSite && isLoopback(url) ? { ...t, elsewhere: true, note: null } : t;
   };
   const verifier = verifierName(i.rootName);
   return [
@@ -112,4 +135,23 @@ export function designerActivity(events: readonly BoardEvent[], book: NameBook, 
         ? { name: r.name, lastType: last.type, lastJobId: last.jobId, lastAt: last.ts, ageSeconds: Math.max(0, nowSec - last.ts) }
         : { name: r.name, lastType: null, lastJobId: null, lastAt: null, ageSeconds: null };
     });
+}
+
+// The latest thing each manufacturer and the verifier did on the board, for agents this website cannot probe.
+export function serviceActivity(events: readonly BoardEvent[], book: NameBook, verifier: string): Map<string, Seen> {
+  const out = new Map<string, Seen>();
+  const set = (id: string, what: string, e: BoardEvent) => {
+    const cur = out.get(id);
+    if (!cur || e.ts >= cur.at) out.set(id, { what, jobId: e.jobId, at: e.ts });
+  };
+  const byAddr = new Map(book.records.filter((r) => r.address).map((r) => [r.address!.toLowerCase(), r.name]));
+  for (const e of events) {
+    if (e.type === "Scored") set(verifier, "scored", e);
+    const m = typeof e.data.manufacturer === "string" ? byAddr.get(e.data.manufacturer.toLowerCase()) : undefined;
+    if (m && e.type === "PrintStarted") set(m, "started a print", e);
+    if (m && e.type === "PrintDone") set(m, "finished a print", e);
+    const q = asQuote(e);
+    if (q) set(q.entry.manufacturer, "quoted", e);
+  }
+  return out;
 }

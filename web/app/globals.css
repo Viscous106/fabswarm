@@ -2266,6 +2266,18 @@ main:has(.page .api-down) > .api-banner-wrap {
   background: #e2e8f0;
   color: #334155;
 }
+/* an agent on the team's own machine: out of this website's reach, shown by its last activity (not down) */
+.ctl-service--away {
+  border: 2px solid var(--color-tint-deep);
+}
+.ctl-service--away .ctl-service__dot {
+  background: var(--color-primary-strong);
+  opacity: 0.6;
+}
+.ctl-service--away .ctl-service__state {
+  background: var(--color-tint);
+  color: var(--color-primary-strong);
+}
 /* chain mode: the API answers but its indexer is behind the chain (not down) */
 .ctl-service--wait {
   border: 2px dashed var(--color-tint-deep);

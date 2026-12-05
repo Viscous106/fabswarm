@@ -5,7 +5,7 @@ import type { Api, ChainInfo } from "../api.ts";
 import { RECORD, verifierName } from "../keys.ts";
 import { lastSeq } from "../events.ts";
 import { loadNameBook, normalizeAccount } from "../names.ts";
-import { buildTargets, checkAll, designerActivity, type DesignerSeen, type ServiceStatus } from "./health.ts";
+import { buildTargets, checkAll, designerActivity, serviceActivity, type DesignerSeen, type ServiceStatus } from "./health.ts";
 
 export interface Overview {
   services: ServiceStatus[];
@@ -29,7 +29,8 @@ export function createControlLoaders(api: Api, cfg: { rootName: string; apiUrl: 
       const names = [verifierName(cfg.rootName), ...book.records.filter((r) => r.role === "manufacturer").map((r) => r.name)];
       const endpoints: Record<string, string | null> = {};
       await Promise.all(names.map(async (n) => void (endpoints[n] = await api.text(n, RECORD.endpoint))));
-      const services = await checkAll(buildTargets({ apiUrl: cfg.apiUrl, book, endpoints, rootName: cfg.rootName }), fetchImpl);
+      const seen = serviceActivity(events, book, verifierName(cfg.rootName));
+      const services = (await checkAll(buildTargets({ apiUrl: cfg.apiUrl, book, endpoints, rootName: cfg.rootName }), fetchImpl)).map((s) => ({ ...s, seen: seen.get(s.id) ?? null }));
       const mine = o.clientAddress === null ? null : normalizeAccount(o.clientAddress);
       return {
         services,
