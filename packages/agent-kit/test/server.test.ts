@@ -24,11 +24,11 @@ async function connect(ctx: KitCtx) {
 }
 
 describe("tool registration", () => {
-  test("registers the 7 client tools of HLD 11.6 and the 5 designer tools of W10, each with a description and an input schema", async () => {
+  test("registers the 7 client tools of HLD 11.6, the 5 designer tools of W10 and register_agent, each with a description and an input schema", async () => {
     const s = await setup();
     const { client } = await connect(s.client);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual([...HLD_CLIENT_TOOLS, ...HLD_DESIGNER_TOOLS].sort());
+    expect(tools.map((t) => t.name).sort()).toEqual([...HLD_CLIENT_TOOLS, ...HLD_DESIGNER_TOOLS, "register_agent"].sort());
     expect([...TOOL_NAMES].sort()).toEqual(tools.map((t) => t.name).sort());
     for (const t of tools) {
       expect(t.description, t.name).toBeTruthy();
@@ -127,7 +127,7 @@ describe("tool calls end to end (client <-> server in memory)", () => {
     expect(r.isError).toBe(true);
     const r2 = await call("post_job", { draft: { nope: 1 }, bountyHbar: -1, durations: DURATIONS }).catch((e: Error) => ({ isError: true, text: String(e.message) }));
     expect(r2.isError).toBe(true);
-    expect((await client.listTools()).tools.length).toBe(12);
+    expect((await client.listTools()).tools.length).toBe(13);
   });
 
   test("the designer story through MCP: list, get, commit, reveal, request_verification", async () => {

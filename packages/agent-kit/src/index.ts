@@ -6,3 +6,4 @@ export * from "./server.ts";
 export * from "./lock.ts";
 export * from "./state.ts";
 export * from "./x402.ts";
+export * from "./register.ts";

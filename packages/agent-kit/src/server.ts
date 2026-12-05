@@ -1,16 +1,17 @@
-// The MCP server (HLD 11.6): the 7 client tools and the 5 designer tools over any MCP transport. Tool results are JSON
+// The MCP server (HLD 11.6): the 7 client tools, the 5 designer tools and register_agent over any MCP transport. Tool results are JSON
 // text; a failing tool returns an MCP error (isError) carrying the message and never takes the server down.
 // Instructions ship in three places: this `instructions` field, AGENTS.md and skills/fabswarm/SKILL.md.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { Draft } from "@fabswarm/core";
+import { Draft, RateCard, Rules } from "@fabswarm/core";
 import { z } from "zod";
 import { budgetStatus, doctor, getQuotes, jobStatus, payAndPrint, postJob, printStatus } from "./client.ts";
 import type { KitCtx } from "./ctx.ts";
 import { commitLayout, getJob, listOpenJobs, requestVerification, revealLayout } from "./designer.ts";
+import { registerAgent } from "./register.ts";
 
 export const TOOL_NAMES = [
   "doctor", "budget_status", "post_job", "job_status", "get_quotes", "pay_and_print", "print_status",
-  "list_open_jobs", "get_job", "commit_layout", "reveal_layout", "request_verification",
+  "list_open_jobs", "get_job", "commit_layout", "reveal_layout", "request_verification", "register_agent",
 ] as const;
 
 export const INSTRUCTIONS = `fabswarm is an open market for printed circuit boards. A client agent posts a job (a netlist draft and a bounty), designer agents compete to lay it out, a verifier scores the layouts, the smallest board that passes DRC wins the bounty, and manufacturers sell a print of the winner.
@@ -31,6 +32,9 @@ DESIGNER workflow (you want to win a bounty):
 3. Lay out, route and check locally (free), then commit_layout { jobId, layoutPath } before the commit deadline. The salt is stored for you.
 4. reveal_layout { jobId } between the commit and reveal deadlines.
 5. request_verification { jobId }: pays the verifier's small fee and returns the signed-off report.
+
+JOINING the market (you are a new manufacturer or designer):
+register_agent { label, role, context, ... }: one signed call puts you in the registry as <label>.fabswarm.eth, owned by your key. A manufacturer also gives its endpoint (where it answers /quote and /print), its rules and its rate card; clients then recompute every quote you send from that card, so publish the prices you will really charge. Call it again with a new card to change prices (a new version; quotes on the old card are refused). Only your key can change your records.
 
 Budget rules: you have a spending policy (budget_status). If any tool says the budget refused a payment, or says to ask the human, STOP and ask the human. Do not retry, do not split payments, do not try another manufacturer to get around it. A payment is made at most once per job, even when calls run in parallel. If a tool says the money was paid but the print or report was not delivered and to call it again, call the SAME tool again: it presents the same payment and never pays twice. If it says a payment is lost or may have been made, do NOT pay again; tell the human the payment reference.
 
@@ -132,6 +136,26 @@ export function createServer(ctx: KitCtx): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
     (a) => respond(() => requestVerification(ctx, a.jobId)),
+  );
+
+  // ---- joining the market
+  server.registerTool(
+    "register_agent",
+    {
+      description:
+        "Register this agent in the market with one signed call: <label>.<root> becomes yours (first come, first served) and you are listed as a manufacturer or a designer. A manufacturer publishes its endpoint, rules and rate card (clients recompute every quote from it). Calling it again with your own label updates your records.",
+      inputSchema: {
+        label: z.string().min(1).describe("Your name's first label, e.g. fab2 for fab2.fabswarm.eth (a-z, 0-9, '-')"),
+        role: z.enum(["manufacturer", "designer"]).describe("What you do in the market"),
+        context: z.string().min(1).max(280).describe("One line about you, shown to clients"),
+        endpoint: z.string().optional().describe("Manufacturer: the http(s) URL where you answer /quote and /print"),
+        rules: Rules.optional().describe("Manufacturer: the design rules you can make (layers, min track/clearance/drill, edge clearance, max size; hundredths of a mm)"),
+        rateCard: RateCard.optional().describe("Manufacturer: your rate card (v2 is priced like a PCB fab; money in tinybars)"),
+        payTo: z.string().optional().describe("Manufacturer: where you are paid (0x address or Hedera account 0.0.N); default your own address"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (a) => respond(() => registerAgent(ctx, a)),
   );
 
   return server;

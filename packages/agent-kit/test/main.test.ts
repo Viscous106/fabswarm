@@ -10,7 +10,7 @@ afterAll(cleanup);
 const main = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 
 describe("stdio", () => {
-  test("lists the 12 tools, answers a local tool, turns an unreachable API into a tool error, and stays up", async () => {
+  test("lists the 13 tools, answers a local tool, turns an unreachable API into a tool error, and stays up", async () => {
     const transport = new StdioClientTransport({
       command: process.execPath, args: [main],
       env: { PCBX_AGENT_KEY: `0x${"11".repeat(32)}`, PCBX_KIT_HOME: join(tmpDir(), "kit"), PCBX_API_URL: "http://127.0.0.1:1", PCBX_BUDGET: '{"maxPerBoard":123}' },
@@ -21,7 +21,7 @@ describe("stdio", () => {
     try {
       expect(client.getInstructions()).toContain("Never pay an unverified quote.");
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(12);
+      expect(tools).toHaveLength(13);
       const b = (await client.callTool({ name: "budget_status", arguments: {} })) as { isError?: boolean; content: { text: string }[] };
       expect(b.isError).not.toBe(true);
       expect(JSON.parse(b.content[0]!.text).policy.maxPerBoard).toBe(123);
