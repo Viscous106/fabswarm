@@ -41,8 +41,30 @@ Addresses and transaction hashes are in [`deploy/tachi/signet.json`](../deploy/t
 writes. The spending-control transactions are in [`deploy/tachi/guard-signet.json`](../deploy/tachi/guard-signet.json),
 written by `tachi guard --send`. Explorer: `https://signet.tachibtcscan.com/tx/<hash without 0x>`.
 
-<!-- TACHI-ADDRESSES: filled in from deploy/tachi/signet.json after the live deploy -->
-_Not deployed yet: the funder is waiting for signet BTC from the faucet (see "Run it" below)._
+Deployed on 5 Dec 2026 from height 2093120:
+
+| Contract | Address | Deploy tx |
+|---|---|---|
+| JobBoardToken (the board) | [`0xe09d2d3c728b06ab239769f7757696de7da6c217`](https://signet.tachibtcscan.com/evm/address/0xe09d2d3c728b06ab239769f7757696de7da6c217) | [3148f969...](https://signet.tachibtcscan.com/tx/3148f9694d0ada5a9e6650edbddbeb04d30f968d9a40f302e505ca7f479ce7d7) |
+| JobBoardTokenViews | [`0xb287c473f9ba51fb65f2224ea614399da90299e9`](https://signet.tachibtcscan.com/evm/address/0xb287c473f9ba51fb65f2224ea614399da90299e9) | [35f4ae5a...](https://signet.tachibtcscan.com/tx/35f4ae5aa9c718f6746c5a711fda08c0941790483d3b7823f1214c9b20c3e9ad) |
+| FabToken (tFAB) | [`0xead1b19d780521138d311dfe1e5ce2739b7655b5`](https://signet.tachibtcscan.com/evm/address/0xead1b19d780521138d311dfe1e5ce2739b7655b5) | [72696be6...](https://signet.tachibtcscan.com/tx/72696be62eedf2c601002a9771207e581cbed44cf198c782bfa2bd2ee08e043e) (also gave each agent its gas as VTXOs) |
+| AgentWallet: client (pays the mill and the verifier) | [`0xd1c951bfa33ba04663ebf8fa7ddd0e61ab902a29`](https://signet.tachibtcscan.com/evm/address/0xd1c951bfa33ba04663ebf8fa7ddd0e61ab902a29) | [023ed227...](https://signet.tachibtcscan.com/tx/023ed227bda8f7a8e7508480a950e64eb0de923e6e36f241b1cb8de88a722c0c) |
+| AgentWallet: designer d1 (pays the verifier) | [`0xd1c26f351913bccb0c7c848ab03fd4f469582b08`](https://signet.tachibtcscan.com/evm/address/0xd1c26f351913bccb0c7c848ab03fd4f469582b08) | [8af8247e...](https://signet.tachibtcscan.com/tx/8af8247ead1ee93c7786a3bfba0213b67eaaf2cfa71f2dd5dfdcc6a2bf9c4a2c) |
+| AgentWallet: designer d2 | [`0xe435ed2f8614902ca92c057f375c2f13d2654155`](https://signet.tachibtcscan.com/evm/address/0xe435ed2f8614902ca92c057f375c2f13d2654155) | [6340d74e...](https://signet.tachibtcscan.com/tx/6340d74e04310813e570286b89d69b9a0d2aa869474b6d57ca698e5d5912c58a) |
+| AgentWallet: designer d3 | [`0x2af29c5cc9e698872c26dc217371517220820821`](https://signet.tachibtcscan.com/evm/address/0x2af29c5cc9e698872c26dc217371517220820821) | [e52ea669...](https://signet.tachibtcscan.com/tx/e52ea6690cd2d5f0a31afce7da2f55f70f7e2e35a008a08393b1aed3b550cbe7) |
+
+The funder [`0xc44611b77609bac70f7abbb3f149e99000c6a41d`](https://signet.tachibtcscan.com/evm/address/0xc44611b77609bac70f7abbb3f149e99000c6a41d) owns the board and the wallets. Its gas came from
+faucet signet BTC deposited into a TAURUS vault (L1 `cf90a5f0336bcef83969824a83f90c766ef6a6161c33df83c157a96d64e27b3d`,
+registered as VTXO `13cba57f...`). All 18 deploy and setup transactions are listed in `deploy/tachi/signet.json`.
+
+**Spending controls, as committed transactions** (`tachi guard --send`). The client agent signed three x402 payments,
+and each payee submitted `payWithSig` to the client's AgentWallet:
+
+| Case | Result | Tx |
+|---|---|---|
+| Pay the mill 2 tFAB (within the 200 tFAB per-payment cap) | paid: status 1, a `Transfer` of 2 tFAB to the mill | [1b657965...](https://signet.tachibtcscan.com/tx/1b657965e399fa982b8a4ccfb69b59e71dfe0e82152df64415adb19248237d4c) |
+| Pay the SIMULATED manufacturer (not on the owner's payee list) | refused on chain: status 0, `PAYEE_NOT_ALLOWED` | [fa94d48b...](https://signet.tachibtcscan.com/tx/fa94d48ba1949c438710f0643ac092234ca34587d70ca6258606e27f5840bc71) |
+| Pay the mill 200.00000001 tFAB (one unit over the cap) | refused on chain: status 0, `OVER_PAYMENT_CAP` | [fec00880...](https://signet.tachibtcscan.com/tx/fec008806d621c770f20b0e70016a51722278381966caadefa6bac682c5e5e8f) |
 
 ## Run it
 

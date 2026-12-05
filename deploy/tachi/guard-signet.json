@@ -1,0 +1,30 @@
+{
+  "at": "2026-12-05T18:17:28.319Z",
+  "wallet": "0xd1c951bfa33ba04663ebf8fa7ddd0e61ab902a29",
+  "cases": [
+    {
+      "name": "allowed: pay the mill within the cap",
+      "payee": "0xbf472406b2e3ae0f53c29cee2a42eb45727af9ad",
+      "amount": "200000000",
+      "expected": "PAID",
+      "outcome": "PAID",
+      "tx": "https://signet.tachibtcscan.com/tx/1b657965e399fa982b8a4ccfb69b59e71dfe0e82152df64415adb19248237d4c"
+    },
+    {
+      "name": "refused: pay the SIMULATED manufacturer (not on the owner's payee list)",
+      "payee": "0x78159a72e8288ac151f3273f992c5c5a8305ccdd",
+      "amount": "200000000",
+      "expected": "PAYEE_NOT_ALLOWED",
+      "outcome": "PAYEE_NOT_ALLOWED",
+      "tx": "https://signet.tachibtcscan.com/tx/fa94d48ba1949c438710f0643ac092234ca34587d70ca6258606e27f5840bc71"
+    },
+    {
+      "name": "refused: pay the mill above the per-payment cap",
+      "payee": "0xbf472406b2e3ae0f53c29cee2a42eb45727af9ad",
+      "amount": "20000000001",
+      "expected": "OVER_PAYMENT_CAP",
+      "outcome": "OVER_PAYMENT_CAP",
+      "tx": "https://signet.tachibtcscan.com/tx/fec008806d621c770f20b0e70016a51722278381966caadefa6bac682c5e5e8f"
+    }
+  ]
+}

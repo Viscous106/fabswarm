@@ -1,0 +1,80 @@
+{
+  "network": "tachi-signet",
+  "chainId": 1413695561,
+  "rpc": "https://rpc-signet.tachibtc.com",
+  "explorer": "https://signet.tachibtcscan.com",
+  "startHeight": 2093120,
+  "funder": "0xc44611b77609bac70f7abbb3f149e99000c6a41d",
+  "token": "0xead1b19d780521138d311dfe1e5ce2739b7655b5",
+  "views": "0xb287c473f9ba51fb65f2224ea614399da90299e9",
+  "board": "0xe09d2d3c728b06ab239769f7757696de7da6c217",
+  "agents": {
+    "client": "0x1e05c05cefcbafb73ca026eb8e01dfc899fb5632",
+    "d1": "0xc80711c04d8653fe039bb6c0d82ab1e66ad139f5",
+    "d2": "0xf88ecbf8608904b6a95347a8ad0c7322d82bf123",
+    "d3": "0x17fa6bf331371bb35b25775d5c654bbafe4b5118",
+    "verifier": "0xc1e7ab7bc8010dd5bfbe2be37a388cb1d9526cc2",
+    "mill": "0xbf472406b2e3ae0f53c29cee2a42eb45727af9ad",
+    "sim": "0x78159a72e8288ac151f3273f992c5c5a8305ccdd"
+  },
+  "wallets": {
+    "client": {
+      "address": "0xd1c951bfa33ba04663ebf8fa7ddd0e61ab902a29",
+      "agent": "0x1e05c05cefcbafb73ca026eb8e01dfc899fb5632",
+      "payees": [
+        "0xbf472406b2e3ae0f53c29cee2a42eb45727af9ad",
+        "0xc1e7ab7bc8010dd5bfbe2be37a388cb1d9526cc2"
+      ],
+      "perPayment": "20000000000",
+      "daily": "100000000000"
+    },
+    "d1": {
+      "address": "0xd1c26f351913bccb0c7c848ab03fd4f469582b08",
+      "agent": "0xc80711c04d8653fe039bb6c0d82ab1e66ad139f5",
+      "payees": [
+        "0xc1e7ab7bc8010dd5bfbe2be37a388cb1d9526cc2"
+      ],
+      "perPayment": "2000000000",
+      "daily": "10000000000"
+    },
+    "d2": {
+      "address": "0xe435ed2f8614902ca92c057f375c2f13d2654155",
+      "agent": "0xf88ecbf8608904b6a95347a8ad0c7322d82bf123",
+      "payees": [
+        "0xc1e7ab7bc8010dd5bfbe2be37a388cb1d9526cc2"
+      ],
+      "perPayment": "2000000000",
+      "daily": "10000000000"
+    },
+    "d3": {
+      "address": "0x2af29c5cc9e698872c26dc217371517220820821",
+      "agent": "0x17fa6bf331371bb35b25775d5c654bbafe4b5118",
+      "payees": [
+        "0xc1e7ab7bc8010dd5bfbe2be37a388cb1d9526cc2"
+      ],
+      "perPayment": "2000000000",
+      "daily": "10000000000"
+    }
+  },
+  "txs": {
+    "token": "0x72696be62eedf2c601002a9771207e581cbed44cf198c782bfa2bd2ee08e043e",
+    "views": "0x35f4ae5aa9c718f6746c5a711fda08c0941790483d3b7823f1214c9b20c3e9ad",
+    "board": "0x3148f9694d0ada5a9e6650edbddbeb04d30f968d9a40f302e505ca7f479ce7d7",
+    "wallet:client": "0x023ed227bda8f7a8e7508480a950e64eb0de923e6e36f241b1cb8de88a722c0c",
+    "payee:client:mill": "0xf255fb4a2d18bbc1e44913685a6fb598b1b2aa4bf49c193a68b8adfd5360aeda",
+    "payee:client:verifier": "0xee2adb97cb29e9a54620922d7288235e624e38f692cfcc563d3c62c6a46ec5d6",
+    "mint:wallet:client": "0x1a829b90e0de27e299093063a39b421180f6f17eb005f78802cf037517824319",
+    "wallet:d1": "0x8af8247ead1ee93c7786a3bfba0213b67eaaf2cfa71f2dd5dfdcc6a2bf9c4a2c",
+    "payee:d1:verifier": "0x95cce3217abaf0a05f2f95462bce06749e175f8550cfcb2b1d1eaa50bd02f13e",
+    "mint:wallet:d1": "0x1bc2b6f8f70cd8bbd9511c40e1e4b6aa5e58c956eeec20685656e66cef361ff8",
+    "wallet:d2": "0x6340d74e04310813e570286b89d69b9a0d2aa869474b6d57ca698e5d5912c58a",
+    "payee:d2:verifier": "0x3352f1ddc83758a554bb1149a331b390449e312cf81b280cb5f54584889ff8fe",
+    "mint:wallet:d2": "0x951dc608bc38a2856fd2406ac8a66aa56572e2bde16d3c9fe1487f8f68991720",
+    "wallet:d3": "0xe52ea6690cd2d5f0a31afce7da2f55f70f7e2e35a008a08393b1aed3b550cbe7",
+    "payee:d3:verifier": "0x7de993d3131a0f528403bdcde8b3305aba891f8a1dd5d8a39b1bd904768036aa",
+    "mint:wallet:d3": "0x819dcd8a2c572ef8927fec06dae9134e637469a410f4a70ecf8a136d8e30b31e",
+    "mint:client": "0x38e7720812479dd92d48495bd3a603416b38359c211b62d198695f7218fe5013",
+    "approve:client": "0xef4e83fe8ca9518c2733bcc6f624c6c5f21471b64e50eb7ecb4bef9bd10ee777"
+  },
+  "complete": true
+}
