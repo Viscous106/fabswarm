@@ -221,9 +221,15 @@ if [ -n "${PCBX_MILL_MACHINE:-}" ]; then
   echo "  the honest mill is a REAL $PCBX_MILL_MACHINE machine (config $PCBX_MACHINE_CONFIG): a paid print waits for the operator to arm it; the sim stays simulated"
 fi
 start verifier PCBX_AGENT_KEY="$PCBX_KEY_VERIFIER" PORT=8788 PCBX_VERIFIER_STATE_FILE="$VERIFIER_STATE" node services/verifier/src/main.ts
+VERIFIER_PID="$LAST_PID"
 start mill PCBX_AGENT_KEY="$PCBX_KEY_MILL" ${X402_MILL[@]+"${X402_MILL[@]}"} ${MILL_ENV[@]+"${MILL_ENV[@]}"} node agents/manufacturer/src/main.ts --name mill.fabswarm.eth "${MILL_ARGS[@]}" --port 8791
+MILL_PID="$LAST_PID"
 start sim PCBX_AGENT_KEY="$PCBX_KEY_SIM" ${X402_SIM[@]+"${X402_SIM[@]}"} node agents/manufacturer/src/main.ts --name sim.fabswarm.eth --simulate --cheat --port 8792
-wait_for http://localhost:8788/health; wait_for http://localhost:8791/health; wait_for http://localhost:8792/health
+SIM_PID="$LAST_PID"
+# A manufacturer reads the whole board before it listens (resume), and on a live chain its first read fetches every log since the
+# deployment block, 1,000 blocks per request: 35 s for a 3-day-old contract on Hedera (6 Dec), longer each day. Wait while the
+# process lives (up to about 10 minutes), not a fixed 20 s.
+wait_for_any http://localhost:8788/health 2400 "$VERIFIER_PID"; wait_for_any http://localhost:8791/health 2400 "$MILL_PID"; wait_for_any http://localhost:8792/health 2400 "$SIM_PID"
 
 HOMES="$LOG_DIR/kit-homes"
 start d1-naive PCBX_AGENT_KEY="$PCBX_KEY_D1" PCBX_KIT_HOME="$HOMES/d1" node agents/designers/src/main.ts --strategy naive
