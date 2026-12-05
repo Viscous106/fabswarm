@@ -238,6 +238,9 @@ export function escrowBoard(board: JobBoardPort, escrow: EvmEscrow): JobBoardPor
             const job = await target.getJob(p.jobId);
             ref = job.prints.find((x) => x.type === "PrintStarted" && x.manufacturer.toLowerCase() === p.manufacturer.toLowerCase())?.ref;
           }
+          // A print paid another way (x402: a Hedera transaction id or a bearer payload, never a 0x hash) has no lock: PrintDone
+          // stands and there is nothing to mark. A 0x chain transaction that is not a lock is a real error.
+          if (ref && !/^0x[0-9a-fA-F]{64}$/.test(ref)) return r;
           const lock = ref ? await escrow.lockOf(ref) : null;
           if (!lock) throw new ChainError("NO_LOCK", 409, { message: `job ${p.jobId}: no escrow lock found for the print payment ${ref ?? "(none)"}` });
           if (lock.payee === p.manufacturer.toLowerCase()) await escrow.markDelivered(lock.lockId, p.photoHash, p.manufacturer);
