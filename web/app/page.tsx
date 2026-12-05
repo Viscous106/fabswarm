@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { ChapterArt, HeroArt } from "../components/Art.tsx";
+import { HeroArt } from "../components/Art.tsx";
 import { SimulatedBadge } from "../components/Badge.tsx";
 import { ApiDown, Empty } from "../components/Empty.tsx";
 import { Hbar } from "../components/Hbar.tsx";
 import { Icon } from "../components/Icons.tsx";
 import { PartyName } from "../components/PartyName.tsx";
 import { StateChip } from "../components/StateChip.tsx";
+import { Workflow, type Contract } from "../components/Workflow.tsx";
 import type { BoardRow } from "../lib/board.ts";
 import { formatUtc, formatUtcShort } from "../lib/format.ts";
 import { config, guard, loaders } from "../lib/server.ts";
@@ -17,6 +18,21 @@ const TEAM = [
   { name: "Shreyansh Malviya", initials: "SM", role: "Hardware and the mill: the machine that turns a paid job into a real board." },
   { name: "Yash Virulkar", initials: "YV", role: "The market: job board, verifier, agent kit and the quote check." },
 ] as const;
+
+// The three contracts, from the same env vars the services read, linked on the explorer when it is HashScan.
+function contractsFromEnv(): Contract[] {
+  const template = config.explorer.template ?? "";
+  const base = template.includes("/transaction/{tx}") ? template.slice(0, template.indexOf("/transaction/{tx}")) : null;
+  const list: [string, string | undefined][] = [
+    ["JobBoard", process.env.PCBX_JOBBOARD_ADDRESS],
+    ["PrintEscrow", process.env.PCBX_ESCROW_ADDRESS],
+    ["Ratings", process.env.PCBX_RATINGS_ADDRESS],
+  ];
+  return list.flatMap(([name, raw]) => {
+    const address = raw?.trim();
+    return address ? [{ name, address, href: base ? `${base}/contract/${address}` : null }] : [];
+  });
+}
 
 function JobCard({ row, i }: { row: BoardRow; i: number }) {
   const j = row.job;
@@ -90,9 +106,11 @@ export default async function HomePage() {
   const r = await guard(() => loaders.loadBoard());
   const board = r.down ? null : r.value;
   const rows = board?.rows ?? [];
-  const refusal = board?.latestRefusal ?? null;
   const refusedTotal = rows.reduce((n, row) => n + row.quotes.refused, 0);
   const printed = rows.filter((row) => row.job.state === "Done").length;
+  // the newest finished job is the live example of every workflow step
+  const liveJob = rows.filter((row) => row.job.state === "Done").reduce<number | null>((m, row) => (m === null || row.job.jobId > m ? row.job.jobId : m), null);
+  const contracts = contractsFromEnv();
 
   return (
     <>
@@ -137,83 +155,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section id="story" aria-labelledby="story-h">
-        <div className="wrap section-head reveal">
-          <p className="eyebrow">How it works</p>
-          <h2 id="story-h">From a netlist to a milled board</h2>
-        </div>
-        <div className="chapters">
-          <article className="chapter">
-            <div className="wrap chapter-grid reveal">
-              <div className="chapter-num" aria-hidden="true">
-                01
-              </div>
-              <div>
-                <h3>Design it</h3>
-                <p>
-                  A client agent posts the parts and nets with a bounty. Designer agents commit to a layout before the deadline, reveal it after, and pay a small
-                  fee for the official check. The verifier runs the same KiCad rules on every board.
-                </p>
-                <a className="mini-cta" href="#jobs">
-                  See the jobs <Icon name="arrow" />
-                </a>
-              </div>
-              <div className="chapter-art">
-                <ChapterArt step={1} />
-              </div>
-            </div>
-          </article>
-          <article className="chapter">
-            <div className="wrap chapter-grid reveal">
-              <div className="chapter-num" aria-hidden="true">
-                02
-              </div>
-              <div>
-                <h3>Check it</h3>
-                <p>
-                  Each manufacturer quotes from the rate card it publishes. The client agent multiplies that card by the measured board itself and refuses any quote
-                  that does not match, even the cheapest one.
-                </p>
-                {refusal ? (
-                  <p className="chapter-proof">
-                    <Icon name="ban" />
-                    <span>
-                      Latest, job {refusal.jobId}: <PartyName party={refusal.manufacturer} /> quoted <Hbar tinybars={refusal.quoted} strike />, its own card says{" "}
-                      <Hbar tinybars={refusal.expected} />. Refused, nothing paid.
-                    </span>
-                  </p>
-                ) : null}
-                <Link className="mini-cta" href={refusal ? `/jobs/${refusal.jobId}#quotes` : "/flow"}>
-                  {refusal ? "See the receipts" : "See the money flow"} <Icon name="arrow" />
-                </Link>
-              </div>
-              <div className="chapter-art">
-                <ChapterArt step={2} />
-              </div>
-            </div>
-          </article>
-          <article className="chapter">
-            <div className="wrap chapter-grid reveal">
-              <div className="chapter-num" aria-hidden="true">
-                03
-              </div>
-              <div>
-                <h3>Make it</h3>
-                <p>
-                  The honest manufacturer is paid and mills the winning board. Every payment, from the bounty to the print, stays on the record with who paid whom
-                  and why.
-                </p>
-                <Link className="mini-cta" href="/flow">
-                  Follow the money <Icon name="arrow" />
-                </Link>
-              </div>
-              <div className="chapter-art">
-                <ChapterArt step={3} />
-              </div>
-            </div>
-          </article>
-        </div>
-      </section>
+      <Workflow liveJob={liveJob} contracts={contracts} />
 
       <section id="jobs" className="section" aria-labelledby="jobs-h">
         <div className="wrap">

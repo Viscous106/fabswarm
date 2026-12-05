@@ -576,6 +576,158 @@ pre.mono {
   }
 }
 
+/* ---------- Workflow guide on the home page (components/Workflow.tsx) ---------- */
+.wf-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wf-steps .chapter:nth-child(odd) {
+  background: var(--color-muted);
+}
+.wf-steps .chapter:nth-child(even) {
+  background: var(--color-tint);
+}
+.wf-steps .chapter-grid {
+  align-items: start;
+}
+.wf-body > * + * {
+  margin-top: var(--space-3);
+}
+.wf-setup {
+  margin-bottom: var(--space-6);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.wf-setup h3 {
+  margin: 0 0 var(--space-3);
+}
+.wf-setup__list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding-left: 1.4em;
+}
+.wf-setup__list li > span {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+.wf-rail {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-5);
+  padding: 0;
+}
+.wf-rail a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4) 0 var(--space-2);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-weight: 700;
+  text-decoration: none;
+}
+.wf-rail a:hover {
+  border-color: var(--color-primary);
+}
+.wf-rail__n {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-primary-strong);
+  color: #fff;
+  font-size: 0.9rem;
+}
+.wf-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.wf-who__chip {
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-foreground);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.wf-run code {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-control-border);
+}
+.wf-run__label,
+.wf-chain__label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wf-chain {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: 0.97rem;
+}
+.wf-chain--tx {
+  background: var(--color-info-bg);
+  border-left: 5px solid var(--color-accent);
+}
+.wf-chain--tx .wf-chain__label {
+  color: var(--color-accent-strong);
+}
+.wf-chain--signed {
+  background: var(--color-surface);
+  border-left: 5px solid var(--color-control-border);
+}
+.wf-shot {
+  margin: var(--space-4) 0 0;
+}
+.wf-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--color-foreground);
+  box-shadow: 6px 6px 0 var(--color-tint-deep);
+  background: #fff;
+}
+.wf-shot a:hover img {
+  border-color: var(--color-accent);
+}
+.wf-shot figcaption {
+  margin-top: var(--space-2);
+  font-size: 0.92rem;
+  color: var(--color-text-soft);
+}
+.wf-foot {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-6);
+}
+.wf-contracts {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+}
+
 /* ---------- Job cards (the theme's class cards) ---------- */
 .job-grid {
   display: grid;
@@ -3047,4 +3199,8 @@ li[id] {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
+}
+.wf-run__note {
+  color: var(--color-text-soft);
+  font-size: 0.95rem;
 }

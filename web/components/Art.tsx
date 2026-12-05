@@ -71,44 +71,6 @@ export function HeroArt() {
   );
 }
 
-export function ChapterArt({ step }: { step: 1 | 2 | 3 }) {
-  if (step === 1) {
-    return (
-      <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-        <rect x="14" y="30" width="92" height="66" rx="10" fill="#EA580C" />
-        <path d="M30 50h22l10 10h28M30 80h30l8-8" fill="none" stroke="#FDBA74" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="30" cy="50" r="6" fill="#FFF7ED" />
-        <circle cx="90" cy="60" r="6" fill="#FFF7ED" />
-        <circle cx="30" cy="80" r="6" fill="#FFF7ED" />
-        <path d="M78 20l14 14M70 12c6-4 14-2 18 4" fill="none" stroke="#2563EB" strokeWidth="4" strokeLinecap="round" />
-        <path d="M18 106h84" stroke="#0F172A" strokeWidth="5" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (step === 2) {
-    return (
-      <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-        <path d="M28 12h64v94l-10-7-11 7-11-7-11 7-11-7-10 7z" fill="#0F172A" />
-        <path d="M40 32h40M40 46h40M40 60h24" stroke="#FDBA74" strokeWidth="5" strokeLinecap="round" />
-        <circle cx="80" cy="80" r="20" fill="#EA580C" />
-        <path d="m71 80 6 6 12-12" fill="none" stroke="#FFF7ED" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M14 30c-4 6-4 14 0 20" fill="none" stroke="#2563EB" strokeWidth="4" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-      <rect x="44" y="6" width="32" height="44" rx="8" fill="#0F172A" />
-      <rect x="50" y="50" width="20" height="10" rx="3" fill="#334155" />
-      <path d="M54 60h12l-6 18z" fill="#C2410C" />
-      <path d="M40 74c-4-3-8-3-12 0M80 74c4-3 8-3 12 0" fill="none" stroke="#2563EB" strokeWidth="4" strokeLinecap="round" />
-      <rect x="16" y="82" width="88" height="20" rx="6" fill="#EA580C" />
-      <path d="M28 92h18M74 92h18" stroke="#FDBA74" strokeWidth="4" strokeLinecap="round" />
-      <path d="M10 110h100" stroke="#0F172A" strokeWidth="6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 // The empty-state drawing: an unrouted board waiting for a design.
 export function EmptyArt() {
   return (
