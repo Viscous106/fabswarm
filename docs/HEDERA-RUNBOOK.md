@@ -268,3 +268,85 @@ stack was restarted on the kept database (the registry already held the new card
 Same evening, the `pcbx` to `fabswarm` rename landed (package names `@fabswarm/*`, default root `fabswarm.eth`) while the stack
 was running: the website's dev server failed to resolve `@fabswarm/adapter-ens` until `pnpm install` relinked the workspace. After a
 rename or any `package.json` change: stop the stack, `pnpm install`, start again. Do not run `pnpm install` under a running stack.
+
+## Third run (6 Dec 2026): x402 on Hedera
+
+Same JobBoard `0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d` (chain 296, start block 43872549), the hosted keys, run from Yash's
+machine (Docker, the `fabswarm-pipeline:dev` image). The verification fees and the print are **x402**: each payer signs a Hedera
+transfer, the seller settles it through the public facilitator `https://x402.org/facilitator` (fee payer `0.0.9185802`), nothing
+is mocked. The bounty and the award stay contract calls. All times below are UTC (5 Dec 19:56 UTC = 6 Dec 01:26 IST).
+
+```sh
+node --env-file=.env.local scripts/src/hedera-complete.ts --check        # every actor a complete ECDSA account
+LIVE_PAYEE_EVM=<the verifier actor> node --env-file=.env.local packages/adapter-x402/scripts/live-smoke.ts
+( set -a; . ./.env.hedera; set +a; PCBX_PAYMENTS=x402 PCBX_X402_FEE_PAYERS=0.0.9185802 \
+  PCBX_EXPLORER_TX_URL='https://hashscan.io/testnet/transaction/{tx}' make demo-external )
+make autopilot-chain                                                      # second terminal, once the agents are warm (see failure 4)
+```
+
+### Step 1: one x402 payment, alone (`live-smoke.ts`): PASS
+
+d1 (`0.0.11711129`) paid the verifier actor (`0.0.11711134`) 100000 tinybars. The 402, the signature, settlement through the
+facilitator in 2.1 s, a replay of the same payload answered from the claim store (the handler ran once, nothing charged twice),
+and the mirror node showing `SUCCESS` with exactly +100000 / -100000. Transaction `0.0.9185802@1796499159.875350948`:
+<https://hashscan.io/testnet/transaction/1796499167.733195768>. (The script's default payee is an old hosted-demo address; set
+`LIVE_PAYEE_EVM` to an actor of your own key set.)
+
+### Step 2: the whole market with x402 (job 7): PASS
+
+| Step | Transaction |
+| --- | --- |
+| job 7 posted, 3 HBAR bounty into the contract | [`0xa291294b…381824`](https://hashscan.io/testnet/transaction/0xa291294b6341cb6efe621dea3b39898695bc27e08266a7f0ae6db48e97381824) |
+| commit d3 / d2 / d1 | [`0xed288900…234270`](https://hashscan.io/testnet/transaction/0xed28890029cbd3a17f0b02dd2eb18039268a025671b2859f5913b71dd4234270), [`0x22e73c0f…6143ba`](https://hashscan.io/testnet/transaction/0x22e73c0fdfc5ae163081988c58c92f75947f5a2cfaa0d2a4c30f711c516143ba), [`0xb1db813a…4da6c1`](https://hashscan.io/testnet/transaction/0xb1db813a9f39db740fab11385cb7c9cee169fa7861530d4b254bf77a087fa6c1) |
+| reveal d1 / d3 / d2 | [`0xbe87ea41…94ff7a3`](https://hashscan.io/testnet/transaction/0xbe87ea41171dc31afe9f7ebf73dc7472c3667161159b01814f295b40d94ff7a3), [`0x3282f59f…7dcc50`](https://hashscan.io/testnet/transaction/0x3282f59f6a3ac0dbd45195dc6a000be5b26d70c7972ac92fa76e89eefb7dcc50), [`0x5e4cdebd…2bfcd8`](https://hashscan.io/testnet/transaction/0x5e4cdebd294bc3611371ff240f7a7d6f389ff81e31882810cc063cd01a2bfcd8) |
+| **x402 verification fee** d2 / d3 / d1 → verifier, 0.1 HBAR each | [`0.0.9185802@1796501202.632673436`](https://hashscan.io/testnet/transaction/1796501219.773590436), [`0.0.9185802@1796501203.209447140`](https://hashscan.io/testnet/transaction/1796501227.149177650), [`0.0.9185802@1796501205.932669459`](https://hashscan.io/testnet/transaction/1796501231.928641220) |
+| score d2 (pass, 201 mm2) / d3 (pass, 201) / d1 (pass, 522) | [`0xa4cbe01a…5e784b`](https://hashscan.io/testnet/transaction/0xa4cbe01af2f924d86f1e5d3670d46b94a6dbac77a96763931a7e208c6d5e784b), [`0xcf2ae837…e41649`](https://hashscan.io/testnet/transaction/0xcf2ae837cbf82715fc23940a97eb714849b2c89b8bc2de6d62fdc2d814e41649), [`0xc7c73958…ad997`](https://hashscan.io/testnet/transaction/0xc7c73958f0f6144e33480db9301c96c5d52831bba3e82419cc540a20956ad997) |
+| finalize: winner d3 `0x487e10ed…`, 3 HBAR award (after one `TOO_EARLY` retry) | [`0xf0159bba…c00aa3c`](https://hashscan.io/testnet/transaction/0xf0159bba6ac20a079a877c4b14f82b0ee052c8d3b20fe9b3e28aa8248c00aa3c) |
+| quotes: mill 0.69638 HBAR, recomputed 0.69638 → OK; sim 0.56 against 0.4 → **REFUSED (AMOUNT)**, nothing paid | signed quote logs (API events 64, 65) |
+| **x402 print payment** client `0.0.11711127` → mill `0.0.11711136`, 0.69638 HBAR, settled before the print | [`0.0.9185802@1796501317.877334868`](https://hashscan.io/testnet/transaction/1796501326.933494104) |
+| PrintStarted (carries the x402 payment id) | [`0xb96770ad…e9f8bd6`](https://hashscan.io/testnet/transaction/0xb96770ad68df0c8321d32bf28268be0ca0c50dc7c728b14ba33b7b104e9f8bd6) |
+| PrintDone (**simulated print**: no machine connected) | [`0xf9e1aea4…fb9b7`](https://hashscan.io/testnet/transaction/0xf9e1aea439fdd8e7288af17a798f69bcf80599f90998d970f8f5d7c9fc0fb9b7) |
+
+Each x402 transaction id above was read back from the mirror node: result `SUCCESS`, the payer debited and the payee credited exactly
+the quoted amount. From post to print done: 3 min 37 s.
+
+### What failed first, and the fixes (each with a test, in the order met)
+
+1. **The API indexer got the IP banned by the public relay.** The kept database was ~68,000 blocks behind (the contract is three
+   days old). The indexer read every block with its transactions (to find native memo payments), 8 at a time, with no pause between
+   polls: Hashio's Cloudflare answered `429` with `error code: 1015` (`retry-after: 48`) to every method, `/health` hung behind the
+   retries and the catch-up stopped. With x402 no payment is a memo transfer, so under `PCBX_PAYMENTS=x402` the indexer now reads only
+   the blocks that hold a board log (for their timestamps) and polls 1,000 blocks per `eth_getLogs` (the relay's cap) instead of 200.
+   Catch-up went from ~20 blocks/s (then a stall) to ~1,000 blocks/s, with no 429.
+2. **Every board read re-read the chain from the deployment block.** `JsonRpcEventSource.logs` (behind every `getJob` and
+   `listJobs` of every agent) fetched all logs since the start block on every call: 105 `eth_getLogs`, 35 s, for this contract. On
+   2-3 Dec the contract was hours old, so nobody noticed. The mill and the sim read the whole board before they listen (resume) and
+   missed `demo.sh`'s fixed 20 s health wait. Now the source caches the blocks it has read (Hedera blocks are final) and re-reads only
+   the last 20 below the head (the relay's log index trails it): a warm read is 3 requests in 1.2 s. The first read of each process
+   is still a full one, so `demo.sh` waits for the verifier and the manufacturers while their process lives (up to ~10 minutes),
+   not 20 s.
+3. **Job 5: the designers refused the verifier's 402 with `PAY_TO`** (`payTo 0x75d5… is not the expected payee 0x75d5…`). x402 pays
+   Hedera account ids; the buyer refuses any `payTo` that is not `0.0.x`. `eth.fabswarm.hedera-account` held the EVM addresses,
+   because `pnpm seed` (run by every `make demo-external`) wrote them and overwrote any hand-set account id. Nobody could pay for
+   verification, `finalize` reverted `NO_PASS`. Under `PCBX_PAYMENTS=x402` the seed now publishes each payee's `0.0.x` from the
+   mirror node (verifier `0.0.11711134`, mill `0.0.11711136`, sim `0.0.11711137`). Job 5: posted
+   [`0x955e746e…0d46fd`](https://hashscan.io/testnet/transaction/0x955e746e3194cf9133e5c9f41c48a0360f5d804435989f616e805c18de0d46fd),
+   3 commits, 3 reveals, no score.
+4. **Job 6: posted into a cold stack.** Started right after "stack is up", while all six agents did their first full board read at
+   once; the designers' first poll came at 20:03:22, after the commit deadline (20:03:07). Nothing was wrong in the code; with warm
+   agents the designers committed 15-25 s after the post. **Wait a minute or two after "stack is up" before `make autopilot-chain`**
+   (or until each designer has logged a poll). Job 6: posted
+   [`0x6f59c582…ef2b8b`](https://hashscan.io/testnet/transaction/0x6f59c5827246dc9615420347d03b573ff5e20c426b3e9882cf387d723cef2b8b),
+   no commits.
+
+**Open after this run:** the 3 HBAR bounties of jobs 5 and 6 are still held by the contract (state `Scoring`, no pass). The client gets
+them back with `refund(5)` and `refund(6)` (anyone may call; "refund" in the control panel at <http://localhost:3000/control>). Also on
+this contract, from another run on 5 Dec 18:19 UTC: job 4 (posted, no commits, refunded) and the refund of job 1.
+
+### x402 had already settled once, unrecorded (3 Dec)
+
+The claim stores kept in the main checkout's `data/` show an earlier x402 cycle on this contract (3 Dec, about 15:10 IST), with the
+payee records set to account ids by hand at the time: job 2's and job 3's verification fees (0.1 HBAR each to `0.0.11711134`) and
+job 3's print, client → mill 0.69638 HBAR, `0.0.9185802@1796290903.836272447`, `SUCCESS` on the mirror node:
+<https://hashscan.io/testnet/transaction/1796290912.730747852>. It was never written down, and a later seed reverted the records, which
+is failure 3 above.

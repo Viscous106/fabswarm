@@ -39,13 +39,18 @@ Owners (from `CLAUDE.md`): **Yash = market software** (this page), **Shreyansh =
    - ENSv2 beta contracts get redeployed: re-check docs.ens.domains/learn/deployments before the demo.
    - An earlier offline adapter written overnight (MOCK-resolver tests, incremental log cache with reorg handling) is archived at
      `rough/adapter-ens-offline` (local, not committed); take pieces from it only if the live adapter needs them.
-3. **x402 on Hedera (issue #11).** `packages/adapter-x402` has the seller middleware, the buyer, the claim stores and a mock
-   facilitator, all unwired. Its README has the exact **wiring checklist** (about seven changes in `verifyQuote.ts`, `ports.ts`,
+3. **x402 on Hedera (issue #11). DONE live on 6 Dec 2026:** job 7 on the JobBoard `0x3a55a7cc…e523d` paid three verification fees and
+   the print (0.69638 HBAR, `0.0.9185802@1796501317.877334868`) through `https://x402.org/facilitator`, each `SUCCESS` on the mirror
+   node; see "Third run" in [`HEDERA-RUNBOOK.md`](HEDERA-RUNBOOK.md) for every link and the four failures fixed on the way (relay ban,
+   board reads from the deployment block, payee records as EVM addresses, a cold stack). Run it with `PCBX_PAYMENTS=x402
+   PCBX_X402_FEE_PAYERS=0.0.9185802 make demo-external`. The original plan, kept for the record: `packages/adapter-x402` had the seller
+   middleware, the buyer, the claim stores and a mock facilitator, then unwired. Its README has the exact **wiring checklist** (about seven changes in `verifyQuote.ts`, `ports.ts`,
    `paid.ts`, the manufacturer and verifier apps), and it explains why slow side effects (a Gerber export up to 120 s, a
    verifier pipeline up to 180 s) do not fit the ~120 s window of a signed payload, with a recommended option per service.
    Do this last: it changes the money path of both services.
-   - UNVERIFIED LIVE: the real facilitator's responses (duplicate settle, alias policy, rate limits), real consensus
-     acceptance of the signed transaction, the fee payer.
+   - VERIFIED LIVE (6 Dec): the facilitator's verify and settle, consensus acceptance of the signed transfer, the fee payer
+     `0.0.9185802`, the seller's replay of a used payload from its claim store (no second charge).
+   - STILL UNVERIFIED LIVE: a duplicate settle answered by the facilitator, its alias policy on a hollow account, its rate limits.
 4. **Keep it alive through judging (issue #21).** Persistent databases per contract (external mode does this), the verifier's
    state file, `/health` monitoring, funded accounts, tunnels; the control panel and the phase-1 API have **no authentication**
    and must stay on localhost.
