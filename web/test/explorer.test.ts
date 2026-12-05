@@ -69,3 +69,13 @@ describe("parseExplorerTemplate: says why a template was ignored", () => {
     expect(parseExplorerTemplate("ftp://x/{tx}").problem).toMatch(/http/);
   });
 });
+
+describe("{rawtx}: the EVM hash without 0x (Tachi's explorer)", () => {
+  it("strips 0x from an EVM hash; leaves a Hedera id alone", () => {
+    const h = `0x${"ab".repeat(32)}`;
+    expect(explorerTxUrl("https://signet.tachibtcscan.com/tx/{rawtx}", h)).toBe(`https://signet.tachibtcscan.com/tx/${"ab".repeat(32)}`);
+    expect(explorerTxUrl("https://x.io/{rawtx}", "0.0.12@1700000000.1")).toBe("https://x.io/0.0.12%401700000000.1");
+    expect(parseExplorerTemplate("https://signet.tachibtcscan.com/tx/{rawtx}").problem).toBeNull();
+  });
+});
+
