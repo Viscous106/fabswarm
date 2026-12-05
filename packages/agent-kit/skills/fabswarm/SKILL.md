@@ -5,7 +5,7 @@ description: Use when the user wants a printed circuit board designed, bid on or
 
 # fabswarm: an open PCB market for agents
 
-Use the `fabswarm` MCP tools (12). **Never pay an unverified quote.**
+Use the `fabswarm` MCP tools (14). **Never pay an unverified quote.**
 
 ## Tools
 
@@ -17,9 +17,10 @@ Client tools (you want a board made):
 | `budget_status` | none | Limits, spent today, per job |
 | `post_job` | `draft`, `bountyHbar`, `durations {commitMin, revealMin, scoreMin}` | `jobId`, tx reference, rules used |
 | `job_status` | `jobId` | State, submissions, scores, winner |
-| `get_quotes` | `jobId` | Per manufacturer: amount, expected, verdict, reasons |
+| `get_quotes` | `jobId` | Per manufacturer: amount, expected, verdict, reasons, on-chain `rating {average, count}`, `effectiveAmount` |
 | `pay_and_print` | `jobId`, `manufacturer` | Payment reference, print status link |
 | `print_status` | `jobId` | `PrintStarted` / `PrintDone`, photo |
+| `rate_job` | `jobId`, `manufacturer`, `manufacturerScore`, `designerScore` (1..5) | Rating tx per role, or the refusal code |
 
 Designer tools (you want to win a bounty):
 
@@ -42,8 +43,13 @@ Designer tools (you want to win a bounty):
 4. `get_quotes`. Read every verdict. Failed verdicts are signed and logged; show them to the human. A quote that is
    the cheapest but failed (reason `AMOUNT`) is a manufacturer charging more than its own published rate card.
    `verdict.issues`: a `reject` means it cannot make this order (`RULES`); an `extra` is a surcharge in the price.
+   `rating` is the manufacturer's on-chain record from earlier clients (`average: null` = not rated yet, neutral) and
+   `effectiveAmount` the price weighed by it (at most 10% either way): among verified quotes pick the lowest
+   `effectiveAmount`. A rating never makes a failed verdict acceptable; you still pay the quoted amount.
 5. `pay_and_print` only for a manufacturer whose verdict is ok. It re-verifies a fresh quote, checks the budget, pays once.
 6. `print_status` to follow the print.
+7. `rate_job` when the print is done (or clearly failed): 1..5 for the manufacturer that printed and for the winning
+   designer, on chain, once per job. Only the job's client can rate. Rate honestly.
 
 ## Designer workflow
 

@@ -15,16 +15,20 @@
 //   PCBX_ALLOW_MAINNET     Hedera mainnet (chain 295) is refused unless this is `1` (real HBAR moves there).
 //   PCBX_ESCROW_ADDRESS    optional: a PrintEscrow next to the board. Prints are then LOCKED (escrow.ts): the manufacturer verifies the
 //                          lock, PrintDone marks it delivered, the client releases (or anyone after the review window).
+//   PCBX_RATINGS_ADDRESS   optional: the Ratings contract next to the board (scripts/src/ratings-deploy.ts). When set, the ports
+//                          carry `ratings` (read scores, and rate as this actor); it must have code on the chain.
 //
 // Anything wrong is refused with a ChainConfigError that names the variable (or `key`). Neither the key nor the RPC URL
 // (hosted endpoints carry an API key in their path) is ever put into an error message.
-import type { Address, JobBoardPort, PaymentsPort, PaymentVerifierPort } from "@fabswarm/core";
+import type { Address, JobBoardPort, PaymentsPort, PaymentVerifierPort, RatingsPort } from "@fabswarm/core";
 import { createPublicClient, http, isAddress, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { makeClients } from "./clients.ts";
 import { ChainError } from "./errors.ts";
 import { EvmJobBoard } from "./jobBoard.ts";
 import { ChainPayments, ChainPaymentVerifier } from "./payments.ts";
 import { ESCROW_VARIABLE, EscrowPayments, EscrowPaymentVerifier, EvmEscrow, escrowBoard } from "./escrow.ts";
+import { EvmRatings, RATINGS_VARIABLE } from "./ratings.ts";
 import { HEDERA_UNITS, LOCAL_DEV_CHAIN_IDS, SCALED_UNITS, UnitsMismatchError, checkUnitsForChain, unitsByName, type Units } from "./units.ts";
 
 // A setting that is missing or wrong. `variable` is the environment variable, or "key" for the private key.
@@ -80,6 +84,7 @@ export interface ChainPorts {
   // board's markDone also marks the lock delivered, and the client releases with escrow.release after PrintDone.
   escrow?: EvmEscrow;
   address: Address; // the actor's address (lower case), derived from the key
+  ratings?: RatingsPort; // with PCBX_RATINGS_ADDRESS: the Ratings contract, signed with this actor's key
 }
 
 export type ChainEnv = Readonly<Record<string, string | undefined>>;
@@ -143,6 +148,17 @@ export async function chainPortsFromEnv(env: ChainEnv, opts: { key: Hex }): Prom
   if (!code || code === "0x") throw new ChainConfigError("PCBX_JOBBOARD_ADDRESS", `no contract code at that address on chain ${chainId}`);
 
   const fromBlock = resolveStartBlock(chainId, configuredStart);
+  const ratingsAddress = env[RATINGS_VARIABLE]?.trim();
+  if (ratingsAddress) {
+    if (!isAddress(ratingsAddress, { strict: false })) throw new ChainConfigError(RATINGS_VARIABLE, "is not an address (0x followed by 40 hex digits)");
+    let rcode: Hex | undefined;
+    try {
+      rcode = await probe.getCode({ address: ratingsAddress });
+    } catch {
+      throw new ChainConfigError("PCBX_CHAIN_RPC_URL", "the node did not answer eth_getCode");
+    }
+    if (!rcode || rcode === "0x") throw new ChainConfigError(RATINGS_VARIABLE, `no contract code at that address on chain ${chainId}`);
+  }
 
   const address = account.address.toLowerCase() as Address;
   const network = `chain:${chainId}`;
@@ -153,7 +169,7 @@ export async function chainPortsFromEnv(env: ChainEnv, opts: { key: Hex }): Prom
   const escrowAt = env[ESCROW_VARIABLE]?.trim();
   let escrow: EvmEscrow | undefined;
   if (escrowAt) {
-    if (!isAddress(escrowAt)) throw new ChainConfigError(ESCROW_VARIABLE, "must be the PrintEscrow contract's 0x address");
+    if (!isAddress(escrowAt, { strict: false })) throw new ChainConfigError(ESCROW_VARIABLE, "must be the PrintEscrow contract's 0x address");
     let escrowCode: Hex | undefined;
     try {
       escrowCode = await probe.getCode({ address: escrowAt as Hex });
@@ -173,6 +189,7 @@ export async function chainPortsFromEnv(env: ChainEnv, opts: { key: Hex }): Prom
     asset: [HEDERA_UNITS, SCALED_UNITS].some((u) => u.rpcPerUnit === units.rpcPerUnit && u.contractPerUnit === units.contractPerUnit) ? "HBAR" : "ETH",
     units,
     address,
+    ...(ratingsAddress ? { ratings: new EvmRatings({ clients: makeClients({ rpcUrl, chainId, transport, accounts: [account] }), address: ratingsAddress.toLowerCase() as Address }) } : {}),
   };
 }
 

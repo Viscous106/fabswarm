@@ -4,8 +4,8 @@
 // the manufacturer again, then re-reads everything verifyQuote needs from the API and the registry NOW, and pays only a
 // quote that verifies, within budget. The API and the manufacturer are untrusted; the registry is the root of trust.
 import {
-  canonicalBytes, hashBytes, hashJson, mergeRules, orderOf, quoteLogDigest, RateCard, Draft, Rules, verifyQuote,
-  type Hex, type JobView, type PaymentRequirements, type QuoteLogEntry, type QuoteRequirements, type QuoteVerdict,
+  canonicalBytes, effectivePrice, hashBytes, hashJson, mergeRules, orderOf, quoteLogDigest, ratingAverage, RateCard, Draft, Rules, verifyQuote,
+  type Address, type Hex, type JobView, type PaymentRequirements, type RatingScore, type QuoteLogEntry, type QuoteRequirements, type QuoteVerdict,
 } from "@fabswarm/core";
 import { assetOf, DEFAULT_NETWORK, fetchOf, lowerAddress, networkOf, nowOf, type KitCtx } from "./ctx.ts";
 import { jobFingerprint, paidKey, pendingBountyKey } from "./budget.ts";
@@ -132,6 +132,27 @@ export interface QuoteEntry {
   error?: string;
   logTx?: string; // the signed QuoteLog's event reference
   logError?: string;
+  // getQuotes always sets the two fields below (optional only so entries built elsewhere, e.g. the website's, still type-check).
+  // On-chain reputation (ctx.ratings): the bounty-weighted average (null = nobody rated it yet, counted as neutral 3) and how
+  // many jobs rated it. null when the kit has no ratings contract, or its address or score could not be read (ratingError).
+  rating?: { average: number | null; count: number } | null;
+  ratingError?: string;
+  // The amount the quotes are compared by: the quote weighed by the rating (core effectivePrice, at most 10% either way). The
+  // client still PAYS `amount`. Equal to amount without a rating; null when there is no quote.
+  effectiveAmount?: number | null;
+}
+
+// A manufacturer's on-chain record, read from ctx.ratings for the address its registry name points at.
+export async function manufacturerRating(ctx: KitCtx, manufacturer: string): Promise<{ rating: QuoteEntry["rating"]; score: RatingScore | null; ratingError?: string }> {
+  if (!ctx.ratings) return { rating: null, score: null };
+  try {
+    const subject = await ctx.ports.registry.getAddress(manufacturer);
+    if (!subject) return { rating: null, score: null, ratingError: `${manufacturer} has no address in the registry` };
+    const score = await ctx.ratings.scoreOf(subject.toLowerCase() as Address, "manufacturer");
+    return { rating: { average: ratingAverage(score), count: score.count }, score };
+  } catch (e) {
+    return { rating: null, score: null, ratingError: `rating not read: ${errMsg(e)}` };
+  }
 }
 
 function winnerOf(job: JobView): { layoutHash: Hex; reportHash: Hex } {
@@ -205,9 +226,14 @@ export async function getQuotes(ctx: KitCtx, jobId: number): Promise<QuoteEntry[
     let entry: QuoteEntry;
     try {
       const { req, verdict } = await freshQuote(ctx, jobId, manufacturer);
-      entry = { manufacturer, amount: typeof req.amount === "string" ? req.amount : null, req, verdict };
+      const amount = typeof req.amount === "string" ? req.amount : null;
+      const r = await manufacturerRating(ctx, manufacturer);
+      entry = {
+        manufacturer, amount, req, verdict, rating: r.rating, ...(r.ratingError ? { ratingError: r.ratingError } : {}),
+        effectiveAmount: amount === null || !Number.isFinite(Number(amount)) ? null : effectivePrice(Number(amount), r.score),
+      };
     } catch (e) {
-      out.push({ manufacturer, amount: null, req: null, verdict: null, error: errMsg(e) });
+      out.push({ manufacturer, amount: null, req: null, verdict: null, error: errMsg(e), rating: null, effectiveAmount: null });
       continue;
     }
     try {

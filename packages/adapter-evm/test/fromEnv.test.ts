@@ -7,6 +7,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { chainPortsFromEnv, ChainConfigError } from "../src/fromEnv.ts";
 import { NATIVE_UNITS } from "../src/units.ts";
+import { ratingsDeployData } from "../src/ratings.ts";
 import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, testClients, type Anvil } from "../src/testing.ts";
 
 const [owner, client, designer, verifier] = ANVIL_KEYS.map((k) => privateKeyToAccount(k));
@@ -134,6 +135,18 @@ describe("chainPortsFromEnv: refuses a bad setup loudly", () => {
     for (const a of ["0x1234", "board", "0x" + "g".repeat(40)]) {
       const err = await chainPortsFromEnv(env({ PCBX_JOBBOARD_ADDRESS: a }), { key: KEY }).catch((e: unknown) => e);
       expect(err).toMatchObject({ code: "BAD_CONFIG", variable: "PCBX_JOBBOARD_ADDRESS" });
+    }
+  });
+
+  test("PCBX_RATINGS_ADDRESS: unset gives no ratings port; a deployed Ratings gives one that reads; a bad or code-less address is refused by name", async () => {
+    expect((await chainPortsFromEnv(env(), { key: KEY })).ratings).toBeUndefined();
+    const hash = await c.wallet.sendTransaction({ account: owner!, data: ratingsDeployData(board.address), chain: c.wallet.chain });
+    const ratingsAddress = (await c.public.waitForTransactionReceipt({ hash })).contractAddress!;
+    const ports = await chainPortsFromEnv(env({ PCBX_RATINGS_ADDRESS: ratingsAddress }), { key: KEY });
+    expect(await ports.ratings!.scoreOf(PAYEE, "manufacturer")).toEqual({ count: 0, sum: 0, weight: 0n, weightedSum: 0n });
+    for (const bad of ["0x1234", PAYEE]) {
+      const err = await chainPortsFromEnv(env({ PCBX_RATINGS_ADDRESS: bad }), { key: KEY }).catch((e: unknown) => e);
+      expect(err).toMatchObject({ code: "BAD_CONFIG", variable: "PCBX_RATINGS_ADDRESS" });
     }
   });
 

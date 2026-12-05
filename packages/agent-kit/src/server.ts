@@ -1,4 +1,4 @@
-// The MCP server (HLD 11.6): the 7 client tools, the 5 designer tools and register_agent over any MCP transport. Tool results are JSON
+// The MCP server (HLD 11.6): the 8 client tools (rate_job included), the 5 designer tools and register_agent over any MCP transport. Tool results are JSON
 // text; a failing tool returns an MCP error (isError) carrying the message and never takes the server down.
 // Instructions ship in three places: this `instructions` field, AGENTS.md and skills/fabswarm/SKILL.md.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -7,11 +7,12 @@ import { z } from "zod";
 import { budgetStatus, doctor, getQuotes, jobStatus, payAndPrint, postJob, printStatus } from "./client.ts";
 import type { KitCtx } from "./ctx.ts";
 import { commitLayout, getJob, listOpenJobs, requestVerification, revealLayout } from "./designer.ts";
+import { rateJob } from "./rate.ts";
 import { registerAgent } from "./register.ts";
 
 export const TOOL_NAMES = [
   "doctor", "budget_status", "post_job", "job_status", "get_quotes", "pay_and_print", "print_status",
-  "list_open_jobs", "get_job", "commit_layout", "reveal_layout", "request_verification", "register_agent",
+  "list_open_jobs", "get_job", "commit_layout", "reveal_layout", "request_verification", "register_agent", "rate_job",
 ] as const;
 
 export const INSTRUCTIONS = `fabswarm is an open market for printed circuit boards. A client agent posts a job (a netlist draft and a bounty), designer agents compete to lay it out, a verifier scores the layouts, the smallest board that passes DRC wins the bounty, and manufacturers sell a print of the winner.
@@ -22,9 +23,10 @@ CLIENT workflow (you want a board made):
 1. doctor: check the setup first. budget_status: see what you may spend.
 2. post_job { draft, bountyHbar, durations }: the draft uses only footprints from the pinned library, and its "library" field is the registry's eth.fabswarm.library hash (doctor shows it). Its optional "order" is the order form: qty, thickness (hundredths of a mm), copper (oz), finish and mask. Without it: 5 bare boards, 1.6 mm, 1 oz. A manufacturer that does not offer an option will not quote, so ask only for what the human needs.
 3. job_status { jobId } until the state is Finalized (after the score deadline) and there is a winner.
-4. get_quotes { jobId }: every listed manufacturer's quote is recomputed from ITS OWN published rate card and the winner's measured board. Read each verdict: ok, or the reasons it failed; verdict.issues says what the order check found (a "reject" means the manufacturer cannot make this order, an "extra" is a surcharge already in the price). Quotes that fail are signed and logged; show them to the human. The cheapest quote is not the right one if it is unverified.
+4. get_quotes { jobId }: every listed manufacturer's quote is recomputed from ITS OWN published rate card and the winner's measured board. Read each verdict: ok, or the reasons it failed; verdict.issues says what the order check found (a "reject" means the manufacturer cannot make this order, an "extra" is a surcharge already in the price). Quotes that fail are signed and logged; show them to the human. The cheapest quote is not the right one if it is unverified. Each entry also has "rating" (the manufacturer's on-chain record from earlier clients: bounty-weighted average 1..5 and count, average null = not rated yet, counted as neutral 3; null when ratings are not configured) and "effectiveAmount" (the price weighed by that rating, at most 10% either way). Among VERIFIED quotes, pick the lowest effectiveAmount; a rating never makes an unverified quote acceptable. You still pay the quoted amount.
 5. pay_and_print { jobId, manufacturer }: only for a manufacturer whose verdict is ok. It fetches a fresh quote, verifies it again, checks the budget, then pays. It refuses an unverified quote and does not pay.
 6. print_status { jobId } to follow PrintStarted and PrintDone.
+7. rate_job { jobId, manufacturer, manufacturerScore, designerScore } once the print is done (or clearly failed): scores 1..5, written on chain, once per job, and weighted by the bounty. Only you, the job's client, can rate, and only the manufacturer that started this job's print. Rate honestly: later clients choose by these ratings.
 
 DESIGNER workflow (you want to win a bounty):
 1. list_open_jobs: jobs still in the commit phase.
@@ -110,6 +112,22 @@ export function createServer(ctx: KitCtx): McpServer {
     (a) => respond(() => payAndPrint(ctx, a.jobId, a.manufacturer)),
   );
   server.registerTool("print_status", { description: "Whether the print has started (PrintStarted) or finished (PrintDone), with the photo link.", inputSchema: { jobId }, annotations: read }, (a) => respond(() => printStatus(ctx, a.jobId)));
+  const score = z.number().int().min(1).max(5);
+  server.registerTool(
+    "rate_job",
+    {
+      description:
+        "As the job's client, rate the manufacturer that printed the board and the winning designer on chain (1..5 each, once per job, weighted by the bounty). Only after the job is finalized; the manufacturer must have started this job's print. A refusal carries the contract's error code (ALREADY_RATED, NOT_CLIENT, NOT_FINALIZED, ...) and costs nothing.",
+      inputSchema: {
+        jobId,
+        manufacturer: z.string().min(1).describe("The manufacturer's name, e.g. mill.fabswarm.eth"),
+        manufacturerScore: score.describe("1 (bad) to 5 (excellent): did the print arrive, on time, as quoted?"),
+        designerScore: score.describe("1 (bad) to 5 (excellent): the winning layout"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    (a) => respond(() => rateJob(ctx, a)),
+  );
 
   // ---- designer tools
   server.registerTool("list_open_jobs", { description: "Jobs still in the commit phase.", inputSchema: {}, annotations: read }, () => respond(() => listOpenJobs(ctx)));
