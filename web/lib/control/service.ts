@@ -14,7 +14,7 @@ import { describeOrder } from "../order.ts";
 import { AutopilotBusy, AutopilotRunner, type AutopilotParams, type RunState } from "./autopilot.ts";
 import { countdownText, jobClock } from "./clock.ts";
 import { parsePostForm, type FieldErrors } from "./forms.ts";
-import { authorize, controlsEnabled, checkLocal, type Denial, type HeaderBag } from "./guard.ts";
+import { authorize, controlsEnabled, checkLocal, publicMode, type Denial, type HeaderBag } from "./guard.ts";
 import { buildDraft } from "./presets.ts";
 import { summarizeQuotes } from "./quoteTable.ts";
 import { redact } from "./secrets.ts";
@@ -53,6 +53,20 @@ export type Action =
   | { type: "pay"; jobId: string; manufacturer: string }
   | { type: "autopilotStart"; fields: Record<string, string | undefined> }
   | { type: "autopilotStop" };
+
+// What a visitor of a public site (PCBX_CONTROL_CODE set) cannot do: the autopilot loops posting and paying, and quotes, paying and printing call the
+// manufacturers at the endpoints they published, which are on the team's own machine. Posting, following, finalizing and refunding stay.
+// A public visitor's posts are bounded in what they cost the demo wallet (a transaction fee each) and the agents (a pipeline each): a bounty of at least
+// 0.1 HBAR, 12 posts an hour and 40 a day for the whole site. The kit's own budget caps bounties only, not fees or the agents' work.
+const MIN_PUBLIC_BOUNTY_TINYBAR = 10_000_000;
+const MAX_POSTS_PER_HOUR = 12;
+const MAX_POSTS_PER_DAY = 40;
+
+const PUBLIC_SITE_REFUSES: Partial<Record<Action["type"], string>> = {
+  autopilotStart: "The autopilot is not available on the public site: it posts and pays in a loop.",
+  quotes: "Quotes, paying and printing need the manufacturers, who run on the team's own machine. The public site posts jobs and follows them.",
+  pay: "Quotes, paying and printing need the manufacturers, who run on the team's own machine. The public site posts jobs and follows them.",
+};
 
 export type ActionResult =
   | { ok: true; message: string; jobId?: number; lines?: string[] }
@@ -110,14 +124,24 @@ export function createControlService(deps: ControlDeps) {
 
   // ---- the operations. Each returns a result and logs itself; the autopilot calls the same ones.
 
+  let recentPosts: number[] = []; // unix seconds of the public site's recent post attempts
   async function opPost(fields: Record<string, string | undefined>, via: LogEntry["via"]): Promise<ActionResult & { post?: Awaited<ReturnType<Kit["postJob"]>> }> {
     const kit = deps.kit();
     const snap = await kit.snapshot();
     const form = parsePostForm(fields, { policy: snap.policy, spentToday: snap.spentToday });
     if (!form.ok) return fail("INVALID", "Fix the highlighted fields.", form.errors);
+    if (publicMode(deps.env)) {
+      if (form.value.bountyTinybar < MIN_PUBLIC_BOUNTY_TINYBAR) return fail("BOUNTY_TOO_SMALL", `On the public site a job's bounty is at least ${formatHbar(MIN_PUBLIC_BOUNTY_TINYBAR)} HBAR.`);
+      const t = deps.now();
+      recentPosts = recentPosts.filter((x) => t - x < 86400);
+      if (recentPosts.filter((x) => t - x < 3600).length >= MAX_POSTS_PER_HOUR || recentPosts.length >= MAX_POSTS_PER_DAY) {
+        return fail("TOO_MANY_POSTS", `The public site takes at most ${MAX_POSTS_PER_HOUR} jobs an hour and ${MAX_POSTS_PER_DAY} a day. Try again later.`);
+      }
+      recentPosts.push(t);
+    }
     if (snap.library === null) return fail("NOT_SEEDED", "The registry has no eth.fabswarm.library record: is the API seeded? Run `pnpm seed` with the API up.");
     try {
-      const draft = buildDraft(form.value.preset, snap.library, form.value.order);
+      const draft = buildDraft(form.value.preset, snap.library, form.value.order, form.value.spec);
       const posted = await kit.postJob(draft, form.value.bountyTinybar, form.value.windowMinutes);
       const message = `Posted job ${posted.jobId}: ${draft.title}, ${describeOrder(form.value.order)}, bounty ${formatHbar(form.value.bountyTinybar)} HBAR, ${form.value.windowMinutes} min per window.`;
       note({ action: "Posted job", jobId: posted.jobId, ok: true, message, refs: [{ label: inChainMode(deps.env) ? "chain tx" : "ledger tx", value: posted.txRef }], via });
@@ -277,6 +301,8 @@ export function createControlService(deps: ControlDeps) {
     async handle(req: Req, action: Action): Promise<ActionResult> {
       const denied = authorize({ env: deps.env, headers: req.headers, mutating: true, csrf: req.csrf, expectedCsrf: deps.csrfToken });
       if (denied) return { ok: false, code: denied.code, message: denied.message };
+      const refusal = publicMode(deps.env) ? PUBLIC_SITE_REFUSES[action.type] : undefined;
+      if (refusal) return fail("PUBLIC_SITE", refusal);
       try {
         switch (action.type) {
           case "postJob": {

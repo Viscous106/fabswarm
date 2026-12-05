@@ -1,7 +1,30 @@
 import { CodeBlock } from "../CodeBlock.tsx";
+import type { ServerAction } from "./ActionForm.tsx";
+import { UnlockForm } from "./UnlockForm.tsx";
 
 // What /control says when it may not be used: how to turn it on, and nothing else.
-export function DisabledNotice({ reason }: { reason: "DISABLED" | "NOT_LOCAL" | string }) {
+export function DisabledNotice({ reason, unlockAction, message }: { reason: "DISABLED" | "NOT_LOCAL" | "LOCKED" | string; unlockAction?: ServerAction; message?: string }) {
+  // A public host whose access code is missing or too short: say that, not how to start the local demo.
+  if (reason === "DISABLED" && message?.includes("PCBX_CONTROL_CODE")) {
+    return (
+      <div className="empty empty--down" role="alert">
+        <h2 className="subheading">Controls are off</h2>
+        <p>{message}</p>
+      </div>
+    );
+  }
+  if (reason === "LOCKED") {
+    return (
+      <div className="empty" role="status">
+        <h2 className="subheading">Enter the access code</h2>
+        <p className="prose">
+          This is the live control panel: it posts a real job to the Hedera testnet contract from the team&apos;s demo wallet. It is locked so only people the team trusts can spend from it.
+        </p>
+        {unlockAction ? <UnlockForm action={unlockAction} /> : null}
+        <p className="small muted">The agents that take the job (designers, verifier) run on the team&apos;s machine: a job posted while they are off waits until its deadline and can then be refunded.</p>
+      </div>
+    );
+  }
   if (reason === "NOT_LOCAL") {
     return (
       <div className="empty empty--down" role="alert">

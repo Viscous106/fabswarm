@@ -9,6 +9,7 @@ import { api, config } from "../server.ts";
 import { createControlLoaders } from "./loaders.ts";
 import { envFileCandidates, kitHomeFor } from "./config.ts";
 import { newCsrfToken } from "./guard.ts";
+import { createUnlock, type Unlock } from "./unlock.ts";
 import { clientCtx } from "./ctx.ts";
 import { deferredKit, kitFromCtx } from "./kit.ts";
 import { parseClientKey, secretsFromEnvText } from "./secrets.ts";
@@ -18,7 +19,12 @@ interface Holder {
   service: ControlService;
   kit: Kit | null;
 }
-const g = globalThis as typeof globalThis & { __fabswarmControl?: Holder };
+const g = globalThis as typeof globalThis & { __fabswarmControl?: Holder; __fabswarmUnlock?: Unlock };
+
+// One failure counter per process, for the same reason as the service: Next may load this module more than once.
+export function unlocker(): Unlock {
+  return (g.__fabswarmUnlock ??= createUnlock());
+}
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 

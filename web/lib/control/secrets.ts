@@ -4,7 +4,7 @@
 //   secretsFromEnvText  every value that must never be sent: all agent keys, the operator token (0x-prefixed or not)
 //   findLeaks / redact  used on every message that leaves the server, and by the tests that scan responses and HTML
 const KEY_LINE = /^PCBX_KEY_[A-Z0-9_]+$/;
-const SECRET_NAMES = /^(PCBX_KEY_[A-Z0-9_]+|PCBX_OPERATOR_TOKEN|PCBX_AGENT_KEY|LLM_API_KEY|PCBX_CHAIN_RPC_URL)$/;
+const SECRET_NAMES = /^(PCBX_KEY_[A-Z0-9_]+|PCBX_OPERATOR_TOKEN|PCBX_AGENT_KEY|LLM_API_KEY|PCBX_CHAIN_RPC_URL|PCBX_CONTROL_CODE|PCBX_SESSION_SECRET|PCBX_API_TOKEN|PCBX_WRITE_TOKEN)$/;
 const URL_SECRET_NAMES = /^PCBX_CHAIN_RPC_URL$/;
 
 // A keyed RPC URL carries its API key in the path (https://rpc.example/v2/<key>) or the query (?apikey=<key>), and a node

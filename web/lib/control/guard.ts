@@ -3,14 +3,15 @@
 //
 // Order of the checks, so the answer never reveals more than the owner needs:
 //   1. the flag      PCBX_WEB_CONTROLS must be exactly "1"; otherwise the panel does not exist
-//   2. local only    Host, and x-forwarded-for / x-forwarded-host / x-real-ip / Forwarded when present, must all be loopback
+//   2. who           local only: Host, and x-forwarded-for / x-forwarded-host / x-real-ip / Forwarded when present, must all be loopback;
+//                    or, when PCBX_CONTROL_CODE is set (a public site), a session cookie that only the unlock form hands out (see unlock.ts)
 //   3. same origin   (mutating) the browser's Origin must equal Host, and Sec-Fetch-Site must say same-origin
 //   4. token         (mutating) the CSRF token printed into the page must come back
 // Next adds the socket address to x-forwarded-for when a request has none; it does not expose the socket itself, so
 // these headers are what can be checked. Binding the server to loopback (`next dev -H 127.0.0.1`) is the real boundary.
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-export type DenialCode = "DISABLED" | "NOT_LOCAL" | "CROSS_ORIGIN" | "BAD_TOKEN";
+export type DenialCode = "DISABLED" | "NOT_LOCAL" | "LOCKED" | "CROSS_ORIGIN" | "BAD_TOKEN";
 export interface Denial {
   code: DenialCode;
   message: string;
@@ -21,6 +22,55 @@ export interface HeaderBag {
 }
 
 export const controlsEnabled = (env: Record<string, string | undefined>): boolean => env.PCBX_WEB_CONTROLS === "1";
+
+// ---- the access code (a public site): PCBX_CONTROL_CODE replaces the localhost-only rule with a session cookie.
+export const SESSION_COOKIE = "fabswarm_control";
+export const MIN_CONTROL_CODE = 12;
+export const SESSION_SECONDS = 8 * 3600;
+export const controlCode = (env: Record<string, string | undefined>): string => (env.PCBX_CONTROL_CODE ?? "").trim();
+export const publicMode = (env: Record<string, string | undefined>): boolean => controlCode(env) !== "";
+// A host that is public by its own account (Render sets RENDER=true), where the localhost heuristic must never be the only thing between a visitor and the wallet.
+export const publicHost = (env: Record<string, string | undefined>): boolean => env.RENDER === "true" || env.PCBX_PUBLIC_HOST === "1";
+
+// The key that signs session cookies: PCBX_SESSION_SECRET when it is long enough (sessions then survive a restart), else one random secret per
+// process. It lives on globalThis because Next may load this module more than once (the page and the server action), and a cookie set by one
+// copy must be accepted by the other. It is what makes a cookie unforgeable: without it a guessed code cannot be tested by forging a cookie.
+export function sessionSecret(env: Record<string, string | undefined>): string {
+  const s = env.PCBX_SESSION_SECRET ?? "";
+  if (s.length >= 16) return s;
+  const g = globalThis as typeof globalThis & { __fabswarmSessionSecret?: string };
+  return (g.__fabswarmSessionSecret ??= randomBytes(32).toString("hex"));
+}
+
+const macOf = (code: string, secret: string, exp: number): string => createHmac("sha256", secret).update(`v1|${exp}|${code}`).digest("hex");
+
+// What the cookie holds: "<expiry, unix seconds>.<HMAC keyed by the server's secret over the expiry and the code>". The code itself is never in it, the
+// expiry cannot be extended without the secret, and a new code ends every session.
+export const makeSession = (code: string, secret: string, nowSec: number, ttlSec: number = SESSION_SECONDS): string => {
+  const exp = nowSec + ttlSec;
+  return `${exp}.${macOf(code, secret, exp)}`;
+};
+
+export function hasSession(cookieHeader: string | null | undefined, code: string, secret: string, nowSec: number): boolean {
+  if (!cookieHeader || code === "") return false;
+  for (const part of cookieHeader.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq < 0 || part.slice(0, eq).trim() !== SESSION_COOKIE) continue;
+    const m = /^(\d{1,12})\.([0-9a-f]{64})$/.exec(part.slice(eq + 1).trim());
+    if (!m) continue;
+    const exp = Number(m[1]);
+    if (exp > nowSec && tokensEqual(m[2], macOf(code, secret, exp))) return true;
+  }
+  return false;
+}
+
+// Exact and constant-time (both sides hashed, so the length does not leak); never true for a non-string or an empty code.
+export function codeMatches(given: unknown, code: string): boolean {
+  if (typeof given !== "string" || given === "" || code === "") return false;
+  const a = createHash("sha256").update(given).digest();
+  const b = createHash("sha256").update(code).digest();
+  return timingSafeEqual(a, b);
+}
 
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 function ipv4(s: string): number[] | null {
@@ -141,14 +191,25 @@ export interface AuthInput {
   mutating: boolean;
   csrf?: string | null | undefined; // what the request carried
   expectedCsrf?: string; // what this server printed into its pages
+  nowSec?: number; // for the session's expiry (default: now)
 }
 
 export function authorize(i: AuthInput): Denial | null {
   if (!controlsEnabled(i.env)) {
     return { code: "DISABLED", message: "The control panel is off. Start the website with PCBX_WEB_CONTROLS=1 to turn it on." };
   }
-  const local = checkLocal(i.headers);
-  if (local) return local;
+  if (publicMode(i.env)) {
+    if (controlCode(i.env).length < MIN_CONTROL_CODE) {
+      return { code: "DISABLED", message: `PCBX_CONTROL_CODE must be at least ${MIN_CONTROL_CODE} characters; the control panel stays off until it is.` };
+    }
+    const nowSec = i.nowSec ?? Math.floor(Date.now() / 1000);
+    if (!hasSession(i.headers.get("cookie"), controlCode(i.env), sessionSecret(i.env), nowSec)) return { code: "LOCKED", message: "Enter the access code to use the controls." };
+  } else if (publicHost(i.env)) {
+    return { code: "DISABLED", message: "This is a public host: the control panel stays off here unless PCBX_CONTROL_CODE (an access code) is set." };
+  } else {
+    const local = checkLocal(i.headers);
+    if (local) return local;
+  }
   if (!i.mutating) return null;
   const origin = checkSameOrigin(i.headers);
   if (origin) return origin;

@@ -27,7 +27,8 @@ const NEXT: Record<string, string> = {
   scoring: "Each designer pays the verifier a fee; the verifier runs the same KiCad checks on every layout and posts a score.",
 };
 
-export function JobPanel({ page, nowMs, csrf, actions }: { page: JobPage; nowMs: number; csrf: string; actions: JobActions }) {
+// publicSite: the access-code site, where quotes, paying and printing are refused (the manufacturers run on the team's own machine), so they are not offered.
+export function JobPanel({ page, nowMs, csrf, actions, publicSite = false }: { page: JobPage; nowMs: number; csrf: string; actions: JobActions; publicSite?: boolean }) {
   const { job, receipts, winnerReport, winnerReportHash, names, steps } = page;
   const jobId = String(job.jobId);
   const nowSec = Math.floor(nowMs / 1000);
@@ -72,7 +73,9 @@ export function JobPanel({ page, nowMs, csrf, actions }: { page: JobPage; nowMs:
       ) : (
         <p className="ctl-next">
           {job.state === "Finalized"
-            ? "Finalized. Ask the manufacturers for quotes, then pay one that verifies."
+            ? publicSite
+              ? "Finalized. Quotes, paying and printing run on the team's own machine, not on this public site."
+              : "Finalized. Ask the manufacturers for quotes, then pay one that verifies."
             : job.state === "Printing"
               ? "Paid. The manufacturer is printing."
               : job.state === "Done"
@@ -124,7 +127,7 @@ export function JobPanel({ page, nowMs, csrf, actions }: { page: JobPage; nowMs:
         </div>
       ) : null}
 
-      {job.state === "Finalized" || job.state === "Printing" || job.state === "Done" ? (
+      {!publicSite && (job.state === "Finalized" || job.state === "Printing" || job.state === "Done") ? (
         <div className="ctl-quotes-block">
           <h3 className="subheading">Quotes</h3>
           <ActionForm

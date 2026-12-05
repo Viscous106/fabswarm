@@ -3,13 +3,13 @@
 // Server-side only: the key is an argument here and goes nowhere else.
 import { chainModeFromEnv, chainPortsFromEnv } from "@fabswarm/adapter-evm";
 import { createCtx, type KitCtx } from "@fabswarm/agent-kit";
-import { HttpFiles, HttpRegistry } from "@fabswarm/core";
+import { HttpFiles, HttpRegistry, withApiToken } from "@fabswarm/core";
 
 export async function clientCtx(o: { apiUrl: string; env: Readonly<Record<string, string | undefined>>; key: `0x${string}`; home: string }): Promise<KitCtx> {
   if (!chainModeFromEnv(o.env)) return createCtx({ apiUrl: o.apiUrl, key: o.key, home: o.home });
   const chain = await chainPortsFromEnv(o.env, { key: o.key });
   return createCtx({
     apiUrl: o.apiUrl, key: o.key, home: o.home, network: chain.network, asset: chain.asset,
-    ports: { board: chain.board, payments: chain.payments, files: new HttpFiles(o.apiUrl), registry: new HttpRegistry(o.apiUrl) },
+    ports: { board: chain.board, payments: chain.payments, files: new HttpFiles(o.apiUrl, withApiToken(fetch, o.apiUrl, o.env.PCBX_API_TOKEN)), registry: new HttpRegistry(o.apiUrl) },
   });
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Icon } from "../../components/Icons.tsx";
-import { controlsEnabled } from "../../lib/control/guard.ts";
+import { controlsEnabled, publicMode } from "../../lib/control/guard.ts";
 import { modeText } from "../../lib/mode.ts";
 import { config, guard, loaders } from "../../lib/server.ts";
 
@@ -192,7 +192,7 @@ export default async function StackPage() {
           </div>
           <div className="spec__row">
             <dt>Control panel</dt>
-            <dd>{controlsEnabled(process.env) ? "on (PCBX_WEB_CONTROLS=1), localhost only" : "off; set PCBX_WEB_CONTROLS=1 to turn it on"}</dd>
+            <dd>{controlsEnabled(process.env) ? (publicMode(process.env) ? "on, behind an access code (a public site: post, follow, finalize and refund only)" : "on (PCBX_WEB_CONTROLS=1), localhost only") : "off; set PCBX_WEB_CONTROLS=1 to turn it on"}</dd>
           </div>
         </dl>
       </section>

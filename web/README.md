@@ -11,7 +11,7 @@ HLD's constants (record keys, the `verifier.<root>` name rule, the ①–④ flo
 | `/flow` | Money flow: every Payment as from → to, reason, HBAR, tagged ①–④ and ↺; every refused quote as a red **REFUSED, no payment** row with the quoted and expected amounts; balances. |
 | `/m/[name]` | Any registry name: records, rules, rate card and its hash, **rate-card history** (block, value, what changed), the quotes it was checked on. |
 | `/kit` | Install instructions for the agent kit (Claude Code, Claude Desktop, Cursor; ChatGPT marked "later"), and the rule "Never pay an unverified quote." |
-| `/control` | **The control panel** (off unless `PCBX_WEB_CONTROLS=1`, localhost only): service health, post a job from a preset, watch its phases with a countdown, finalize, compare quotes against each rate card, pay a verified one, follow the print, an autopilot for the whole cycle, and a log of what it did. See "Control panel" below. |
+| `/control` | **The control panel** (off unless `PCBX_WEB_CONTROLS=1`; localhost only, or behind an access code, `PCBX_CONTROL_CODE`, on a public site): service health, post a job from a preset, watch its phases with a countdown, finalize, compare quotes against each rate card, pay a verified one, follow the print, an autopilot for the whole cycle, and a log of what it did. See "Control panel" below. |
 | `/stack` | Which adapters are active (local ledger, job board and registry in phase 1) and what phases 2 to 4 swap in. |
 | `/api/events` | Same-origin proxy of the API's SSE stream (`GET /events/stream`; the API sends no CORS headers). |
 
@@ -79,6 +79,9 @@ How it is kept safe:
 
 - Everything runs on the server (Next server actions, `app/control/actions.ts`) through the agent kit's client functions (`createCtx`, `postJob`, `getQuotes`, `payAndPrint`, `jobStatus`). Its budget guard and "never pay an unverified quote" apply unchanged, and its refusals (`BudgetError`, "does not verify") are shown word for word.
 - **Off unless `PCBX_WEB_CONTROLS=1`.** Then only for requests whose `Host`, `x-forwarded-for`, `x-forwarded-host`, `x-real-ip` and `Forwarded` are all loopback; anything else is refused.
+- **Public site: `PCBX_CONTROL_CODE`** (at least 8 characters) replaces the localhost rule with an access code. The unlock form compares it in constant time, allows 8 wrong codes per 10 minutes, and sets an
+  httpOnly, secure, SameSite=Strict cookie that holds an HMAC of the code (never the code); the same-origin and CSRF checks still apply to every mutation. In this mode the autopilot, quotes, paying and printing are
+  refused (the manufacturers run elsewhere). `PCBX_API_TOKEN` is sent, to the API's own origin only, on non-read requests (the draft and rules uploads). `test/control-gate.test.ts`.
 - Every mutation must pass: Next's own Origin-vs-Host check on server actions, then this site's own check (same Origin as Host, `Sec-Fetch-Site: same-origin`) and a per-process CSRF token printed into the page. Next does not expose the socket address, so the header checks are best effort: **run with `pnpm -F web dev:local` (`-H 127.0.0.1`)** so nothing off the machine can connect at all.
 - The client key is read from the env file on the server, handed to the kit, and never put in a response, the HTML or the bundle. All text leaving the server is redacted against every secret in the env file, and only messages (never stacks) are returned. `test/control-service.test.ts` scans results, the log, the autopilot state and the rendered forms for them.
 - The panel has its own kit home. Restarting the website starts a fresh budget file (like the autopilot script); if you keep the API database but restart the website, set `PCBX_KIT_HOME` to a fixed directory so earlier payments are remembered.
@@ -204,8 +207,8 @@ PCBX_API_URL=http://localhost:8790 PCBX_PUBLIC_API_URL=https://api.<your-domain>
 
 Either way:
 
-- **The control panel stays OFF on anything public.** Never set `PCBX_WEB_CONTROLS=1` there. To drive the demo, run a second,
-  loopback-only instance with it on: `PCBX_WEB_CONTROLS=1 pnpm -F web exec next dev -H 127.0.0.1 -p 3100`.
+- **The control panel stays OFF on anything public, unless it is behind `PCBX_CONTROL_CODE`** (see "How it is kept safe" and `docs/HOSTING.md`). Never set `PCBX_WEB_CONTROLS=1` on a public host without the code.
+  To drive the demo from your own machine, run a loopback-only instance with it on: `PCBX_WEB_CONTROLS=1 pnpm -F web exec next dev -H 127.0.0.1 -p 3100`.
 - `PCBX_PUBLIC_API_URL` is what visitors' browsers and shells use for file links and the copyable `verify` command: the public
   API URL, not localhost.
 - The API has no authentication (see `docs/HOSTING.md`, "Know before you publish"). In chain mode its job and money routes

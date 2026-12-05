@@ -17,8 +17,9 @@ import { ServiceStrip } from "../../components/control/ServiceStrip.tsx";
 import { PRESETS } from "../../lib/control/presets.ts";
 import { controlLoaders, controlService } from "../../lib/control/runtime.ts";
 import type { ServiceStatus } from "../../lib/control/health.ts";
+import { publicMode } from "../../lib/control/guard.ts";
 import { config, guard, loaders } from "../../lib/server.ts";
-import { autopilotStartAction, autopilotStopAction, finalizeAction, payAction, postJobAction, quotesAction, refundAction } from "./actions.ts";
+import { autopilotStartAction, autopilotStopAction, finalizeAction, payAction, postJobAction, quotesAction, refundAction, unlockAction } from "./actions.ts";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Control" };
@@ -31,6 +32,7 @@ const apiDownStatus = (): ServiceStatus[] => [
 
 export default async function ControlPage({ searchParams }: Props) {
   const service = controlService();
+  const isPublic = publicMode(process.env); // the access-code site: no autopilot, no quotes, paying or printing
   const denied = service.authorizeRead(await headers());
   if (denied) {
     return (
@@ -39,7 +41,7 @@ export default async function ControlPage({ searchParams }: Props) {
           <p className="eyebrow">Control panel</p>
           <h1 className="title">Drive the market</h1>
         </header>
-        <DisabledNotice reason={denied.code} />
+        <DisabledNotice reason={denied.code} message={denied.message} unlockAction={unlockAction} />
       </div>
     );
   }
@@ -68,13 +70,16 @@ export default async function ControlPage({ searchParams }: Props) {
           Drive the market
         </h1>
         <p className="lede enter" style={{ ["--i" as string]: 2 }}>
-          Drive the whole market from here: post a job, watch the designers, finalize, compare quotes against each manufacturer&apos;s own rate card, pay one that verifies, and see the print finish.
-          Every step uses the agent kit&apos;s client functions, on the server, under its spending budget.
+          {isPublic
+            ? "Post a job to the live market, watch the designers compete for it, and finalize it. Every step uses the agent kit's client functions, on the server, under its spending budget."
+            : "Drive the whole market from here: post a job, watch the designers, finalize, compare quotes against each manufacturer's own rate card, pay one that verifies, and see the print finish. Every step uses the agent kit's client functions, on the server, under its spending budget."}
         </p>
         <div className="demo-note enter" style={{ ["--i" as string]: 3 }}>
           <Icon name="info" />
           <p>
-            {mode.control}{" "}
+            {isPublic
+              ? "Public site, behind an access code. Each step is a real transaction on Hedera testnet, signed with the team's demo wallet (its key stays on the server and never reaches your browser) and waits for a block. Jobs are taken by the agents on the team's own machine, so one posted while they are off waits for its deadline. Quotes, paying and printing are not offered here."
+              : mode.control}{" "}
             <Link href="/stack">How the pieces fit</Link>
           </p>
         </div>
@@ -107,7 +112,7 @@ export default async function ControlPage({ searchParams }: Props) {
               <Fragment key="form">
           <section className="section ctl-new" aria-label="Post a job">
         <PostJobForm
-          csrf={csrf} presets={PRESETS} policy={snap.policy} action={postJobAction} autopilotAction={autopilotStartAction} choices={ORDER_CHOICES}
+          csrf={csrf} presets={PRESETS} policy={snap.policy} action={postJobAction} autopilotAction={isPublic ? undefined : autopilotStartAction} choices={ORDER_CHOICES}
           title="Post a job" busy={busy}
         />
         <aside className="summary" aria-labelledby="budget-h">
@@ -149,7 +154,7 @@ export default async function ControlPage({ searchParams }: Props) {
             );
             const watch = (
               <Fragment key="watch">
-          <AutopilotPanel run={run} csrf={csrf} stop={autopilotStopAction} />
+          {isPublic ? null : <AutopilotPanel run={run} csrf={csrf} stop={autopilotStopAction} />}
 
       {!overview.down && overview.value.recentJobs.length > 0 ? (
         <nav className="ctl-jobs" aria-label="Recent jobs">
@@ -169,7 +174,7 @@ export default async function ControlPage({ searchParams }: Props) {
         </div>
       ) : null}
       {jobPage && !jobPage.down && jobPage.value ? (
-        <JobPanel page={jobPage.value} nowMs={nowMs} csrf={csrf} actions={{ finalize: finalizeAction, refund: refundAction, quotes: quotesAction, pay: payAction }} />
+        <JobPanel page={jobPage.value} nowMs={nowMs} csrf={csrf} actions={{ finalize: finalizeAction, refund: refundAction, quotes: quotesAction, pay: payAction }} publicSite={isPublic} />
       ) : null}
               </Fragment>
             );

@@ -3,10 +3,12 @@
 // each one passes through the control service's own guard (flag, localhost, same-origin, CSRF token) before it reaches
 // the kit. Nothing here returns anything but a plain result: no keys, no stacks.
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Action, ActionResult } from "../../lib/control/service.ts";
-import { controlService } from "../../lib/control/runtime.ts";
+import { controlService, unlocker } from "../../lib/control/runtime.ts";
+import { checkSameOrigin, controlCode, controlsEnabled, MIN_CONTROL_CODE, SESSION_COOKIE, sessionSecret } from "../../lib/control/guard.ts";
+import { clientKey } from "../../lib/control/unlock.ts";
 
 type State = ActionResult | null;
 
@@ -47,4 +49,18 @@ export async function quotesAction(_prev: State, f: FormData): Promise<ActionRes
 }
 export async function payAction(_prev: State, f: FormData): Promise<ActionResult> {
   return run(f, { type: "pay", jobId: text(f, "jobId"), manufacturer: text(f, "manufacturer") });
+}
+
+// The access-code form of a public control panel (PCBX_CONTROL_CODE): a right code sets the session cookie, a wrong one says so, and too many wrong ones lock the form for a while.
+export async function unlockAction(_prev: State, f: FormData): Promise<ActionResult> {
+  const code = controlCode(process.env);
+  if (!controlsEnabled(process.env) || code.length < MIN_CONTROL_CODE) return { ok: false, code: "DISABLED", message: "The control panel is off." };
+  const h = await headers();
+  const origin = checkSameOrigin(h);
+  if (origin) return { ok: false, code: origin.code, message: origin.message };
+  const r = unlocker().attempt(text(f, "code"), code, sessionSecret(process.env), Date.now(), clientKey(h));
+  if (!r.ok) return { ok: false, code: "BAD_CODE", message: r.message };
+  (await cookies()).set(SESSION_COOKIE, r.token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/control", maxAge: r.maxAgeSec });
+  revalidatePath("/control");
+  redirect("/control");
 }
