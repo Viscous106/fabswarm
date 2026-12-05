@@ -64,6 +64,15 @@ export interface RequirePaymentOptions {
   claims: PaymentClaims;
 }
 
+// A payment gate supplied by an adapter (e.g. x402 on Tachi through the buyer's AgentWallet), for a seller app to run on its
+// paid route instead of requirePayment. `middleware` must behave like requirePayment (402 challenge, claims, deliver
+// only on success) and set c.get("payment"); `refOf` is the paymentRef it will hand the handler for a PAYMENT-SIGNATURE
+// header, or null, so the app can recognise "the same payment again" before the gate runs.
+export interface PaymentGate {
+  middleware(getRequirements: RequirePaymentOptions["getRequirements"]): MiddlewareHandler<PaidEnv>;
+  refOf(signatureHeader: string): string | null;
+}
+
 export function requirePayment(o: RequirePaymentOptions): MiddlewareHandler<PaidEnv> {
   return async (c, next) => {
     const r = await o.getRequirements(c);

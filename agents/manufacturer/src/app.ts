@@ -27,7 +27,7 @@ import {
   type Address, type FilesPort, type Hex, type JobBoardPort, type JobView, type PaymentRequirements, type PaymentVerifierPort, type RegistryPort,
 } from "@fabswarm/core";
 import { MAX_TIMEOUT_SECONDS as MAX_X402_TIMEOUT, requireX402Payment, x402PaymentRefOf, type RequireX402PaymentOptions } from "@fabswarm/adapter-x402";
-import { requirePayment, type PaidEnv, type PaymentClaims } from "@fabswarm/core/server";
+import { requirePayment, type PaidEnv, type PaymentClaims, type PaymentGate } from "@fabswarm/core/server";
 import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -81,6 +81,7 @@ export interface ManufacturerDeps {
   paymentVerifier?: PaymentVerifierPort; // the phase-1 / chain ledger path; exactly one of this (with claims) and x402
   claims?: PaymentClaims;
   x402?: ManufacturerX402;
+  gate?: PaymentGate; // an adapter's own payment gate (x402 on Tachi, settled BEFORE the print); pass network and asset with it
   runPipeline: (args: string[], opts: RunOptions) => Promise<RunResult>;
   image: string;
   sleep: (ms: number) => Promise<void>;
@@ -118,8 +119,8 @@ const PAYEE = "eth.fabswarm.hedera-account";
 const sameAddr = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps) {
-  if (d.x402 ? d.paymentVerifier || d.claims : !(d.paymentVerifier && d.claims)) {
-    throw new Error("createManufacturer: give either x402, or paymentVerifier together with claims, not both and not neither");
+  if ([d.x402, d.gate, d.paymentVerifier && d.claims].filter(Boolean).length !== 1 || ((d.x402 || d.gate) && (d.paymentVerifier || d.claims))) {
+    throw new Error("createManufacturer: give exactly one of x402, gate, or paymentVerifier together with claims");
   }
   if (!cfg.simulate && !d.machine) throw new Error("no machine configured: run with --simulate, or pass a machine");
   if (!Number.isFinite(cfg.cheat) || cfg.cheat <= 0) throw new RangeError(`cheat must be a positive finite number, got ${cfg.cheat}`);
@@ -176,6 +177,7 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
     const sig = c.req.header(HEADERS.signature);
     if (!sig) return null;
     if (d.x402) return x402PaymentRefOf(sig); // the Hedera transaction id, which is also what the handler gets as paymentRef
+    if (d.gate) return d.gate.refOf(sig);
     try {
       const v = decodeHeader<{ paymentRef?: unknown }>(sig);
       return typeof v?.paymentRef === "string" ? v.paymentRef : null;
@@ -532,7 +534,9 @@ export function createManufacturer(cfg: ManufacturerConfig, d: ManufacturerDeps)
 
   const gate = d.x402
     ? requireX402Payment({ ...d.x402, getRequirements, settleFirst: true, maxTimeoutSeconds: MAX_X402_TIMEOUT })
-    : requirePayment({ claims: d.claims!, verifier: d.paymentVerifier!, getRequirements });
+    : d.gate
+      ? d.gate.middleware(getRequirements)
+      : requirePayment({ claims: d.claims!, verifier: d.paymentVerifier!, getRequirements });
 
   app.post(
     "/print",

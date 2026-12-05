@@ -16,7 +16,7 @@ import {
   type Address, type FilesPort, type Hex, type JobBoardPort, type JobView, type PaymentRequirements, type PaymentVerifierPort, type RegistryPort,
 } from "@fabswarm/core";
 import { MAX_TIMEOUT_SECONDS as MAX_X402_TIMEOUT, requireX402Payment, type RequireX402PaymentOptions } from "@fabswarm/adapter-x402";
-import { requirePayment, type PaidEnv, type PaymentClaims } from "@fabswarm/core/server";
+import { requirePayment, type PaidEnv, type PaymentClaims, type PaymentGate } from "@fabswarm/core/server";
 import type { RunOptions, RunResult } from "@fabswarm/pipeline-client";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -35,6 +35,7 @@ export interface VerifierDeps {
   paymentVerifier?: PaymentVerifierPort; // the phase-1 / chain ledger path; exactly one of this (with claims) and x402
   claims?: PaymentClaims;
   x402?: VerifierX402;
+  gate?: PaymentGate; // an adapter's own payment gate (x402 on Tachi, settled AFTER the check); pass network and asset with it
   runCounts?: RunCounts; // pipeline runs begun per (job, designer), default in memory; main.ts passes the file-backed one so a restart does not reset the cap
   address: Address; // this verifier's own address: the only one the job board accepts scores from
   name: string; // registry name, e.g. "verifier.fabswarm.eth"
@@ -63,6 +64,12 @@ const MAX_RUNS = 3;
 export const X402_HANDLER_BUDGET_SECONDS = 70;
 export const X402_PIPELINE_TIMEOUT_MS = 45_000;
 export const X402_MAX_QUEUE = 2;
+// An adapter gate (x402 on Tachi): the buyer signs a payment valid for GATE_TIMEOUT_SECONDS, the gate wants
+// GATE_HANDLER_BUDGET_SECONDS of it left on arrival, and the check plus the settlement (one Tachi block, ~5-15 s) must fit
+// in that budget.
+export const GATE_TIMEOUT_SECONDS = 300;
+export const GATE_HANDLER_BUDGET_SECONDS = 150;
+export const GATE_PIPELINE_TIMEOUT_MS = 120_000;
 
 class HttpError extends Error {
   readonly status: 400 | 404 | 409 | 502;
@@ -75,11 +82,11 @@ class HttpError extends Error {
 }
 
 export function createVerifierApp(d: VerifierDeps): Hono<PaidEnv> {
-  if (d.x402 ? d.paymentVerifier || d.claims : !(d.paymentVerifier && d.claims)) {
-    throw new Error("createVerifierApp: give either x402, or paymentVerifier together with claims, not both and not neither");
+  if ([d.x402, d.gate, d.paymentVerifier && d.claims].filter(Boolean).length !== 1 || ((d.x402 || d.gate) && (d.paymentVerifier || d.claims))) {
+    throw new Error("createVerifierApp: give exactly one of x402, gate, or paymentVerifier together with claims");
   }
   const budgetSeconds = d.x402?.handlerBudgetSeconds ?? X402_HANDLER_BUDGET_SECONDS;
-  const timeoutMs = d.timeoutMs ?? (d.x402 ? X402_PIPELINE_TIMEOUT_MS : 180_000);
+  const timeoutMs = d.timeoutMs ?? (d.x402 ? X402_PIPELINE_TIMEOUT_MS : d.gate ? GATE_PIPELINE_TIMEOUT_MS : 180_000);
   if (d.x402 && timeoutMs + 10_000 > budgetSeconds * 1000) {
     throw new Error(`createVerifierApp: the pipeline timeout (${timeoutMs} ms) does not fit the x402 handler budget (${budgetSeconds} s); a payment would expire while the check runs`);
   }
@@ -136,7 +143,7 @@ export function createVerifierApp(d: VerifierDeps): Hono<PaidEnv> {
       const payTo = await d.registry.getText(d.name, "eth.fabswarm.hedera-account");
       if (!price || !payTo || !/^(0|[1-9][0-9]*)$/.test(price)) throw new HttpError(409, "NOT_CONFIGURED");
       return {
-        scheme: "exact", network: d.x402?.network ?? d.network ?? "local", asset: d.x402?.assetId ?? d.asset ?? "HBAR", amount: price, payTo, maxTimeoutSeconds: d.x402 ? MAX_X402_TIMEOUT : 120,
+        scheme: "exact", network: d.x402?.network ?? d.network ?? "local", asset: d.x402?.assetId ?? d.asset ?? "HBAR", amount: price, payTo, maxTimeoutSeconds: d.x402 ? MAX_X402_TIMEOUT : d.gate ? GATE_TIMEOUT_SECONDS : 120,
         extra: { jobId, designer },
       };
     } catch (e) {
@@ -147,7 +154,9 @@ export function createVerifierApp(d: VerifierDeps): Hono<PaidEnv> {
 
   const gate = d.x402
     ? requireX402Payment({ ...d.x402, getRequirements, handlerBudgetSeconds: budgetSeconds, maxTimeoutSeconds: MAX_X402_TIMEOUT })
-    : requirePayment({ claims: d.claims!, verifier: d.paymentVerifier!, getRequirements });
+    : d.gate
+      ? d.gate.middleware(getRequirements)
+      : requirePayment({ claims: d.claims!, verifier: d.paymentVerifier!, getRequirements });
 
   app.post(
     "/verify",
