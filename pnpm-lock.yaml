@@ -356,6 +356,12 @@ importers:
       '@fabswarm/api':
         specifier: workspace:*
         version: link:../services/api
+      '@fabswarm/manufacturer':
+        specifier: workspace:*
+        version: link:../agents/manufacturer
+      '@fabswarm/verifier':
+        specifier: workspace:*
+        version: link:../services/verifier
       '@types/node':
         specifier: ^24.19.4
         version: 24.19.4

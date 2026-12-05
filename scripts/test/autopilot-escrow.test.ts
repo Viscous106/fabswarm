@@ -24,23 +24,23 @@ function fakeEscrow(o: { isLock: boolean; state: State }) {
 describe("releaseAfterPrint: the money moves to the manufacturer only after delivery", () => {
   it("a delivered lock is released by the client", async () => {
     const f = fakeEscrow({ isLock: true, state: "Delivered" });
-    const r = await releaseAfterPrint(f.escrow, { paymentRef: REF, client: CLIENT, done: true });
-    expect(r).toMatchObject({ lockId: 4, state: "Released", released: `0x${"cd".repeat(32)}` });
+    const lines: string[] = [];
+    expect(await releaseAfterPrint(f.escrow, REF, CLIENT, (l) => lines.push(l))).toBe(`0x${"cd".repeat(32)}`);
     expect(f.released).toEqual([[4, CLIENT]]);
+    expect(lines.join("\n")).toMatch(/released lock 4/);
   });
-  it("reads the lock's state now, not from the lock event: an undelivered print is not released", async () => {
-    const f = fakeEscrow({ isLock: true, state: "Locked" });
-    const r = await releaseAfterPrint(f.escrow, { paymentRef: REF, client: CLIENT, done: false });
-    expect(r.released).toBeNull();
-    expect(r.why).toMatch(/refundable to the client after its deadline/);
-    expect(f.released).toEqual([]);
+  it("reads the lock's state now, not from the lock event: an undelivered or disputed lock is not released", async () => {
+    for (const state of ["Locked", "Disputed"] as const) {
+      const f = fakeEscrow({ isLock: true, state });
+      const lines: string[] = [];
+      expect(await releaseAfterPrint(f.escrow, REF, CLIENT, (l) => lines.push(l))).toBeNull();
+      expect(lines.join("\n")).toMatch(new RegExp(`${state}, not Delivered`));
+      expect(f.released).toEqual([]);
+    }
   });
-  it("a disputed lock is left to the verifier, and a plain payment has nothing to release", async () => {
-    const d = fakeEscrow({ isLock: true, state: "Disputed" });
-    expect((await releaseAfterPrint(d.escrow, { paymentRef: REF, client: CLIENT, done: true })).why).toMatch(/Disputed, not Delivered/);
+  it("a plain payment has nothing to release", async () => {
     const p = fakeEscrow({ isLock: false, state: "Delivered" });
-    const r = await releaseAfterPrint(p.escrow, { paymentRef: "ledger-tx-1", client: CLIENT, done: true });
-    expect(r).toMatchObject({ released: null, lockId: null });
+    expect(await releaseAfterPrint(p.escrow, "ledger-tx-1", CLIENT, () => {})).toBeNull();
     expect(p.released).toEqual([]);
   });
 });
