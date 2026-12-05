@@ -31,6 +31,62 @@ verifier) do **not** run on the box: they start the KiCad pipeline with `docker 
 on the laptop (or someone sends transactions to the contract). The laptop's agents write their files and their signed quote verdicts to the laptop's API,
 not the box's, so a job created after the snapshot shows its chain events but **not** its design files or its quote refuse/accept log rows.
 
+## Environment per service (Hedera testnet)
+
+Public chain values, the same everywhere (they live in `.env.hedera` on the laptop, in `deploy/hetzner/compose.yaml` on the box and in `render.yaml` on Render):
+
+| Variable | Value |
+| --- | --- |
+| `PCBX_CHAIN_RPC_URL` | `https://testnet.hashio.io/api` (public, rate limited; a keyed relay is the lasting fix, and its URL then carries the key) |
+| `PCBX_JOBBOARD_ADDRESS` | `0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d` |
+| `PCBX_CHAIN_START_BLOCK` | `43872549` (the board's deployment block, exactly) |
+| `PCBX_CHAIN_UNITS` | `hedera` |
+| `PCBX_RATINGS_ADDRESS` | `0xbbc6cac269189ac97356297b92cfeac8c201c077` (Ratings, next to the board; `docs/ratings.md`) |
+| `PCBX_ESCROW_ADDRESS` | `0xd09e34caf98679f96a3d9d8bd3ccb07f3f452175` (PrintEscrow, next to the board) |
+| `PCBX_EXPLORER_TX_URL` | `https://hashscan.io/testnet/transaction/{tx}` (website: links every transaction) |
+
+Who needs what. "Chain" means the first four rows above. Keys are always per process and never in a shared file: `make demo-external` gives each agent its own
+`PCBX_AGENT_KEY` from `.env.local`.
+
+| Process (where) | Needs | Ratings / escrow |
+| --- | --- | --- |
+| **API** (box: `compose.yaml`) | chain, `PCBX_DB`, `PCBX_HOST=0.0.0.0`, `PCBX_READ_ONLY=1`, `PCBX_WRITE_TOKEN` (from `~/fabswarm/.env`), `PCBX_CHAIN_POLL_MS=5000`, `PCBX_CHAIN_JOBS_CACHE_MS=300000`. Never `PCBX_PAYMENTS=x402` here unless the agents use it (it changes what the indexer reads) | **Neither is read by the API today** (it indexes the board's events only); `demo.sh` passes them and that is harmless |
+| **Website** (Render: `render.yaml`) | chain, `PCBX_API_URL` and `PCBX_PUBLIC_API_URL` (the tunnel URL), `PCBX_EXPLORER_TX_URL`; for posting: `PCBX_WEB_CONTROLS=1`, `PCBX_CONTROL_CODE`, `PCBX_API_TOKEN`, `PCBX_SESSION_SECRET`, `PCBX_ENV_FILE=/etc/secrets/control.env` | **Both**: the job page's "On-chain trust" panel reads them with `PCBX_CHAIN_RPC_URL`; without them the panel is not shown. Both are in `render.yaml` |
+| **Manufacturers** mill, sim (laptop) | chain, `PCBX_AGENT_KEY`, `PCBX_API_URL` (the box API: `DEMO_REMOTE_API`), `PCBX_API_TOKEN` (box writes) | **`PCBX_ESCROW_ADDRESS` is required for escrowed prints**: the mill accepts a print only after checking its lock, and its PrintDone marks the lock delivered. Without it the mill checks for a plain transfer to itself, does not recognise the lock (it went to the escrow contract) and refuses the print |
+| **Verifier** (laptop) | chain, `PCBX_AGENT_KEY`, `PCBX_API_URL`, `PCBX_API_TOKEN`, `PCBX_VERIFIER_STATE_FILE` (keep it: fee replays) | not needed (fees are plain transfers); harmless |
+| **Designers** d1, d2, d3 (laptop) | chain, `PCBX_AGENT_KEY`, `PCBX_API_URL`, `PCBX_API_TOKEN`; `LLM_BASE_URL`/`LLM_MODEL`/`LLM_API_KEY` for the LLM designer (else greedy) | not needed; harmless |
+| **Client**: autopilot, kit, the website's control panel | chain, its key, `PCBX_API_URL` | **Both**: it locks the print and releases it after PrintDone, reads ratings to weigh quotes, and rates after the print |
+
+`make demo-external` hands every one of these to the processes it starts (`CHAIN_ENV`) and writes them, without keys, to `.env.chain` for `make
+autopilot-chain`. So set them once in the shell (or in `.env.hedera`), never in `.env.local`:
+
+```bash
+( set -a; . ./.env.hedera; set +a; export PCBX_API_TOKEN=<the write token>
+  PCBX_RATINGS_ADDRESS=0xbbc6cac269189ac97356297b92cfeac8c201c077 PCBX_ESCROW_ADDRESS=0xd09e34caf98679f96a3d9d8bd3ccb07f3f452175 \
+  DEMO_REMOTE_API=https://<tunnel-url> make demo-external )
+```
+
+**Escrow and x402 do not mix.** `PCBX_PAYMENTS=x402` pays the print straight to the mill through the facilitator, so the escrow is bypassed (`demo.sh` prints a
+note). The escrowed runs (6 Dec, jobs 9 and 10) used native HBAR, with `PCBX_PAYMENTS` unset everywhere.
+
+## Watching it: `pnpm health-watch`
+
+One line per run (`OK`, `WARN` or `FAIL` and which checks), then one `fix:` line per problem. Read-only: no transaction, no key printed. It checks the hosted
+API's `/health` (answers, not lagging, serves the board, fast enough), the website (answers, and does not show "The API is not reachable"), the relay
+(`eth_blockNumber`; a 429 is the rate limit that stalled the box on 5 Dec), the mirror node, that the JobBoard, Ratings and PrintEscrow contracts exist, and that
+every actor has a complete account holding at least its minimum.
+
+```bash
+( set -a; . ./.env.hedera; set +a
+  PCBX_HEALTH_API_URL=https://<tunnel-url> PCBX_WEB_URL=https://fabswarm-web.onrender.com \
+  PCBX_RATINGS_ADDRESS=0xbbc6cac269189ac97356297b92cfeac8c201c077 PCBX_ESCROW_ADDRESS=0xd09e34caf98679f96a3d9d8bd3ccb07f3f452175 \
+  pnpm health-watch --every 300 )          # one line every 5 minutes until Ctrl-C; without --every: one run, exit 1 on any FAIL
+```
+
+The actors' addresses come from `PCBX_WATCH_ACCOUNTS` (`client=0x..,d1=0x..,...`), else from the keys file (`PCBX_ENV_FILE`, default `.env.local`). Run it
+from the laptop during judging (about 10 Dec); a `FAIL` names its fix (re-run step 6 for a new tunnel URL, stop the API for a 429, fund an actor).
+Tried on 6 Dec against a local API and website: every check passed except `accounts`, which FAILed because d1 held 0.113 HBAR, under its 0.3 HBAR minimum.
+
 ## Sharing the box with mergit
 
 The box (Hetzner CPX32, 7.7 GB RAM and no swap, 25 GB free of 149 GB when checked on 4 Dec, mergit's API alone about 2.5 GiB) runs mergit's production stack.

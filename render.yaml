@@ -41,6 +41,12 @@ services:
         value: "0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d"
       - key: PCBX_CHAIN_START_BLOCK
         value: "43872549"
+      # The job page's "On-chain trust" panel (web/lib/trust.ts) reads these two contracts next to the board, live since 6 Dec
+      # (docs/ratings.md, docs/HEDERA-RUNBOOK.md "Fourth run"). Public addresses; without them the panel is simply not shown.
+      - key: PCBX_RATINGS_ADDRESS
+        value: "0xbbc6cac269189ac97356297b92cfeac8c201c077"
+      - key: PCBX_ESCROW_ADDRESS
+        value: "0xd09e34caf98679f96a3d9d8bd3ccb07f3f452175"
       # The control panel ("Post a job") is ON, but locked: it spends the demo client's HBAR, so it answers only to someone who enters
       # PCBX_CONTROL_CODE, and its writes to the box API (draft and rules files) carry PCBX_API_TOKEN, which must equal PCBX_WRITE_TOKEN in
       # ~/fabswarm/.env on the box. Both are asked for in the dashboard (sync: false) and never stored here. The client's key is in a Render
