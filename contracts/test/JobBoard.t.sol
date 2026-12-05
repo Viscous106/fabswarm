@@ -3,6 +3,7 @@ pragma solidity 0.8.33;
 
 import {Test, Vm} from "./utils/Test.sol";
 import {JobBoard} from "../src/JobBoard.sol";
+import {JobBoardCore} from "../src/JobBoardCore.sol";
 import {ContractActor} from "./Actors.sol";
 
 // Mirrors services/api/test/jobBoard.test.ts (the phase-1 W5 behaviour list) case for case, with the same
@@ -73,13 +74,13 @@ contract JobBoardTest is Test {
 
     function test_deadlinesMustBeInTheFutureAndInOrder() public {
         vm.startPrank(CLIENT);
-        vm.expectRevert(JobBoard.BAD_DEADLINES.selector);
+        vm.expectRevert(JobBoardCore.BAD_DEADLINES.selector);
         board.postJob{value: 1}(H(0xaa), H(0xbb), 1200, 1100, 1300);
-        vm.expectRevert(JobBoard.BAD_DEADLINES.selector);
+        vm.expectRevert(JobBoardCore.BAD_DEADLINES.selector);
         board.postJob{value: 1}(H(0xaa), H(0xbb), 1000, 1100, 1300); // commitDl == now
-        vm.expectRevert(JobBoard.BAD_DEADLINES.selector);
+        vm.expectRevert(JobBoardCore.BAD_DEADLINES.selector);
         board.postJob{value: 1}(H(0xaa), H(0xbb), 1100, 1300, 1300);
-        vm.expectRevert(JobBoard.BAD_DEADLINES.selector);
+        vm.expectRevert(JobBoardCore.BAD_DEADLINES.selector);
         board.postJob{value: 1}(H(0xaa), H(0xbb), 999, 1100, 1300); // in the past
         vm.stopPrank();
     }
@@ -100,35 +101,35 @@ contract JobBoardTest is Test {
         vm.expectRevert();
         b.postJob{value: 11}(H(0xaa), H(0xbb), COMMIT_DL, REVEAL_DL, SCORE_DL);
         assertEq(b.jobCount(), 0, "jobCount");
-        vm.expectRevert(JobBoard.NO_JOB.selector);
+        vm.expectRevert(JobBoardCore.NO_JOB.selector);
         b.getJob(1);
     }
 
     function test_aZeroBountyIsBadAmount() public {
         vm.prank(CLIENT);
-        vm.expectRevert(JobBoard.BAD_AMOUNT.selector);
+        vm.expectRevert(JobBoardCore.BAD_AMOUNT.selector);
         board.postJob{value: 0}(H(0xaa), H(0xbb), COMMIT_DL, REVEAL_DL, SCORE_DL);
     }
 
     function test_anUnknownJobIsNoJob() public {
-        vm.expectRevert(JobBoard.NO_JOB.selector);
+        vm.expectRevert(JobBoardCore.NO_JOB.selector);
         board.getJob(42);
-        vm.expectRevert(JobBoard.NO_JOB.selector);
+        vm.expectRevert(JobBoardCore.NO_JOB.selector);
         board.commit(42, H(0x01));
-        vm.expectRevert(JobBoard.NO_JOB.selector);
+        vm.expectRevert(JobBoardCore.NO_JOB.selector);
         board.reveal(42, H(0x01), H(0x02));
         vm.prank(VERIFIER);
-        vm.expectRevert(JobBoard.NO_JOB.selector);
+        vm.expectRevert(JobBoardCore.NO_JOB.selector);
         board.postScore(42, D1, true, 1, H(0x01));
-        vm.expectRevert(JobBoard.NO_JOB.selector);
+        vm.expectRevert(JobBoardCore.NO_JOB.selector);
         board.finalize(42);
-        vm.expectRevert(JobBoard.NO_JOB.selector);
+        vm.expectRevert(JobBoardCore.NO_JOB.selector);
         board.refund(42);
-        vm.expectRevert(JobBoard.NO_JOB.selector);
+        vm.expectRevert(JobBoardCore.NO_JOB.selector);
         board.markPrinting(42, "x");
-        vm.expectRevert(JobBoard.NO_JOB.selector);
+        vm.expectRevert(JobBoardCore.NO_JOB.selector);
         board.markDone(42, H(0x01));
-        vm.expectRevert(JobBoard.NO_JOB.selector);
+        vm.expectRevert(JobBoardCore.NO_JOB.selector);
         board.getEntry(42, D1);
     }
 
@@ -137,24 +138,24 @@ contract JobBoardTest is Test {
     function test_commitClosesAtCommitDlAndIsOncePerDesigner() public {
         _commit(D1, H(0x11), H(0x01));
         vm.prank(D1);
-        vm.expectRevert(JobBoard.ALREADY_COMMITTED.selector);
+        vm.expectRevert(JobBoardCore.ALREADY_COMMITTED.selector);
         board.commit(jobId, H(0xff));
         vm.warp(1099);
         _commit(D2, H(0x22), H(0x02)); // one second before the deadline: still open
         vm.warp(1100);
         vm.prank(D9);
-        vm.expectRevert(JobBoard.COMMIT_CLOSED.selector);
+        vm.expectRevert(JobBoardCore.COMMIT_CLOSED.selector);
         board.commit(jobId, H(0xff));
     }
 
     function test_revealIsOnlyAllowedInCommitDlToRevealDl() public {
         _commit(D1, H(0x11), H(0x01));
         vm.prank(D1);
-        vm.expectRevert(JobBoard.REVEAL_WINDOW.selector);
+        vm.expectRevert(JobBoardCore.REVEAL_WINDOW.selector);
         board.reveal(jobId, H(0x11), H(0x01));
         vm.warp(1200);
         vm.prank(D1);
-        vm.expectRevert(JobBoard.REVEAL_WINDOW.selector);
+        vm.expectRevert(JobBoardCore.REVEAL_WINDOW.selector);
         board.reveal(jobId, H(0x11), H(0x01));
         vm.warp(1199);
         _reveal(D1, H(0x11), H(0x01)); // the last open second
@@ -170,14 +171,14 @@ contract JobBoardTest is Test {
         _commit(D1, H(0x11), H(0x01));
         vm.warp(1150);
         vm.prank(D1);
-        vm.expectRevert(JobBoard.COMMIT_MISMATCH.selector);
+        vm.expectRevert(JobBoardCore.COMMIT_MISMATCH.selector);
         board.reveal(jobId, H(0x11), H(0x02));
         vm.prank(D2); // never committed
-        vm.expectRevert(JobBoard.COMMIT_MISMATCH.selector);
+        vm.expectRevert(JobBoardCore.COMMIT_MISMATCH.selector);
         board.reveal(jobId, H(0x11), H(0x01));
         _reveal(D1, H(0x11), H(0x01));
         vm.prank(D1);
-        vm.expectRevert(JobBoard.ALREADY_REVEALED.selector);
+        vm.expectRevert(JobBoardCore.ALREADY_REVEALED.selector);
         board.reveal(jobId, H(0x11), H(0x01));
     }
 
@@ -193,10 +194,10 @@ contract JobBoardTest is Test {
         board.commit(job2, c1); // replayed from job 1
         vm.warp(1150);
         vm.prank(D2);
-        vm.expectRevert(JobBoard.COMMIT_MISMATCH.selector);
+        vm.expectRevert(JobBoardCore.COMMIT_MISMATCH.selector);
         board.reveal(jobId, H(0x11), H(0x01));
         vm.prank(D1);
-        vm.expectRevert(JobBoard.COMMIT_MISMATCH.selector);
+        vm.expectRevert(JobBoardCore.COMMIT_MISMATCH.selector);
         board.reveal(job2, H(0x11), H(0x01));
     }
 
@@ -211,18 +212,18 @@ contract JobBoardTest is Test {
     function test_onlyTheVerifierScoresOnlyRevealedOnlyOnceOnlyBeforeScoreDl() public {
         _twoRevealed();
         vm.prank(D2);
-        vm.expectRevert(JobBoard.NOT_VERIFIER.selector);
+        vm.expectRevert(JobBoardCore.NOT_VERIFIER.selector);
         board.postScore(jobId, D1, true, 800, H(0x33));
         vm.prank(VERIFIER);
-        vm.expectRevert(JobBoard.NOT_REVEALED.selector);
+        vm.expectRevert(JobBoardCore.NOT_REVEALED.selector);
         board.postScore(jobId, D9, true, 800, H(0x33));
         _score(D1, true, 800); // still in the Reveal window: allowed
         vm.prank(VERIFIER);
-        vm.expectRevert(JobBoard.ALREADY_SCORED.selector);
+        vm.expectRevert(JobBoardCore.ALREADY_SCORED.selector);
         board.postScore(jobId, D1, true, 700, H(0x33));
         vm.warp(1300);
         vm.prank(VERIFIER);
-        vm.expectRevert(JobBoard.SCORE_CLOSED.selector);
+        vm.expectRevert(JobBoardCore.SCORE_CLOSED.selector);
         board.postScore(jobId, D2, true, 600, H(0x33));
     }
 
@@ -230,7 +231,7 @@ contract JobBoardTest is Test {
         _commit(D1, H(0x11), H(0x01));
         vm.warp(1150);
         vm.prank(VERIFIER);
-        vm.expectRevert(JobBoard.NOT_REVEALED.selector);
+        vm.expectRevert(JobBoardCore.NOT_REVEALED.selector);
         board.postScore(jobId, D1, true, 800, H(0x33));
     }
 
@@ -245,7 +246,7 @@ contract JobBoardTest is Test {
         vm.prank(D1);
         b.reveal(id, H(0x11), H(0x01));
         vm.prank(address(0));
-        vm.expectRevert(JobBoard.NOT_VERIFIER.selector);
+        vm.expectRevert(JobBoardCore.NOT_VERIFIER.selector);
         b.postScore(id, D1, true, 812, H(0x33));
     }
 
@@ -274,7 +275,7 @@ contract JobBoardTest is Test {
         _twoRevealed();
         _score(D1, true, 812);
         vm.prank(CLIENT);
-        vm.expectRevert(JobBoard.TOO_EARLY.selector);
+        vm.expectRevert(JobBoardCore.TOO_EARLY.selector);
         board.finalize(jobId);
         vm.warp(1300);
         vm.recordLogs();
@@ -283,13 +284,13 @@ contract JobBoardTest is Test {
         assertEq(address(board).balance, 0, "escrow");
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1, "one log");
-        assertEq(logs[0].topics[0], JobBoard.Finalized.selector, "Finalized");
+        assertEq(logs[0].topics[0], JobBoardCore.Finalized.selector, "Finalized");
         (uint256 bounty, address caller) = abi.decode(logs[0].data, (uint256, address));
         assertEq(bounty, BOUNTY, "event bounty");
         assertEq(caller, CLIENT, "event caller");
-        vm.expectRevert(JobBoard.SETTLED.selector);
+        vm.expectRevert(JobBoardCore.SETTLED.selector);
         board.finalize(jobId);
-        vm.expectRevert(JobBoard.SETTLED.selector);
+        vm.expectRevert(JobBoardCore.SETTLED.selector);
         board.refund(jobId);
     }
 
@@ -297,22 +298,22 @@ contract JobBoardTest is Test {
         _twoRevealed();
         _score(D1, false, 812);
         vm.warp(1300);
-        vm.expectRevert(JobBoard.NO_PASS.selector);
+        vm.expectRevert(JobBoardCore.NO_PASS.selector);
         board.finalize(jobId);
         vm.prank(D9); // anyone may trigger the refund; the money goes to the client
         board.refund(jobId);
         assertEq(CLIENT.balance, START, "client balance");
         assertEq(address(board).balance, 0, "escrow");
-        assertEq(uint256(board.getJob(jobId).settled), uint256(JobBoard.Settled.Refunded), "Refunded");
-        vm.expectRevert(JobBoard.SETTLED.selector);
+        assertEq(uint256(board.getJob(jobId).settled), uint256(JobBoardCore.Settled.Refunded), "Refunded");
+        vm.expectRevert(JobBoardCore.SETTLED.selector);
         board.refund(jobId);
-        vm.expectRevert(JobBoard.SETTLED.selector);
+        vm.expectRevert(JobBoardCore.SETTLED.selector);
         board.finalize(jobId);
     }
 
     function test_refundIsTooEarlyBeforeScoreDl() public {
         vm.warp(1299);
-        vm.expectRevert(JobBoard.TOO_EARLY.selector);
+        vm.expectRevert(JobBoardCore.TOO_EARLY.selector);
         board.refund(jobId);
     }
 
@@ -320,7 +321,7 @@ contract JobBoardTest is Test {
         _twoRevealed();
         _score(D1, true, 812);
         vm.warp(1300);
-        vm.expectRevert(JobBoard.HAS_PASS.selector);
+        vm.expectRevert(JobBoardCore.HAS_PASS.selector);
         board.refund(jobId);
     }
 
@@ -336,11 +337,11 @@ contract JobBoardTest is Test {
         vm.warp(1200);
         _score(D1, true, 812);
         vm.prank(MILL);
-        vm.expectRevert(JobBoard.NOT_FINALIZED.selector);
+        vm.expectRevert(JobBoardCore.NOT_FINALIZED.selector);
         board.markPrinting(jobId, "L-9");
         vm.warp(1300);
         _finalize();
-        assertEq(uint256(board.getJob(jobId).settled), uint256(JobBoard.Settled.Finalized), "Finalized");
+        assertEq(uint256(board.getJob(jobId).settled), uint256(JobBoardCore.Settled.Finalized), "Finalized");
         vm.prank(MILL);
         board.markPrinting(jobId, "L-9");
         vm.prank(MILL);
@@ -348,12 +349,12 @@ contract JobBoardTest is Test {
 
         Vm.Log[] memory logs = vm.getRecordedLogs();
         bytes32[6] memory want = [
-            JobBoard.Committed.selector,
-            JobBoard.Revealed.selector,
-            JobBoard.Scored.selector,
-            JobBoard.Finalized.selector,
-            JobBoard.PrintStarted.selector,
-            JobBoard.PrintDone.selector
+            JobBoardCore.Committed.selector,
+            JobBoardCore.Revealed.selector,
+            JobBoardCore.Scored.selector,
+            JobBoardCore.Finalized.selector,
+            JobBoardCore.PrintStarted.selector,
+            JobBoardCore.PrintDone.selector
         ];
         assertEq(logs.length, want.length, "log count");
         for (uint256 i = 0; i < logs.length; i++) {
@@ -370,10 +371,10 @@ contract JobBoardTest is Test {
         vm.warp(1300);
         board.refund(jobId);
         vm.prank(MILL);
-        vm.expectRevert(JobBoard.NOT_FINALIZED.selector);
+        vm.expectRevert(JobBoardCore.NOT_FINALIZED.selector);
         board.markPrinting(jobId, "L-9");
         vm.prank(MILL);
-        vm.expectRevert(JobBoard.NOT_FINALIZED.selector);
+        vm.expectRevert(JobBoardCore.NOT_FINALIZED.selector);
         board.markDone(jobId, H(0x44));
     }
 
@@ -387,7 +388,7 @@ contract JobBoardTest is Test {
         address[4] memory who = [CLIENT, D1, address(this), MILL];
         for (uint256 i = 0; i < who.length; i++) {
             vm.prank(who[i]);
-            vm.expectRevert(JobBoard.NOT_VERIFIER.selector);
+            vm.expectRevert(JobBoardCore.NOT_VERIFIER.selector);
             board.postScore(jobId, D1, true, 1, H(0x33));
         }
     }
@@ -396,18 +397,18 @@ contract JobBoardTest is Test {
         _twoRevealed();
         assertEq(board.owner(), address(this), "owner");
         vm.prank(VERIFIER);
-        vm.expectRevert(JobBoard.NOT_OWNER.selector);
+        vm.expectRevert(JobBoardCore.NOT_OWNER.selector);
         board.setVerifier(D1);
         board.setVerifier(MILL);
         assertEq(board.verifier(), MILL, "verifier");
         vm.prank(VERIFIER);
-        vm.expectRevert(JobBoard.NOT_VERIFIER.selector);
+        vm.expectRevert(JobBoardCore.NOT_VERIFIER.selector);
         board.postScore(jobId, D1, true, 1, H(0x33));
         vm.prank(MILL);
         board.postScore(jobId, D1, true, 1, H(0x33));
         board.setVerifier(address(0)); // disables scoring
         vm.prank(address(0));
-        vm.expectRevert(JobBoard.NOT_VERIFIER.selector);
+        vm.expectRevert(JobBoardCore.NOT_VERIFIER.selector);
         board.postScore(jobId, D2, true, 1, H(0x33));
     }
 
@@ -445,7 +446,7 @@ contract JobBoardTest is Test {
     function test_reentrancyFromAMaliciousWinnerIsRefused() public {
         (ContractActor a,) = _contractWinner(ContractActor.Mode.Reenter);
         _finalize();
-        bytes memory reentrant = abi.encodeWithSelector(JobBoard.REENTRANT.selector);
+        bytes memory reentrant = abi.encodeWithSelector(JobBoardCore.REENTRANT.selector);
         assertEq(a.reentryAttempts(), 1, "attempts");
         assertEq(keccak256(a.errFinalize()), keccak256(reentrant), "finalize re-entry");
         assertEq(keccak256(a.errRefund()), keccak256(reentrant), "refund re-entry");
@@ -465,7 +466,7 @@ contract JobBoardTest is Test {
         assertEq(logs[1].topics[0], JobBoard.PayoutDeferred.selector, "PayoutDeferred");
         assertEq(board.owed(address(a)), BOUNTY, "owed");
         assertEq(address(board).balance, BOUNTY + 7, "still held");
-        vm.expectRevert(JobBoard.SETTLED.selector);
+        vm.expectRevert(JobBoardCore.SETTLED.selector);
         board.refund(jobId); // never both awarded and refunded
         vm.expectRevert(JobBoard.PAY_FAILED.selector);
         a.withdraw(); // still refusing: the credit is kept (whole tx reverts)
@@ -491,7 +492,7 @@ contract JobBoardTest is Test {
         vm.prank(CLIENT);
         board.finalize{gas: 3_000_000}(jobId);
         assertEq(board.owed(address(a)), BOUNTY, "deferred");
-        assertEq(uint256(board.getJob(jobId).settled), uint256(JobBoard.Settled.Finalized), "settled");
+        assertEq(uint256(board.getJob(jobId).settled), uint256(JobBoardCore.Settled.Finalized), "settled");
     }
 
     function test_aClientThatRefusesTheRefundIsCredited() public {
@@ -502,7 +503,7 @@ contract JobBoardTest is Test {
         vm.warp(1300);
         board.refund(id);
         assertEq(board.owed(address(c)), 50, "owed");
-        vm.expectRevert(JobBoard.SETTLED.selector);
+        vm.expectRevert(JobBoardCore.SETTLED.selector);
         board.finalize(id);
         c.setMode(ContractActor.Mode.Accept, 0);
         c.withdraw();
@@ -567,7 +568,7 @@ contract JobBoardTest is Test {
         }
         vm.warp(1300);
         if (want == address(0)) {
-            vm.expectRevert(JobBoard.NO_PASS.selector);
+            vm.expectRevert(JobBoardCore.NO_PASS.selector);
             board.finalize(jobId);
             board.refund(jobId);
             assertEq(CLIENT.balance, START, "refunded");

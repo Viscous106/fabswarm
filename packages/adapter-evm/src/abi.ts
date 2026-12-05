@@ -97,7 +97,7 @@ export const jobBoardAbi = [
       {
         "name": "",
         "type": "tuple",
-        "internalType": "struct JobBoard.Entry",
+        "internalType": "struct JobBoardCore.Entry",
         "components": [
           {
             "name": "commitment",
@@ -138,7 +138,7 @@ export const jobBoardAbi = [
       {
         "name": "",
         "type": "tuple",
-        "internalType": "struct JobBoard.Job",
+        "internalType": "struct JobBoardCore.Job",
         "components": [
           {
             "name": "client",
@@ -183,7 +183,7 @@ export const jobBoardAbi = [
           {
             "name": "settled",
             "type": "uint8",
-            "internalType": "enum JobBoard.Settled"
+            "internalType": "enum JobBoardCore.Settled"
           },
           {
             "name": "bounty",
