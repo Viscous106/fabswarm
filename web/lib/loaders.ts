@@ -5,6 +5,7 @@
 import { Draft, hashBytes, orderOf, RemoteError, Rules, type JobView, type Order, type RateCard } from "@fabswarm/core";
 import { ApiUnavailable, type Api, type ChainInfo } from "./api.ts";
 import type { ChainBalances } from "./chainBalances.ts";
+import type { ChainTrust, JobTrust } from "./trust.ts";
 import { boardRows, type BoardRow } from "./board.ts";
 import { asPayment, lastSeq, quotesOf, type PaymentData, type QuoteEvent } from "./events.ts";
 import { buildFlow, type FlowGroup } from "./flow.ts";
@@ -21,6 +22,7 @@ export interface LoaderConfig {
   publicApiUrl: string; // what a person's browser or shell can reach (links, copyable commands)
   rootName: string; // fabswarm.eth
   chainBalances?: ChainBalances | null; // chain mode: balances read from the node (lib/chainBalances.ts); null = not configured
+  chainTrust?: ChainTrust | null; // chain mode: ratings and escrow locks read from the contracts (lib/trust.ts); null = not configured
 }
 
 export type Memo = <T>(fn: () => Promise<T>) => () => Promise<T>;
@@ -45,6 +47,9 @@ export interface JobPage {
   winnerReport: LoadedReport | null;
   winnerReportHash: string | null;
   names: NameBook;
+  // chain mode with PCBX_RATINGS_ADDRESS / PCBX_ESCROW_ADDRESS: what the contracts say; null when not configured or failed (trustNote)
+  trust: JobTrust | null;
+  trustNote: string | null;
   lastSeq: number;
 }
 export interface FlowPage {
@@ -166,15 +171,32 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
         const p = asPayment(e);
         return p ? [p] : [];
       });
+      const receipts = buildReceipts({ quotes, payments, history, features: winnerReport?.report.features ?? null, book, order, jobRules, mfrRules: Object.fromEntries(mfrRulesList) });
+
+      let trust: JobTrust | null = null;
+      let trustNote: string | null = null;
+      if (cfg.chainTrust) {
+        const c = await chain();
+        if (c) {
+          const mfrs = receipts.map((r) => r.manufacturer.address).filter((a): a is string => typeof a === "string");
+          try {
+            trust = await cfg.chainTrust(jobId, mfrs, c);
+          } catch (e) {
+            trustNote = e instanceof Error ? e.message : "the chain node did not answer";
+          }
+        }
+      }
 
       return {
         job,
         steps: buildTimeline(job, evs, { names: book, apiUrl: cfg.publicApiUrl, image: image ?? undefined, reportImages }),
         order,
-        receipts: buildReceipts({ quotes, payments, history, features: winnerReport?.report.features ?? null, book, order, jobRules, mfrRules: Object.fromEntries(mfrRulesList) }),
+        receipts,
         winnerReport,
         winnerReportHash: winnerScore?.reportHash ?? null,
         names: book,
+        trust,
+        trustNote,
         lastSeq: lastSeq(evs),
       };
     },

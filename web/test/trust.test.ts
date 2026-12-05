@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import { createLoaders } from "../lib/loaders.ts";
+import { chainTrustFrom, chainTrustFromEnv, ChainTrustError, lockSentence, ratingSentence, type EscrowLock } from "../lib/trust.ts";
+import { fakeApi, fakeData } from "./fixtures/fakeApi.ts";
+
+const RATINGS = "0x00000000000000000000000000000000000000aa";
+const ESCROW = "0x00000000000000000000000000000000000000ee";
+const MILL = "0x00000000000000000000000000000000000000a1";
+const SIM = "0x00000000000000000000000000000000000000a2";
+const CLIENT = "0x00000000000000000000000000000000000000c1";
+const CHAIN = { mode: "chain" as const, chainId: 296, contract: "0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d", ok: true, lagging: null, indexedBlock: 1, head: 1, units: "hedera" as const };
+
+type Call = { address: string; functionName: string; args?: readonly unknown[] };
+// A stand-in for the two contracts: MILL has two ratings (5 on a 3x bounty, 1 on a 1x bounty), SIM none; three locks,
+// two of them for job 7.
+function fakeClient(calls: Call[] = []) {
+  const lock = (jobId: number, state: number, deliveredAt: number) => ({
+    client: CLIENT, deliverBy: 2000n, reviewSeconds: 600, payee: MILL, deliveredAt: BigInt(deliveredAt), state, jobId: BigInt(jobId), amount: 69_638_000n,
+  });
+  const locks: Record<string, ReturnType<typeof lock>> = { "1": lock(7, 4, 1500), "2": lock(8, 1, 0), "3": lock(7, 2, 1800) };
+  return {
+    readContract: async (c: Call) => {
+      calls.push(c);
+      if (c.address === RATINGS && c.functionName === "scoreOf") {
+        const who = String(c.args![0]);
+        expect(c.args![1]).toBe(1); // the manufacturer role
+        return who === MILL ? { count: 2n, sum: 6n, weight: 400n, weightedSum: 1600n } : { count: 0n, sum: 0n, weight: 0n, weightedSum: 0n };
+      }
+      if (c.address === ESCROW && c.functionName === "lockCount") return 3n;
+      if (c.address === ESCROW && c.functionName === "getLock") return locks[String(c.args![0])];
+      throw new Error(`unexpected call ${c.functionName} on ${c.address}`);
+    },
+  };
+}
+
+describe("chainTrustFrom: ratings and escrow locks straight from the contracts", () => {
+  it("rates each quoted manufacturer once and keeps only this job's locks, in tinybars", async () => {
+    const calls: Call[] = [];
+    const read = chainTrustFrom({ client: fakeClient(calls) as never, ratings: RATINGS, escrow: ESCROW });
+    const t = await read(7, [MILL, MILL.toUpperCase().replace("0X", "0x"), SIM, "not-an-address"], CHAIN);
+    expect(t.ratings).toEqual([
+      { address: MILL, count: 2, average: 4, priceFactor: 0.95 }, // weighted 4 of 5: competes 5% cheaper
+      { address: SIM, count: 0, average: null, priceFactor: 1 },
+    ]);
+    expect(t.locks.map((l) => [l.lockId, l.state, l.amount, l.releasableAt])).toEqual([
+      [1, "Released", 69_638_000, 2100],
+      [3, "Delivered", 69_638_000, 2400],
+    ]);
+    expect(t).toMatchObject({ totalLocks: 3, scanned: 3, ratingsAddress: RATINGS, escrowAddress: ESCROW });
+    expect(calls.filter((c) => c.functionName === "scoreOf")).toHaveLength(2);
+  });
+  it("scans only the newest locks when there are many, and says so", async () => {
+    const read = chainTrustFrom({ client: fakeClient() as never, escrow: ESCROW, maxScan: 1 });
+    const t = await read(7, [], CHAIN);
+    expect(t.locks.map((l) => l.lockId)).toEqual([3]);
+    expect(t).toMatchObject({ scanned: 1, totalLocks: 3, ratings: [] });
+  });
+  it("refuses units that would misprice the amounts, and bad addresses", async () => {
+    const read = chainTrustFrom({ client: fakeClient() as never, escrow: ESCROW });
+    await expect(read(7, [], { ...CHAIN, units: "scaled" as never })).rejects.toThrow(ChainTrustError);
+    expect(() => chainTrustFrom({ client: fakeClient() as never, ratings: "0x12" })).toThrow(/PCBX_RATINGS_ADDRESS/);
+  });
+  it("from the environment: null without an RPC URL or without either contract; a node failure never shows the URL", async () => {
+    expect(chainTrustFromEnv({})).toBeNull();
+    expect(chainTrustFromEnv({ PCBX_CHAIN_RPC_URL: "http://127.0.0.1:9" })).toBeNull();
+    const bad = chainTrustFromEnv({ PCBX_CHAIN_RPC_URL: "http://127.0.0.1:9", PCBX_ESCROW_ADDRESS: "nope" })!;
+    await expect(bad(1, [], CHAIN)).rejects.toThrow(/PCBX_ESCROW_ADDRESS/); // a note on the page, not a crash at start
+    const read = chainTrustFromEnv({ PCBX_CHAIN_RPC_URL: "http://127.0.0.1:9/secret-api-key-123", PCBX_ESCROW_ADDRESS: ESCROW })!;
+    const e = await read(1, [], CHAIN).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ChainTrustError);
+    expect((e as Error).message).not.toMatch(/secret-api-key|127\.0\.0\.1/);
+  }, 20_000);
+});
+
+describe("the sentences on the panel", () => {
+  const base: EscrowLock = { lockId: 1, payee: MILL, client: CLIENT, amount: 1, state: "Locked", deliverBy: 2000, deliveredAt: null, reviewSeconds: 600, releasableAt: null };
+  it("say what happened and what can happen next", () => {
+    expect(lockSentence(base, 1000)).toMatch(/must mark the board delivered by 1970-01-01 00:33 UTC/);
+    expect(lockSentence(base, 2001)).toMatch(/anyone can now return the money/);
+    const delivered = { ...base, state: "Delivered" as const, deliveredAt: 1500, releasableAt: 2100 };
+    expect(lockSentence(delivered, 1600)).toMatch(/dispute until 1970-01-01 00:35 UTC/);
+    expect(lockSentence(delivered, 2100)).toMatch(/anyone can release/);
+    expect(lockSentence({ ...base, state: "Disputed" }, 0)).toMatch(/verifier decides/);
+    expect(lockSentence({ ...base, state: "Released" }, 0)).toMatch(/manufacturer was paid/);
+    expect(lockSentence({ ...base, state: "Refunded" }, 0)).toMatch(/back to the client/);
+    expect(ratingSentence({ address: MILL, count: 1, average: 5, priceFactor: 0.9 })).toBe("5.0 of 5 from 1 rating");
+    expect(ratingSentence({ address: MILL, count: 0, average: null, priceFactor: 1 })).toMatch(/not rated yet/);
+  });
+});
+
+describe("loadJob with a trust reader", () => {
+  const chainApi = () => ({ ...fakeApi(fakeData(), []), chain: async () => CHAIN });
+  it("asks about the job's quoted manufacturers; without chain mode it never asks", async () => {
+    let asked: { jobId: number; mfrs: string[] } | null = null;
+    const chainTrust = async (jobId: number, mfrs: string[]) => {
+      asked = { jobId, mfrs };
+      return { ratingsAddress: RATINGS, escrowAddress: null, ratings: [], locks: [], scanned: 0, totalLocks: 0 };
+    };
+    const page = await createLoaders(chainApi(), { publicApiUrl: "http://x", rootName: "fabswarm.eth", chainTrust }).loadJob(1);
+    expect(asked!.jobId).toBe(1);
+    expect(page!.trust?.ratingsAddress).toBe(RATINGS);
+    expect(page!.trustNote).toBeNull();
+    asked = null;
+    const off = await createLoaders(fakeApi(fakeData(), []), { publicApiUrl: "http://x", rootName: "fabswarm.eth", chainTrust }).loadJob(1);
+    expect(asked).toBeNull();
+    expect(off!.trust).toBeNull();
+  });
+  it("a failing node becomes a note on the page", async () => {
+    const page = await createLoaders(chainApi(), {
+      publicApiUrl: "http://x", rootName: "fabswarm.eth", chainTrust: async () => { throw new ChainTrustError("the chain node did not answer the trust query"); },
+    }).loadJob(1);
+    expect(page!.trust).toBeNull();
+    expect(page!.trustNote).toMatch(/did not answer/);
+  });
+});
