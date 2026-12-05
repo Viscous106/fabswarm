@@ -110,6 +110,32 @@ abstract contract JobBoardCore {
     function _commitmentOf(uint256 jobId, address designer, bytes32 layoutHash, bytes32 salt) internal pure returns (bytes32) {
         return keccak256(abi.encode(jobId, designer, layoutHash, salt));
     }
+
+    /// @dev Records a new job for `client` whose `bounty` the caller has taken (or is about to take, under the lock)
+    ///   into escrow. Callers hold the lock. `client` is msg.sender for postJob; JobBoardTokenViews.postJobWithPermit2
+    ///   passes the signer its Permit2 transfer proves.
+    function _recordJob(
+        address client,
+        uint256 bounty,
+        bytes32 draftHash,
+        bytes32 rulesHash,
+        uint64 commitDl,
+        uint64 revealDl,
+        uint64 scoreDl
+    ) internal returns (uint256 jobId) {
+        if (!(block.timestamp < commitDl && commitDl < revealDl && revealDl < scoreDl)) revert BAD_DEADLINES();
+        if (bounty == 0) revert BAD_AMOUNT();
+        jobId = ++jobCount;
+        Job storage j = _jobs[jobId];
+        j.client = client;
+        j.commitDl = commitDl;
+        j.revealDl = revealDl;
+        j.scoreDl = scoreDl;
+        j.bounty = bounty;
+        j.draftHash = draftHash;
+        j.rulesHash = rulesHash;
+        emit JobPosted(jobId, client, bounty, draftHash, rulesHash, commitDl, revealDl, scoreDl);
+    }
 }
 
 /// @title JobBoardRules: the rules that move a job, and the owner's verifier setting
@@ -209,18 +235,7 @@ abstract contract JobBoardRules is JobBoardCore {
         internal
         returns (uint256 jobId)
     {
-        if (!(block.timestamp < commitDl && commitDl < revealDl && revealDl < scoreDl)) revert BAD_DEADLINES();
-        if (bounty == 0) revert BAD_AMOUNT();
-        jobId = ++jobCount;
-        Job storage j = _jobs[jobId];
-        j.client = msg.sender;
-        j.commitDl = commitDl;
-        j.revealDl = revealDl;
-        j.scoreDl = scoreDl;
-        j.bounty = bounty;
-        j.draftHash = draftHash;
-        j.rulesHash = rulesHash;
-        emit JobPosted(jobId, msg.sender, bounty, draftHash, rulesHash, commitDl, revealDl, scoreDl);
+        return _recordJob(msg.sender, bounty, draftHash, rulesHash, commitDl, revealDl, scoreDl);
     }
 
     /// @dev Pays a settled job's bounty out of escrow. Runs after the job is marked settled, under the lock.

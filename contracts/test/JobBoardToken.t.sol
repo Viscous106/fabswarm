@@ -31,7 +31,7 @@ contract JobBoardTokenTest is Test {
         vm.warp(1000);
         tok = new FabToken();
         views = new JobBoardTokenViews();
-        board = new JobBoardToken(VERIFIER, address(tok), address(views));
+        board = new JobBoardToken(VERIFIER, address(tok), address(views), address(0));
         tok.mint(CLIENT, START);
         vm.prank(CLIENT);
         tok.approve(address(board), type(uint256).max);

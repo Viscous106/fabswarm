@@ -168,7 +168,7 @@ contract RatingsTest is Test {
     function test_worksWithTheTokenBoardToo() public {
         FabToken tok = new FabToken();
         JobBoardTokenViews views = new JobBoardTokenViews();
-        JobBoardToken tb = new JobBoardToken(VERIFIER, address(tok), address(views));
+        JobBoardToken tb = new JobBoardToken(VERIFIER, address(tok), address(views), address(0));
         Ratings tr = new Ratings(IJobBoardJobs(address(tb)));
         tok.mint(CLIENT, BOUNTY);
         vm.prank(CLIENT);
