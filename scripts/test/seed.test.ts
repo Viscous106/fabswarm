@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { makeApi, OPERATOR } from "@fabswarm/api/testing";
 import seedFile from "@fabswarm/api/seed" with { type: "json" };
 import { generateEnv, parseActors, parseEnv } from "../src/keys.ts";
-import { cardsOf, seed } from "../src/seed.ts";
+import { cardsOf, hederaAccountOf, seed } from "../src/seed.ts";
 
 const setup = (over: { faucet?: boolean } = {}) => {
   const env = parseEnv(generateEnv());
@@ -21,6 +21,27 @@ describe("seed", () => {
     await s.run();
     for (const a of s.actors.filter((x) => x.name)) expect(await s.api.registry.getAddress(a.name!), a.name).toBe(a.address);
     for (const id of ["mill", "sim", "verifier"]) expect(await s.api.registry.getText(s.by(id).name!, "eth.fabswarm.hedera-account"), id).toBe(s.by(id).address);
+  });
+
+  test("with x402 payments the payees' hedera-account is their Hedera account id (the buyers refuse an EVM address as payTo); addr stays the EVM address", async () => {
+    const s = setup();
+    const ids: Record<string, string> = { mill: "0.0.1001", sim: "0.0.1002", verifier: "0.0.1003" };
+    await seed({ apiUrl: "http://api.test", token: OPERATOR, actors: s.actors, fetch: s.api.fetch, log: () => {}, payeeAccount: async (a) => ids[a.id]! });
+    for (const id of ["mill", "sim", "verifier"]) {
+      expect(await s.api.registry.getText(s.by(id).name!, "eth.fabswarm.hedera-account"), id).toBe(ids[id]);
+      expect(await s.api.registry.getAddress(s.by(id).name!), id).toBe(s.by(id).address);
+    }
+  });
+
+  test("hederaAccountOf asks the mirror node for the account behind an EVM address, and says so when there is none", async () => {
+    const asked: string[] = [];
+    const mirror = (async (url: RequestInfo | URL) => {
+      asked.push(String(url));
+      return String(url).endsWith("/0xaaaa") ? new Response(JSON.stringify({ account: "0.0.11711134" })) : new Response("{}", { status: 404 });
+    }) as typeof fetch;
+    expect(await hederaAccountOf("0xaaaa", { mirror: "https://mirror.test/api/v1/", fetch: mirror })).toBe("0.0.11711134");
+    expect(asked).toEqual(["https://mirror.test/api/v1/accounts/0xaaaa"]);
+    await expect(hederaAccountOf("0xbbbb", { mirror: "https://mirror.test/api/v1", fetch: mirror })).rejects.toThrow(/no Hedera account for 0xbbbb.*404/);
   });
 
   test("writes the verifier's hedera-account last: the API's indexer starts when it appears, so the mill's and sim's must be there first", async () => {

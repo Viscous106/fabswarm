@@ -23,6 +23,18 @@ export interface SeedOptions {
   log?: (line: string) => void;
   faucet?: boolean; // default true; false (chain mode) skips the faucet step: the ledger is not read either
   cards?: { name: string; key: string; value: string }[]; // registry records to keep at these values (the seed file's cards)
+  // The value of a payee's eth.fabswarm.hedera-account (default: its EVM address, which native payments and Tachi pay). With x402
+  // on Hedera it must be the payee's 0.0.x account id: the buyers refuse any payTo that is not one (hederaAccountOf).
+  payeeAccount?: (a: Actor) => Promise<string>;
+}
+
+// The Hedera account id (0.0.x) behind an EVM address, from the mirror node. x402 pays to account ids.
+export async function hederaAccountOf(address: string, o: { mirror?: string; fetch?: typeof fetch } = {}): Promise<string> {
+  const base = (o.mirror ?? "https://testnet.mirrornode.hedera.com/api/v1").replace(/\/+$/, "");
+  const res = await (o.fetch ?? fetch)(`${base}/accounts/${address}`, { signal: AbortSignal.timeout(15_000) });
+  const account = res.ok ? ((await res.json()) as { account?: string }).account : undefined;
+  if (!account) throw new Error(`no Hedera account for ${address} on the mirror node (HTTP ${res.status}): fund it and run scripts/src/hedera-complete.ts`);
+  return account;
 }
 
 // The records `seed` keeps current: every manufacturer's rate card and rules from the seed file.
@@ -66,7 +78,7 @@ export async function seed(o: SeedOptions): Promise<{ name: string; address: str
   for (const a of ordered) {
     if (!a.name) continue;
     if (await put(a.name, "addr", a.address)) written++;
-    if (PAYEES.includes(a.id) && (await put(a.name, "eth.fabswarm.hedera-account", a.address))) written++;
+    if (PAYEES.includes(a.id) && (await put(a.name, "eth.fabswarm.hedera-account", o.payeeAccount ? await o.payeeAccount(a) : a.address))) written++;
     rows.push({ name: a.name, address: a.address });
   }
   log(`registry: ${written} record(s) written, ${rows.length} names have addresses`);
@@ -116,6 +128,9 @@ if (import.meta.main) {
     await seed({
       apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", token: env.PCBX_OPERATOR_TOKEN ?? "", actors: parseActors(env, env.PCBX_ROOT_NAME ?? "fabswarm.eth"),
       faucet: !env.PCBX_CHAIN_RPC_URL?.trim() && !tachi, // chain mode has no faucet: chain-setup.ts (or tachi deploy) funded the actors on the chain
+      // x402 on Hedera pays account ids, so each payee's record is its 0.0.x (it used to be the EVM address, and every
+      // seed reverted a hand-set account id: the designers then refused the verifier's 402 with PAY_TO).
+      ...(env.PCBX_PAYMENTS?.trim() === "x402" && !tachi ? { payeeAccount: (a: Actor) => hederaAccountOf(a.address, env.PCBX_MIRROR_URL?.trim() ? { mirror: env.PCBX_MIRROR_URL.trim() } : {}) } : {}),
       cards: cardsOf((JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "services", "api", "registry.seed.json"), "utf8")) as { records: { name: string; key: string; value: string }[] }).records),
     });
   } catch (e) {
