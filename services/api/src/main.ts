@@ -71,7 +71,7 @@ if (chain) {
     console.error(`chain mode: ${(e as Error).message}`);
     process.exit(1);
   }
-  app = createApp({ db, ledger, registry, board: mode.board, faucet: false, operatorToken: process.env.PCBX_OPERATOR_TOKEN ?? "", chain: mode, readOnly: process.env.PCBX_READ_ONLY === "1", writeToken: process.env.PCBX_WRITE_TOKEN ?? "", maxStoreBytes: Number(process.env.PCBX_FILES_MAX_BYTES) > 0 ? Number(process.env.PCBX_FILES_MAX_BYTES) : 268_435_456 });
+  app = createApp({ db, ledger, registry, board: mode.board, faucet: false, operatorToken: process.env.PCBX_OPERATOR_TOKEN ?? "", chain: mode, rootName: process.env.PCBX_ROOT_NAME?.trim() || "fabswarm.eth", readOnly: process.env.PCBX_READ_ONLY === "1", writeToken: process.env.PCBX_WRITE_TOKEN ?? "", maxStoreBytes: Number(process.env.PCBX_FILES_MAX_BYTES) > 0 ? Number(process.env.PCBX_FILES_MAX_BYTES) : 268_435_456 });
   const h = await mode.health();
   console.log(`chain mode: chain ${h.body.chainId}, JobBoard ${h.body.contract}, indexing from block ${h.body.indexedBlock + 1}`);
   chainMode = mode; // the indexer is started below, once the API listens and the payees are registered
@@ -84,6 +84,7 @@ if (chain) {
     board,
     faucet: process.env.PCBX_DEV_FAUCET === "1",
     operatorToken: process.env.PCBX_OPERATOR_TOKEN ?? "",
+    rootName: process.env.PCBX_ROOT_NAME?.trim() || "fabswarm.eth",
     readOnly: process.env.PCBX_READ_ONLY === "1", writeToken: process.env.PCBX_WRITE_TOKEN ?? "", maxStoreBytes: Number(process.env.PCBX_FILES_MAX_BYTES) > 0 ? Number(process.env.PCBX_FILES_MAX_BYTES) : 268_435_456,
   });
 }

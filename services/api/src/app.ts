@@ -12,6 +12,7 @@ import { getFile, MAX_FILE_BYTES, putFile } from "./files.ts";
 import { registerJobRoutes } from "./jobRoutes.ts";
 import type { LocalLedger } from "./ledger.ts";
 import type { LocalRegistry } from "./registry.ts";
+import { registerAgent } from "./registration.ts";
 
 export interface ApiDeps {
   db: Db;
@@ -23,6 +24,8 @@ export interface ApiDeps {
   chain?: Pick<ChainMode, "health">; // chain mode (chain/mode.ts): board and ledger writes refused, /health reports the chain
   readOnly?: boolean; // PCBX_READ_ONLY=1: every request that is not GET, HEAD or OPTIONS answers 405 READ_ONLY (the public snapshot API)
   writeToken?: string; // PCBX_WRITE_TOKEN (>= 16 characters): with readOnly, a bearer of it may POST /files and POST /logs/quote and nothing else
+  rootName?: string; // PCBX_ROOT_NAME (default fabswarm.eth): agents self-register as <label>.<root> (POST /registry/register)
+  now?: () => number; // unix seconds, for registration signatures; default the wall clock
   maxStoreBytes?: number; // PCBX_FILES_MAX_BYTES: with readOnly, the files table may not grow past this many bytes of content (507 STORE_FULL), so a leaked token cannot fill the disk
 }
 
@@ -39,7 +42,7 @@ export function createApp(d: ApiDeps): Hono {
   const app = new Hono();
 
   app.onError((err, c) => {
-    if (err instanceof ApiError) return c.json({ code: err.code }, err.status);
+    if (err instanceof ApiError) return c.json(err.message !== err.code ? { code: err.code, message: err.message } : { code: err.code }, err.status);
     console.error(err);
     return c.json({ code: "INTERNAL" }, 500);
   });
@@ -124,6 +127,12 @@ export function createApp(d: ApiDeps): Hono {
     const address = await d.registry.getAddress(c.req.param("name"));
     if (address === null) throw new ApiError(404, "NOT_FOUND");
     return c.json({ address });
+  });
+
+  // An agent registers itself with a signed registration (registration.ts): no operator token, the key owns the name.
+  app.post("/registry/register", async (c) => {
+    const result = await registerAgent({ db: d.db, registry: d.registry, root: d.rootName ?? "fabswarm.eth", body: await body(c), now: (d.now ?? (() => Math.floor(Date.now() / 1000)))() });
+    return c.json(result);
   });
 
   app.put("/registry/:name/text/:key", async (c) => {
