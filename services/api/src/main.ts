@@ -7,10 +7,13 @@
 // optional PCBX_CHAIN_ID, PCBX_CHAIN_UNITS, PCBX_CHAIN_CONFIRMATIONS, PCBX_CHAIN_POLL_MS, PCBX_CHAIN_MAX_LAG,
 // PCBX_CHAIN_INDEX_WAIT_SECONDS
 // (src/chain/mode.ts). The contract names the verifier.
+// Tachi: PCBX_CHAIN=tachi indexes the JobBoardToken of the Tachi signet deployment (deploy/tachi/signet.json, or
+// PCBX_TACHI_DEPLOYMENT) through adapter-tachi's transport, from its deployment height; the other chain settings still apply.
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { serve } from "@hono/node-server";
 import type { Hono } from "hono";
+import type { Transport } from "viem";
 import { createApp } from "./app.ts";
 import { chainSettings, connectChain, type ChainMode, type ChainSettings } from "./chain/mode.ts";
 import { payeeNamesFromEnv } from "./chain/payees.ts";
@@ -21,8 +24,18 @@ import { LocalLedger } from "./ledger.ts";
 import { LocalRegistry, type SeedRecord } from "./registry.ts";
 
 let chain: ChainSettings | null;
+let chainTransport: Transport | undefined;
 try {
-  chain = chainSettings(process.env);
+  if (process.env.PCBX_CHAIN?.trim()) {
+    const t = await import("@fabswarm/adapter-tachi/agent"); // loaded only for Tachi
+    t.tachiModeFromEnv(process.env);
+    const d = t.loadDeployment(process.env.PCBX_TACHI_DEPLOYMENT?.trim() || t.DEPLOYMENT_FILE);
+    if (!d?.complete) throw new Error(`PCBX_CHAIN=tachi: no complete Tachi deployment (run \`tachi deploy\`)`);
+    const rpcUrl = process.env.PCBX_TACHI_RPC_URL?.trim() || d.rpc;
+    // 1 port unit = 1 tFAB base unit; the board's deployment height is where the index starts.
+    chain = chainSettings({ ...process.env, PCBX_CHAIN_RPC_URL: rpcUrl, PCBX_JOBBOARD_ADDRESS: d.board, PCBX_CHAIN_START_BLOCK: String(d.startHeight), PCBX_CHAIN_UNITS: "native", PCBX_CHAIN_ID: String(d.chainId) });
+    chainTransport = t.tachiTransport({ rpc: new t.TachiRpc({ baseUrl: rpcUrl }) });
+  } else chain = chainSettings(process.env);
 } catch (e) {
   console.error((e as Error).message);
   process.exit(1);
@@ -53,7 +66,7 @@ let chainMode: ChainMode | undefined;
 if (chain) {
   let mode;
   try {
-    mode = await connectChain(chain, db, (line) => console.error(line));
+    mode = await connectChain(chain, db, (line) => console.error(line), chainTransport);
   } catch (e) {
     console.error(`chain mode: ${(e as Error).message}`);
     process.exit(1);

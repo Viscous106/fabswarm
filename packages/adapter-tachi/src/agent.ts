@@ -4,5 +4,5 @@
 export { agentWalletAbi } from "./artifacts.ts";
 export { DEPLOYMENT_FILE, loadDeployment, type TachiDeployment } from "./deployment.ts";
 export { tachiModeFromEnv, tachiPortsFromEnv, TachiConfigError, type PaymentGate, type TachiPorts } from "./fromEnv.ts";
-export { explorerTx, explorerAddress } from "./rpc.ts";
+export { explorerTx, explorerAddress, TachiRpc } from "./rpc.ts";
 export { tachiTransport } from "./transport.ts";
