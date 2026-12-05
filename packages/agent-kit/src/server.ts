@@ -1,4 +1,4 @@
-// The MCP server (HLD 11.6): the 8 client tools (rate_job included), the 5 designer tools and register_agent over any MCP transport. Tool results are JSON
+// The MCP server (HLD 11.6): the 9 client tools (rate_job and release_print included), the 5 designer tools and register_agent over any MCP transport. Tool results are JSON
 // text; a failing tool returns an MCP error (isError) carrying the message and never takes the server down.
 // Instructions ship in three places: this `instructions` field, AGENTS.md and skills/fabswarm/SKILL.md.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -8,11 +8,13 @@ import { budgetStatus, doctor, getQuotes, jobStatus, payAndPrint, postJob, print
 import type { KitCtx } from "./ctx.ts";
 import { commitLayout, getJob, listOpenJobs, requestVerification, revealLayout } from "./designer.ts";
 import { rateJob } from "./rate.ts";
+import { releasePrint } from "./release.ts";
 import { registerAgent } from "./register.ts";
 
 export const TOOL_NAMES = [
   "doctor", "budget_status", "post_job", "job_status", "get_quotes", "pay_and_print", "print_status",
   "list_open_jobs", "get_job", "commit_layout", "reveal_layout", "request_verification", "register_agent", "rate_job",
+  "release_print",
 ] as const;
 
 export const INSTRUCTIONS = `fabswarm is an open market for printed circuit boards. A client agent posts a job (a netlist draft and a bounty), designer agents compete to lay it out, a verifier scores the layouts, the smallest board that passes DRC wins the bounty, and manufacturers sell a print of the winner.
@@ -27,6 +29,7 @@ CLIENT workflow (you want a board made):
 5. pay_and_print { jobId, manufacturer }: only for a manufacturer whose verdict is ok. It fetches a fresh quote, verifies it again, checks the budget, then pays. It refuses an unverified quote and does not pay.
 6. print_status { jobId } to follow PrintStarted and PrintDone.
 7. rate_job { jobId, manufacturer, manufacturerScore, designerScore } once the print is done (or clearly failed): scores 1..5, written on chain, once per job, and weighted by the bounty. Only you, the job's client, can rate, and only the manufacturer that started this job's print. Rate honestly: later clients choose by these ratings.
+8. release_print { jobId } after print_status says done, when prints are escrowed (PCBX_ESCROW_ADDRESS): your payment was LOCKED for the manufacturer, and this releases it to them. Check the board first; if it is wrong, do not release (after the review window anyone may release, so raise it with the human quickly). NO_ESCROW means the print was paid directly.
 
 DESIGNER workflow (you want to win a bounty):
 1. list_open_jobs: jobs still in the commit phase.
@@ -127,6 +130,16 @@ export function createServer(ctx: KitCtx): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     (a) => respond(() => rateJob(ctx, a)),
+  );
+  server.registerTool(
+    "release_print",
+    {
+      description:
+        "As the job's client, release the escrowed print payment to the manufacturer after PrintDone (chain mode with PCBX_ESCROW_ADDRESS). The lock is read from the contract: it must say Delivered. Refusals: NO_ESCROW, NOT_CLIENT, NOT_DONE, NO_LOCK, NOT_DELIVERED, ALREADY_RELEASED.",
+      inputSchema: { jobId },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    },
+    (a) => respond(() => releasePrint(ctx, a)),
   );
 
   // ---- designer tools

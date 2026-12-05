@@ -69,6 +69,8 @@ if (x402 && !chain) die("PCBX_PAYMENTS=x402 needs chain mode (PCBX_CHAIN_RPC_URL
 const home = process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {};
 const ratingsPort = tachi?.ratings ?? chain?.ratings;
 const ratings = ratingsPort ? { ratings: ratingsPort } : {};
+// PCBX_ESCROW_ADDRESS: chain.payments LOCKS the print in PrintEscrow; release_print pays it out after PrintDone (not with x402)
+const escrow = chain?.escrow && !x402 ? { escrow: chain.escrow } : {};
 const ctx = tachi
   ? createCtx({
       apiUrl, key: key as `0x${string}`, policy, ...home, ...ratings, ...(registry ? { registry } : {}), network: tachi.network, asset: tachi.asset,
@@ -76,7 +78,7 @@ const ctx = tachi
     })
   : chain
   ? createCtx({
-      apiUrl, key: key as `0x${string}`, policy, ...home, ...ratings, ...(registry ? { registry } : {}), network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
+      apiUrl, key: key as `0x${string}`, policy, ...home, ...ratings, ...escrow, ...(registry ? { registry } : {}), network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
       ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(apiUrl, withApiToken(fetch, apiUrl, process.env.PCBX_API_TOKEN)), registry: new HttpRegistry(apiUrl) },
     })
   : createCtx({ apiUrl, key: key as `0x${string}`, policy, ...home, ...(registry ? { registry } : {}) });

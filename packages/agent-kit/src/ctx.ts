@@ -10,6 +10,7 @@
 // agent-endpoint[web]) to in-process apps; `now` is unix seconds, injectable for deadlines and the budget's day.
 // `ratings` is the on-chain Ratings contract (chain mode with PCBX_RATINGS_ADDRESS, or Tachi's deployment): get_quotes reads
 // each manufacturer's score from it and rate_job writes the client's ratings. Without it nothing is rated or read.
+import type { EscrowPort } from "./release.ts";
 import {
   HttpFiles, HttpJobBoard, HttpRegistry, LedgerPayments, withApiToken,
   type Address, type FilesPort, type JobBoardPort, type PaymentsPort, type RatingsPort, type RegistryPort,
@@ -45,6 +46,7 @@ export interface KitCtx {
   fetch?: typeof fetch;
   now?: () => number; // unix seconds; default is the wall clock
   ratings?: RatingsPort; // on-chain reputation; absent: quotes carry no rating and rate_job refuses
+  escrow?: EscrowPort; // the PrintEscrow (PCBX_ESCROW_ADDRESS): release_print pays the manufacturer after PrintDone; absent: it refuses
 }
 
 export const lowerAddress = (ctx: Pick<KitCtx, "account">): Address => ctx.account.address.toLowerCase() as Address;
@@ -71,6 +73,7 @@ export interface CreateCtxOptions {
   // ENS reader, so the client checks quotes against records it read from the chain itself, not through our API.
   registry?: RegistryPort;
   ratings?: RatingsPort; // the Ratings contract next to the board, signed with this agent's key
+  escrow?: EscrowPort; // the PrintEscrow next to the board, signed with this agent's key
 }
 
 // A state file that cannot be read does not throw here: the ctx gets a budget that refuses to spend and reports the
@@ -96,5 +99,6 @@ export function createCtx(o: CreateCtxOptions): KitCtx {
     ...(o.fetch || token ? { fetch: f } : {}),
     ...(o.now ? { now: o.now } : {}),
     ...(o.ratings ? { ratings: o.ratings } : {}),
+    ...(o.escrow ? { escrow: o.escrow } : {}),
   };
 }

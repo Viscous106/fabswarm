@@ -21,6 +21,7 @@ Client tools (you want a board made):
 | `pay_and_print` | `jobId`, `manufacturer` | Payment reference, print status link |
 | `print_status` | `jobId` | `PrintStarted` / `PrintDone`, photo |
 | `rate_job` | `jobId`, `manufacturer`, `manufacturerScore`, `designerScore` (1..5) | Rating tx per role, or the refusal code |
+| `release_print` | `jobId` | With `PCBX_ESCROW_ADDRESS`: the release tx that pays the escrowed print to the manufacturer after PrintDone, or the refusal code |
 
 Designer tools (you want to win a bounty):
 

@@ -8,3 +8,4 @@ export * from "./state.ts";
 export * from "./x402.ts";
 export * from "./register.ts";
 export * from "./rate.ts";
+export * from "./release.ts";

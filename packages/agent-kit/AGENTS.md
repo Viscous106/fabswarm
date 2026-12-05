@@ -23,6 +23,7 @@ claude mcp add --env PCBX_AGENT_KEY=0x<32-byte private key> --env PCBX_API_URL=h
 | `PCBX_CHAIN_RPC_URL`, `PCBX_JOBBOARD_ADDRESS` | Chain mode (the MCP server and `main.ts` read them): set BOTH or neither (one alone is refused). The board and payments then come from adapter-evm's `chainPortsFromEnv` with the agent's own key. |
 | `PCBX_CHAIN_START_BLOCK` | The contract's deployment block. **Required on every chain except local anvil** (31337, default 0). |
 | `PCBX_RATINGS_ADDRESS` | Chain mode, optional: the Ratings contract next to the board (`scripts/src/ratings-deploy.ts`). `get_quotes` then reads each manufacturer's on-chain rating and `rate_job` writes yours. On Tachi the deployment's Ratings is used when it has one. |
+| `PCBX_ESCROW_ADDRESS` | Chain mode, optional: the PrintEscrow next to the board (`scripts/src/escrow-deploy.ts`). `pay_and_print` then LOCKS the quoted amount for the manufacturer instead of paying it, and `release_print` pays it out after PrintDone (anyone may release once the review window passes with no dispute; nothing delivered by the deadline is refundable). Not with `PCBX_PAYMENTS=x402`. |
 | `PCBX_CHAIN_ID`, `PCBX_CHAIN_UNITS` | Optional chain id check; units `native`, `hedera` or `scaled` (`scaled` is demo/anvil only; the units must fit the node's chain id or the kit refuses to start). Hedera mainnet (295) is refused unless `PCBX_ALLOW_MAINNET=1`. |
 
 ### Chain mode (library use)
@@ -50,6 +51,7 @@ mode `doctor` reports `funds: not checked (chain mode)`, because there is no loc
 | `pay_and_print` | `jobId`, `manufacturer` | Payment reference, print status link |
 | `print_status` | `jobId` | `PrintStarted` / `PrintDone`, photo |
 | `rate_job` | `jobId`, `manufacturer`, `manufacturerScore`, `designerScore` (1..5) | Rating tx per role, or the refusal code |
+| `release_print` | `jobId` | With `PCBX_ESCROW_ADDRESS`: the release tx that pays the escrowed print to the manufacturer after PrintDone, or the refusal code |
 
 **Designer tools** (you want to win a bounty)
 
