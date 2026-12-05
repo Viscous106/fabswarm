@@ -107,11 +107,15 @@ if (import.meta.main) {
     console.error((e as Error).message);
     process.exit(1);
   }
-  const env = { ...parseEnv(text), ...(process.env as Record<string, string>) };
+  const env: Record<string, string | undefined> = { ...parseEnv(text), ...(process.env as Record<string, string>) };
+  // PCBX_CHAIN=tachi (in the shell): the actors are the Tachi agents, so every addr and payee record is the Tachi address the
+  // agent signs with (keys from `tachi keys`), and there is no faucet (the funder gave each agent its gas and tokens on Tachi).
+  const tachi = env.PCBX_CHAIN?.trim() === "tachi";
+  if (tachi) for (const id of ["client", "d1", "d2", "d3", "verifier", "mill", "sim"]) env[`PCBX_KEY_${id.toUpperCase()}`] = env[`PCBX_TACHI_KEY_${id.toUpperCase()}`];
   try {
     await seed({
       apiUrl: env.PCBX_API_URL ?? "http://localhost:8787", token: env.PCBX_OPERATOR_TOKEN ?? "", actors: parseActors(env, env.PCBX_ROOT_NAME ?? "fabswarm.eth"),
-      faucet: !env.PCBX_CHAIN_RPC_URL?.trim(), // chain mode has no faucet: chain-setup.ts funded the actors on the chain
+      faucet: !env.PCBX_CHAIN_RPC_URL?.trim() && !tachi, // chain mode has no faucet: chain-setup.ts (or tachi deploy) funded the actors on the chain
       cards: cardsOf((JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "services", "api", "registry.seed.json"), "utf8")) as { records: { name: string; key: string; value: string }[] }).records),
     });
   } catch (e) {
