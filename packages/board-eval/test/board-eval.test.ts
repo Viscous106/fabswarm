@@ -37,7 +37,13 @@ describe("readBoard", () => {
     const b = readBoard(boardText({ w: 20, h: 10, parts: [{ ref: "U1", x: 10, y: 5, w: 4, h: 2, side: "B", pads: [{ n: "1", x: -1, y: 0, drill: 0.8 }] }] }));
     const f = b.footprints[0]!;
     expect(f).toMatchObject({ ref: "U1", side: "B", x: 1000, y: 500, rot: 0, courtyard: { x0: 800, y0: 400, x1: 1200, y1: 600 } });
-    expect(f.pads).toEqual([{ number: "1", x: 900, y: 500, drill: 80 }]);
+    expect(f.pads).toEqual([{ number: "1", x: 900, y: 500, drill: 80, shape: "circle", w: 160, h: 160, angle: 0, net: "N1" }]);
+    expect(f.silk).toEqual([]); // the fixture draws only the courtyard
+  });
+
+  test("pad shape, size and angle are kept for drawing; a pad with no angle takes the footprint's rotation", () => {
+    const b = readBoard(boardText({ w: 20, h: 10, parts: [{ ref: "R1", x: 10, y: 5, w: 4, h: 2, rot: 90, pads: [{ n: "1", x: -1, y: 0 }] }] }));
+    expect(b.footprints[0]!.pads[0]).toMatchObject({ shape: "roundrect", w: 100, h: 150, angle: 90 });
   });
 
   test("a footprint rotated 90 degrees turns its courtyard and moves its pads as KiCad does (local +x goes up the screen)", () => {

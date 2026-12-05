@@ -14,6 +14,12 @@ export interface Pad {
   x: number;
   y: number;
   drill: number; // 0 for a surface-mount pad; the smaller dimension of an oval drill
+  // For drawing the board (web gallery), not for ranking:
+  shape: string; // "rect" | "roundrect" | "circle" | "oval" | ... as written
+  w: number; // pad size before rotation
+  h: number;
+  angle: number; // degrees on the board (KiCad writes the pad's absolute angle)
+  net: string;
 }
 
 export interface Footprint {
@@ -25,6 +31,7 @@ export interface Footprint {
   rot: number; // degrees
   courtyard: Box | null; // bounding box of the courtyard, on the board
   pads: Pad[];
+  silk: [number, number, number, number][]; // silkscreen strokes on the board (x1, y1, x2, y2), for drawing only
 }
 
 export interface Segment {
@@ -125,6 +132,22 @@ function readFootprint(f: SNode[]): Footprint {
     }
   }
 
+  // Silkscreen lines and rectangles, placed on the board (circles and text are skipped: drawing only).
+  const silk: [number, number, number, number][] = [];
+  for (const g of f) {
+    if (!isList(g) || (g[0] !== "fp_line" && g[0] !== "fp_rect") || !/^[FB]\.SilkS$/.test(layerOf(g))) continue;
+    const s0 = xy(child(g, "start"));
+    const e0 = xy(child(g, "end"));
+    if (!s0 || !e0) continue;
+    const corners: [number, number][] = g[0] === "fp_line" ? [s0, e0] : [s0, [e0[0], s0[1]], e0, [s0[0], e0[1]], s0];
+    corners.slice(1).forEach(([x2, y2], i) => {
+      const [x1, y1] = corners[i]!;
+      const [ax, ay] = toBoard(fx, fy, rot, x1, y1);
+      const [bx, by] = toBoard(fx, fy, rot, x2, y2);
+      silk.push([ax, ay, bx, by]);
+    });
+  }
+
   const pads: Pad[] = children(f, "pad").map((p) => {
     const pa = child(p, "at");
     const [x, y] = toBoard(fx, fy, rot, mm(pa?.[1]), mm(pa?.[2]));
@@ -134,10 +157,21 @@ function readFootprint(f: SNode[]): Footprint {
       const vals = d.slice(1).filter((v): v is string => typeof v === "string" && Number.isFinite(Number(v)));
       drill = vals.length === 0 ? 0 : Math.min(...vals.map((v) => mm(v)));
     }
-    return { number: str(p[1]), x, y, drill };
+    const size = child(p, "size");
+    return {
+      number: str(p[1]),
+      x,
+      y,
+      drill,
+      shape: str(p[3]),
+      w: size ? mm(size[1]) : 0,
+      h: size ? mm(size[2] ?? size[1]) : 0,
+      angle: num(pa?.[3], rot),
+      net: str(child(p, "net")?.[1]),
+    };
   });
 
-  return { ref, lib: str(f[1]), side, x: fx, y: fy, rot, courtyard, pads };
+  return { ref, lib: str(f[1]), side, x: fx, y: fy, rot, courtyard, pads, silk };
 }
 
 export function readBoard(text: string): Board {
