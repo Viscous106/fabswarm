@@ -9,6 +9,9 @@ import { HEDERA_CHAIN_IDS, LOCAL_DEV_CHAIN_IDS } from "@fabswarm/adapter-evm";
 import type { ChainInfo } from "./api.ts";
 
 export type ChainUnits = "native" | "hedera" | "scaled";
+// Tachi (Bitcoin Signet, SatVM): the JobBoardToken escrows bounties in tFAB (8 decimals, the same scale as tinybars) and
+// every fee and print is x402 from the payer's capped AgentWallet. Kept here as a number so the site does not load the adapter.
+export const TACHI_CHAIN_ID = 1413695561;
 // null: /health answered and the API is in phase 1. "unknown": /health could not be read.
 export type ModeInput = ChainInfo | null | "unknown";
 
@@ -47,6 +50,7 @@ function amountSentence(units: ChainUnits | null): string {
 }
 
 function explorerSentence(chainId: number): string {
+  if (chainId === TACHI_CHAIN_ID) return "no link template is set, so Tachi transactions are plain text here (set PCBX_EXPLORER_TX_URL=https://signet.tachibtcscan.com/tx/{rawtx}).";
   if (LOCAL_DEV_CHAIN_IDS.includes(chainId)) return "a local chain's transactions belong to no public explorer.";
   if (HEDERA_CHAIN_IDS.includes(chainId)) return "no link template is set, so Hedera transactions are plain text here (Hedera has public explorers).";
   return `no link template is set, so chain ${chainId}'s transactions are plain text here.`;
@@ -75,6 +79,16 @@ export function modeText(chain: ModeInput, unitsHint?: string | null, ensRoot?: 
       explorerNone: "phase 1 ledger ids belong to no public explorer.",
       contract: null,
       chainId: null,
+    };
+  }
+  if (chain.chainId === TACHI_CHAIN_ID) {
+    return {
+      name: `Tachi mode: the job board is the JobBoardToken contract on Tachi (Bitcoin Signet, chain ${TACHI_CHAIN_ID}); the API indexes its events. Bounties are escrowed in tFAB; fees and prints are x402 payments from each payer's capped AgentWallet.`,
+      control: `Local only. It signs Tachi transactions with the client key from the env file, which never leaves the server; gas is paid in sats from the key's own VTXOs. Each step waits for a Tachi block (about 5 s).`,
+      footer: `Tachi mode: the job board is a contract on Tachi (Bitcoin Signet), bounties are tFAB held by the contract, and fees and prints are x402 payments that each payer's AgentWallet checks against its owner's caps and payee list; ${ens ? `${ens}, and the files are on the API` : "the registry and the files are on the API"}. Amounts are tFAB (a test token with 8 decimals), written as integer base units underneath.`,
+      explorerNone: explorerSentence(chain.chainId),
+      contract: chain.contract,
+      chainId: chain.chainId,
     };
   }
   const units = chainUnits(chain, unitsHint);
