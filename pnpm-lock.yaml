@@ -16,6 +16,9 @@ importers:
       '@fabswarm/adapter-evm':
         specifier: workspace:*
         version: link:../../packages/adapter-evm
+      '@fabswarm/adapter-tachi':
+        specifier: workspace:*
+        version: link:../../packages/adapter-tachi
       '@fabswarm/agent-kit':
         specifier: workspace:*
         version: link:../../packages/agent-kit
@@ -213,6 +216,9 @@ importers:
       '@fabswarm/adapter-evm':
         specifier: workspace:*
         version: link:../adapter-evm
+      '@fabswarm/adapter-tachi':
+        specifier: workspace:*
+        version: link:../adapter-tachi
       '@fabswarm/adapter-x402':
         specifier: workspace:*
         version: link:../adapter-x402

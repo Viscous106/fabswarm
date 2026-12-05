@@ -6,10 +6,13 @@
 // Chain mode: with PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS both set (PCBX_CHAIN_ID and PCBX_CHAIN_UNITS optional), the
 // board and the payments are the chain's, signed with PCBX_AGENT_KEY; files and the registry stay on the API. A budget in
 // chain mode counts value only, not gas. PCBX_PAYMENTS=x402 (chain mode only) pays fees and prints as x402 on Hedera testnet: see x402.ts.
+// Tachi: PCBX_CHAIN=tachi puts the board on Tachi signet (bounties in tFAB) and pays fees and prints as x402 from this
+// agent's AgentWallet (deploy/tachi/signet.json); PCBX_AGENT_KEY must be one of the even-y keys `tachi keys` made.
 // stdout is the MCP channel: everything for humans goes to stderr.
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { chainModeFromEnv, chainPortsFromEnv, ChainConfigError, type ChainPorts } from "@fabswarm/adapter-evm";
+import { tachiModeFromEnv, tachiPortsFromEnv, TachiConfigError, type TachiPorts } from "@fabswarm/adapter-tachi";
 import { HttpFiles, HttpRegistry, withApiToken } from "@fabswarm/core";
 import { describeRegistry, registryFromEnv } from "@fabswarm/adapter-ens";
 import { createCtx } from "./ctx.ts";
@@ -44,21 +47,28 @@ try {
   die((e as Error).message);
 }
 let chain: ChainPorts | null = null;
+let tachi: TachiPorts | null = null;
 try {
-  if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: key as `0x${string}` });
+  if (tachiModeFromEnv(process.env)) tachi = tachiPortsFromEnv(process.env, { key });
+  else if (chainModeFromEnv(process.env)) chain = await chainPortsFromEnv(process.env, { key: key as `0x${string}` });
 } catch (e) {
-  if (!(e instanceof ChainConfigError)) throw e;
+  if (!(e instanceof ChainConfigError || e instanceof TachiConfigError)) throw e;
   die(e.message);
 }
 let x402;
 try {
-  x402 = await x402PaymentsFromEnv(process.env, key);
+  x402 = tachi ? null : await x402PaymentsFromEnv(process.env, key);
 } catch (e) {
   die((e as Error).message);
 }
 if (x402 && !chain) die("PCBX_PAYMENTS=x402 needs chain mode (PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS): x402 settles the fee and the print, the bounty and the payout stay on the JobBoard.");
 const home = process.env.PCBX_KIT_HOME ? { home: process.env.PCBX_KIT_HOME } : {};
-const ctx = chain
+const ctx = tachi
+  ? createCtx({
+      apiUrl, key: key as `0x${string}`, policy, ...home, ...(registry ? { registry } : {}), network: tachi.network, asset: tachi.asset,
+      ports: { board: tachi.board, payments: tachi.payments, files: new HttpFiles(apiUrl), registry: new HttpRegistry(apiUrl) },
+    })
+  : chain
   ? createCtx({
       apiUrl, key: key as `0x${string}`, policy, ...home, ...(registry ? { registry } : {}), network: x402 ? X402_NETWORK : chain.network, asset: x402 ? X402_ASSET : chain.asset,
       ports: { board: chain.board, payments: x402 ?? chain.payments, files: new HttpFiles(apiUrl, withApiToken(fetch, apiUrl, process.env.PCBX_API_TOKEN)), registry: new HttpRegistry(apiUrl) },
@@ -68,4 +78,4 @@ if (ctx.budget.fault) console.error(`warning: ${ctx.budget.fault.message}`); // 
 
 const server = createServer(ctx);
 await server.connect(new StdioServerTransport());
-console.error(`fabswarm agent kit ${ctx.account.address} connected (api: ${apiUrl}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""}; registry: ${describeRegistry(process.env)})`);
+console.error(`fabswarm agent kit ${ctx.account.address} connected (api: ${apiUrl}${tachi ? `, Tachi signet: board ${tachi.deployment.board}` : ""}${chain ? `, chain mode: ${chain.network}, contract ${process.env.PCBX_JOBBOARD_ADDRESS?.trim().toLowerCase()}` : ""}; registry: ${describeRegistry(process.env)})`);
