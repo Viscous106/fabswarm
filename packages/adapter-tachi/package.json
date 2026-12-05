@@ -1,0 +1,30 @@
+{
+  "name": "@fabswarm/adapter-tachi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "FabSwarm on Tachi (Bitcoin Signet, SatVM): the job board, x402 payments through a capped AgentWallet, keys, funding and deployment.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p . --noEmit",
+    "gen:artifacts": "node scripts/gen-artifacts.ts"
+  },
+  "dependencies": {
+    "@fabswarm/adapter-evm": "workspace:*",
+    "@fabswarm/core": "workspace:*",
+    "@noble/curves": "^1.9.1",
+    "@tachibtc/tachi-sdk-ts": "0.3.0",
+    "@tachibtc/taurus-vault-core": "0.4.1",
+    "@tachibtc/taurus-wallet-aggregator": "0.4.5",
+    "hono": "^4.13.23",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
