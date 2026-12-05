@@ -10,6 +10,8 @@
 //   check                  simulate every contract deploy on the live SatVM (no funds needed): gas against the cap
 //   guard [--send]         the client's AgentWallet allowing one payment and refusing two (wrong payee, over the cap), on
 //                          the live SatVM; --send commits them (explorer links in deploy/tachi/guard-signet.json)
+//   ratings                deploy the Ratings contract next to the board (reputation the job's client writes after
+//                          finalize); recorded as `ratings` in deploy/tachi/signet.json
 //   deploy                 deploy the contracts, give each agent gas and tokens, write deploy/tachi/signet.json
 //
 // Secrets: PCBX_TACHI_FUNDER_MNEMONIC and PCBX_TACHI_KEY_<AGENT> live only in .env.local. Nothing here prints them.
@@ -120,6 +122,27 @@ switch (cmd) {
     if (cases.some((c) => c.outcome !== c.expected)) process.exit(1);
     break;
   }
+  case "ratings": {
+    // One contract creation from the funder, simulated first by the sender (a failed Tachi tx still costs gas).
+    const { ratingsDeployData } = await import("@fabswarm/adapter-evm");
+    const { saveDeployment } = await import("../src/deployment.ts");
+    const { TachiSender } = await import("../src/sender.ts");
+    const { explorerTx } = await import("../src/agent.ts");
+    const d = loadDeployment();
+    if (!d?.complete) die("deploy first");
+    if (d!.ratings) die(`Ratings is already deployed at ${d!.ratings}`);
+    const f = funder();
+    const sender = new TachiSender({ rpc, keys: [f.account.key] });
+    const { hash, receipt } = await sender.send({ from: f.account.address, data: ratingsDeployData(d!.board as `0x${string}`) });
+    const created = receipt.contract_address ?? die(`the receipt of ${hash} has no contract address`);
+    const at = (created.startsWith("0x") ? created : `0x${created}`).toLowerCase();
+    if ((await rpc.code(at)) === "0x") die(`no code at ${at} after the deploy`);
+    d!.ratings = at;
+    d!.txs.ratings = hash;
+    saveDeployment(d!);
+    console.log(`Ratings at ${at} (gas ${receipt.gas_used}): ${explorerTx(hash)}`);
+    break;
+  }
   default:
-    die("commands: keys | check | status | guard [--send] | deposit <sats> | register <txid> <sats> | deploy");
+    die("commands: keys | check | status | guard [--send] | deposit <sats> | register <txid> <sats> | deploy | ratings");
 }

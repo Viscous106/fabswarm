@@ -29,6 +29,7 @@ export interface TachiDeployment {
   token: string; // tFAB, the test ERC-20 bounties and x402 payments use
   views: string;
   board: string; // JobBoardToken
+  ratings?: string; // Ratings next to the board (`tachi ratings` deploys it); absent until then
   agents: Record<AgentId, string>; // EVM addresses
   wallets: Partial<Record<AgentId, WalletDeployment>>;
   txs: Record<string, string>; // step -> transaction hash, for the explorer

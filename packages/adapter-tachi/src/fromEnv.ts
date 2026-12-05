@@ -9,7 +9,8 @@
 // The agent's key (its PCBX_AGENT_KEY, one of the PCBX_TACHI_KEY_* that `tachi keys` made) must be even-y (keys.ts).
 // It signs this agent's own board transactions (its gas comes from its own VTXOs) and, for a payer, its x402 payments.
 // Nothing here prints the key.
-import type { Address, PaymentsPort } from "@fabswarm/core";
+import { EvmRatings, makeClients } from "@fabswarm/adapter-evm";
+import type { Address, PaymentsPort, RatingsPort } from "@fabswarm/core";
 import type { PaidEnv } from "@fabswarm/core/server";
 import type { MiddlewareHandler } from "hono";
 import type { Hex } from "viem";
@@ -19,7 +20,7 @@ import { DEPLOYMENT_FILE, loadDeployment, type TachiDeployment } from "./deploym
 import { tachiAccount } from "./keys.ts";
 import { SIGNET_RPC, TachiRpc } from "./rpc.ts";
 import { TachiSender } from "./sender.ts";
-import { tachiTransport } from "./transport.ts";
+import { TACHI_CHAIN_ID, tachiTransport } from "./transport.ts";
 import { requireTachiPayment, TACHI_NETWORK, TachiX402Payments, tachiPaymentRefOf, type TachiSellerOptions } from "./x402.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -56,6 +57,7 @@ export interface TachiPorts {
   deployment: TachiDeployment;
   rpc: TachiRpc;
   sender: TachiSender;
+  ratings?: RatingsPort; // the deployment's Ratings contract, signed with this agent's key; absent if not deployed
   // claimsFile: this seller's durable claim store (claims.ts), its only one. settle: before (a print) or after (a fee).
   sellerGate(o: { claimsFile: string; settle: "before" | "after"; handlerBudgetSeconds?: number }): Promise<PaymentGate>;
 }
@@ -82,7 +84,11 @@ export function tachiPortsFromEnv(env: Env, o: { key: string }): TachiPorts {
   const payments: PaymentsPort = wallet
     ? new TachiX402Payments({ key: o.key as Hex, wallet: wallet.address as Address, token: deployment.token as Address })
     : { pay: async () => { throw new Error(`${account.address} has no AgentWallet in the Tachi deployment, so it cannot pay`); } };
+  const ratings = deployment.ratings
+    ? new EvmRatings({ clients: makeClients({ rpcUrl: rpc.baseUrl, chainId: TACHI_CHAIN_ID, transport, accounts: [account.address as Address], pollingInterval: 1_000 }), address: deployment.ratings as Address })
+    : undefined;
   return {
+    ...(ratings ? { ratings } : {}),
     board, payments, network: TACHI_NETWORK, asset: deployment.token.toLowerCase() as Address, address: account.address as Address, deployment, rpc, sender,
     sellerGate: async (g) => {
       const claims = await openTachiFileClaims(g.claimsFile);

@@ -74,7 +74,9 @@
     "payee:d3:verifier": "0x7de993d3131a0f528403bdcde8b3305aba891f8a1dd5d8a39b1bd904768036aa",
     "mint:wallet:d3": "0x819dcd8a2c572ef8927fec06dae9134e637469a410f4a70ecf8a136d8e30b31e",
     "mint:client": "0x38e7720812479dd92d48495bd3a603416b38359c211b62d198695f7218fe5013",
-    "approve:client": "0xef4e83fe8ca9518c2733bcc6f624c6c5f21471b64e50eb7ecb4bef9bd10ee777"
+    "approve:client": "0xef4e83fe8ca9518c2733bcc6f624c6c5f21471b64e50eb7ecb4bef9bd10ee777",
+    "ratings": "0xc9cd3b2fbf5e796f7bf7971e0a49f4c3d6343e4b17c310a9ca2c1d98a0a96e28"
   },
-  "complete": true
+  "complete": true,
+  "ratings": "0x810524b806ab4d8a50bb4514d53ca28feb3156f0"
 }
