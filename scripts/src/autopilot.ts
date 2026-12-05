@@ -6,10 +6,15 @@
 import { registryFromEnv } from "@fabswarm/adapter-ens";
 // Chain mode: with PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS set (as `make demo-chain` does, and PCBX_CHAIN_UNITS) the client's
 // board and payments are the chain's, signed with the client key; files and the registry stay on the API.
+// Tachi: PCBX_CHAIN=tachi (in the shell) runs the same cycle on Tachi signet with the client's Tachi key (PCBX_TACHI_KEY_CLIENT):
+// the bounty is tFAB escrowed by JobBoardToken, the print is x402 from the client's AgentWallet, and a manufacturer the wallet's
+// owner did not allow-list (the SIMULATED one) is skipped, because the wallet would refuse to pay it.
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chainModeFromEnv, chainPortsFromEnv } from "@fabswarm/adapter-evm";
+import { agentWalletAbi, tachiModeFromEnv, tachiPortsFromEnv, tachiTransport, type TachiPorts } from "@fabswarm/adapter-tachi";
+import { createPublicClient } from "viem";
 import { HttpFiles, HttpRegistry, withApiToken } from "@fabswarm/core";
 import { getQuotes, createCtx, payAndPrint, postJob, X402_ASSET, X402_NETWORK, x402PaymentsFromEnv, type KitCtx, type QuoteEntry } from "@fabswarm/agent-kit";
 import { Draft, type Address, type Hex, type JobBoardPort } from "@fabswarm/core";
@@ -33,10 +38,16 @@ export function demoDraft(library: Hex): Draft {
 
 // The client's kit context: the API's ports in phase 1, the chain's board and payments in chain mode (one chain variable
 // without the other is refused by chainModeFromEnv).
-export async function clientCtx(env: Record<string, string | undefined>, key: `0x${string}`, home: string): Promise<KitCtx> {
+export async function clientCtx(env: Record<string, string | undefined>, key: `0x${string}`, home: string, tachi?: TachiPorts): Promise<KitCtx> {
   const apiUrl = env.PCBX_API_URL ?? "http://localhost:8787";
   const registry = registryFromEnv(env) ?? undefined; // PCBX_REGISTRY=ens: the client checks quotes against the rate card on ENS
   const reg = registry ? { registry } : {};
+  if (tachi) {
+    return createCtx({
+      apiUrl, key, home, ...reg, network: tachi.network, asset: tachi.asset,
+      ports: { board: tachi.board, payments: tachi.payments, files: new HttpFiles(apiUrl), registry: new HttpRegistry(apiUrl) },
+    });
+  }
   if (!chainModeFromEnv(env)) {
     if (env.PCBX_PAYMENTS?.trim()) throw new Error("PCBX_PAYMENTS=x402 needs chain mode (PCBX_CHAIN_RPC_URL and PCBX_JOBBOARD_ADDRESS)");
     return createCtx({ apiUrl, key, home, ...reg });
@@ -75,9 +86,18 @@ export async function finalizeWithRetry(
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const say = (m: string) => console.log(`[autopilot ${new Date().toISOString().slice(11, 19)}] ${m}`);
-const hbar = (tinybars: number | string) => `${Number(tinybars) / 1e8} HBAR`;
+let unit = "HBAR"; // tFAB on Tachi: the same 8 decimals
+const hbar = (tinybars: number | string) => `${Number(tinybars) / 1e8} ${unit}`;
 
-async function run(ctx: KitCtx, stepMinutes: number): Promise<void> {
+// May the client's AgentWallet pay this address? Read from the wallet contract on Tachi (its owner's allow-list), never assumed.
+function walletAllows(tachi: TachiPorts): (payTo: string) => Promise<boolean> {
+  const wallet = Object.values(tachi.deployment.wallets).find((w) => w?.agent.toLowerCase() === tachi.address)?.address;
+  if (!wallet) throw new Error(`the client ${tachi.address} has no AgentWallet in the Tachi deployment`);
+  const pub = createPublicClient({ transport: tachiTransport({ rpc: tachi.rpc }) });
+  return async (payTo) => (await pub.readContract({ address: wallet as Address, abi: agentWalletAbi, functionName: "allowedPayee", args: [payTo as Address] })) as boolean;
+}
+
+async function run(ctx: KitCtx, stepMinutes: number, allowed?: (payTo: string) => Promise<boolean>): Promise<void> {
   const library = (await ctx.ports.registry.getText("fabswarm.eth", "eth.fabswarm.library")) as Hex | null;
   if (!library) throw new Error("the registry has no eth.fabswarm.library record: is the API seeded?");
   const posted = await postJob(ctx, demoDraft(library), 300_000_000, { commitMin: stepMinutes, revealMin: stepMinutes, scoreMin: stepMinutes });
@@ -99,7 +119,13 @@ async function run(ctx: KitCtx, stepMinutes: number): Promise<void> {
     else if (q.verdict.ok) say(`${q.manufacturer}: quoted ${hbar(q.amount!)}, recomputed ${hbar(q.verdict.expected)} -> OK`);
     else say(`${q.manufacturer}: quoted ${hbar(q.amount!)}, recomputed ${hbar(q.verdict.expected)} -> REFUSED (${q.verdict.reasons.join(", ")})`);
   }
-  const pick = chooseQuote(quotes);
+  const payable: QuoteEntry[] = [];
+  for (const q of quotes) {
+    if (allowed && q.verdict?.ok && q.req && !(await allowed(q.req.payTo))) {
+      say(`${q.manufacturer}: skipped, its payee ${q.req.payTo} is not on the AgentWallet's allow-list (the owner's spending policy: the wallet would refuse it on chain)`);
+    } else payable.push(q);
+  }
+  const pick = chooseQuote(payable);
   if (!pick) return say("no manufacturer's quote verified: nothing was paid");
 
   const bought = await payAndPrint(ctx, posted.jobId, pick.manufacturer);
@@ -121,10 +147,23 @@ if (import.meta.main) {
     process.exit(1);
   }
   const env = { ...parseEnv(text), ...(process.env as Record<string, string>) };
-  const client = parseActors(env, env.PCBX_ROOT_NAME ?? "fabswarm.eth").find((a) => a.id === "client")!;
+  let tachi: TachiPorts | undefined;
+  let key: `0x${string}`;
+  try {
+    if (tachiModeFromEnv(env)) {
+      key = (env.PCBX_TACHI_KEY_CLIENT?.trim() || "") as `0x${string}`;
+      if (!key) throw new Error("PCBX_CHAIN=tachi needs PCBX_TACHI_KEY_CLIENT (run `tachi keys`)");
+      tachi = tachiPortsFromEnv(env, { key });
+      unit = "tFAB";
+      say(`Tachi signet: board ${tachi.deployment.board}, client ${tachi.address}`);
+    } else key = parseActors(env, env.PCBX_ROOT_NAME ?? "fabswarm.eth").find((a) => a.id === "client")!.key;
+  } catch (e) {
+    console.error(`autopilot stopped: ${(e as Error).message}`);
+    process.exit(1);
+  }
   // A fresh budget file per run unless PCBX_KIT_HOME says otherwise: the demo ledger is fake money, and a new demo database
   // restarts job ids at 1, which an old budget file would mistake for jobs that were already paid.
-  clientCtx(env, client.key, env.PCBX_KIT_HOME ?? mkdtempSync(join(tmpdir(), "fabswarm-autopilot-"))).then((ctx) => run(ctx, Number(env.PCBX_STEP_MINUTES ?? 1))).catch((e: Error) => {
+  clientCtx(env, key, env.PCBX_KIT_HOME ?? mkdtempSync(join(tmpdir(), "fabswarm-autopilot-")), tachi).then((ctx) => run(ctx, Number(env.PCBX_STEP_MINUTES ?? 1), tachi ? walletAllows(tachi) : undefined)).catch((e: Error) => {
     console.error(`autopilot stopped: ${e.message}`);
     process.exit(1);
   });
