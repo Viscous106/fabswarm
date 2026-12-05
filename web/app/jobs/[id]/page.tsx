@@ -10,6 +10,7 @@ import { PhaseStrip } from "../../../components/PhaseStrip.tsx";
 import { ReceiptCard } from "../../../components/ReceiptCard.tsx";
 import { StateChip } from "../../../components/StateChip.tsx";
 import { Timeline } from "../../../components/Timeline.tsx";
+import { TrustPanel } from "../../../components/TrustPanel.tsx";
 import { describeAddress } from "../../../lib/names.ts";
 import { describeOrder } from "../../../lib/order.ts";
 import { quoteHeadline } from "../../../lib/quotes.ts";
@@ -36,7 +37,7 @@ export default async function JobPage({ params }: Props) {
     );
   }
   if (r.value === null) notFound();
-  const { job, order, steps, receipts, winnerReport, winnerReportHash, names } = r.value;
+  const { job, order, steps, receipts, winnerReport, winnerReportHash, names, trust, trustNote } = r.value;
 
   const board = winnerReport
     ? { features: winnerReport.report.features, reportHash: winnerReportHash, verified: winnerReport.verified }
@@ -89,6 +90,15 @@ export default async function JobPage({ params }: Props) {
               </>
             )}
           </section>
+
+          {trust || trustNote ? (
+            <section className="panel" aria-labelledby="trust-heading">
+              <h2 className="panel-title" id="trust-heading">
+                On-chain trust
+              </h2>
+              <TrustPanel trust={trust} note={trustNote} names={names} now={Math.floor(Date.now() / 1000)} />
+            </section>
+          ) : null}
 
           <section className="panel" aria-labelledby="timeline-heading">
             <h2 className="panel-title" id="timeline-heading">
