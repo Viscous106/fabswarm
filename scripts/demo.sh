@@ -142,6 +142,13 @@ if [ -n "$EXTERNAL" ]; then
     [ -z "${PCBX_MIRROR_URL:-}" ] || X402_VARS+=(PCBX_MIRROR_URL="$PCBX_MIRROR_URL")
     CHAIN_ENV+=("${X402_VARS[@]}"); ENV_CHAIN_VARS+=("${X402_VARS[@]}")
   fi
+  # PrintEscrow and Ratings next to the board (scripts/src/escrow-deploy.ts, ratings-deploy.ts): every chain-mode process and the
+  # autopilot get them, so the manufacturer's PrintDone marks the lock delivered, the API reads locks, and the client reads ratings.
+  # An escrow only holds native-HBAR prints: with PCBX_PAYMENTS=x402 the print bypasses it.
+  for v in PCBX_ESCROW_ADDRESS PCBX_RATINGS_ADDRESS; do
+    [ -z "${!v:-}" ] || { CHAIN_ENV+=("$v=${!v}"); ENV_CHAIN_VARS+=("$v=${!v}"); }
+  done
+  [ -z "${PCBX_ESCROW_ADDRESS:-}" ] || [ "${PCBX_PAYMENTS:-}" != x402 ] || echo "  note: PCBX_PAYMENTS=x402 pays the print directly; PCBX_ESCROW_ADDRESS is not used for it" >&2
   API_EXTRA=()  # settings only the API reads
   [ -z "${PCBX_CHAIN_ID:-}" ] || { CHAIN_ENV+=(PCBX_CHAIN_ID="$PCBX_CHAIN_ID"); ENV_CHAIN_VARS+=(PCBX_CHAIN_ID="$PCBX_CHAIN_ID"); }
   [ "${PCBX_ALLOW_MAINNET:-}" != 1 ] || { CHAIN_ENV+=(PCBX_ALLOW_MAINNET=1); ENV_CHAIN_VARS+=(PCBX_ALLOW_MAINNET=1); }  # chain 295 only: refused everywhere without it

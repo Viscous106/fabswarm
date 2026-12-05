@@ -31,6 +31,11 @@ describe("demo.sh chain modes", () => {
     expect(local().some((l) => /write_env_chain "\$\{CHAIN_ENV\[@\]\}"/.test(l))).toBe(true);
   });
 
+  test("on an existing chain PCBX_ESCROW_ADDRESS and PCBX_RATINGS_ADDRESS reach every service and .env.chain when set", () => {
+    const b = external().join("\n");
+    expect(b).toMatch(/for v in PCBX_ESCROW_ADDRESS PCBX_RATINGS_ADDRESS; do\n\s*\[ -z "\$\{!v:-\}" \] \|\| \{ CHAIN_ENV\+=\("\$v=\$\{!v\}"\); ENV_CHAIN_VARS\+=\("\$v=\$\{!v\}"\); \}/);
+  });
+
   test("the local anvil start block is the deployment block chain-setup printed, passed explicitly", () => {
     const b = local().join("\n");
     expect(b).toMatch(/CHAIN_START="\$\(sed -n 's\/\^PCBX_CHAIN_START_BLOCK=/);
