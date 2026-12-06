@@ -4,7 +4,7 @@ Scope tested: locked page (S-01), access-code form (S-02), unlocked panel survey
 S-06 done on a local full stack (Hedera testnet); the hosted /control still needs the box write token for its agents.
 
 ## Summary (draft; final after S-06)
-Counts (excl. Check/flaky): High 0, Med 3 (ISS-001, ISS-006, ISS-008), Low 5 (ISS-002, -003, -004, -005, -007).
+Counts (excl. Check/flaky): High 0, Med 3 (ISS-001, ISS-006, ISS-008), Low 6 (ISS-002, -003, -004, -005, -007, -009).
 Top issues: ISS-006 the showcase jobs (7, 9, 10, 11) show "No quotes yet" on the hosted site, because their signed verdicts live in other APIs' databases; ISS-001 every page says "connecting" for 16 s, because the API's event stream writes nothing until its first 15 s ping.
 Fix order (grouped by cause):
 1. ISS-001: one line in services/api/src/jobRoutes.ts (write a ping as soon as /events/stream opens). Removes the "backend looks down" impression on every page.
@@ -125,6 +125,19 @@ Context at start (07:55 IST): the hosted API is healthy (/health ok, indexed to 
 - **How to verify the fix:** panel run with escrow: PrintDone -> Release -> lock Released (mirror node), mill +amount; Rate -> scoreOf(mill).count + 1.
 - **Needs user input:** no (web/ is Shreyansh's area)
 
+### ISS-009 [Low] An x402-paid print shows "ACCEPTED / not paid yet" (job 7)  (status: open)   tags: data|content
+- **Where:** https://fabswarm-web.onrender.com/jobs/7, Quote check (web/lib/quotes.ts findPayment / applyEscrow)
+- **Found in session:** S-08   **Frequency:** 1/1 (deterministic for x402 prints)   **Affects:** every print paid with x402 (job 7 is the documented x402 run)
+- **Steps to reproduce:** open /jobs/7; read the headline and the mill's card.
+- **Expected:** paid (x402), linked to the settlement.   **Oracle:** docs/HEDERA-RUNBOOK.md "Third run": "x402 print payment client 0.0.11711127 -> mill 0.0.11711136, 0.69638 HBAR" https://hashscan.io/testnet/transaction/1796501326.933494104; the board's PrintStarted carries the x402 payment id
+- **Actual:** "mill.fabswarm.eth matched its rate card and has not been paid yet"; stamp "ACCEPTED / not paid yet".
+- **Impact / workaround:** the x402 story (a Hedera track claim) looks unpaid on the page that should prove it. No workaround on the site.
+- **Debug detail:** findPayment matches only a "402-payment" Payment event to the manufacturer (a native transfer whose calldata is the quote memo); applyEscrow matches only PrintEscrow locks. An x402 settlement is a plain Hedera CryptoTransfer by the facilitator, so the indexer derives no Payment event for it.
+- **Suspected cause:** hypothesis (code read, not traced): no third payment kind in lib/quotes.ts.
+- **Suggested fix:** when there is no payment and no lock, but the board has a PrintStarted from this manufacturer whose ref is a Hedera transaction id (0.0.N@secs.nanos), show "PAID via x402" with a link to that settlement (HashScan accepts the consensus timestamp; the mirror node maps the id to it). Optionally confirm the amount on the mirror node, as the trust panel does for locks.
+- **How to verify the fix:** /jobs/7 shows PAID (x402) with a working HashScan link; jobs 9/10/12 unchanged (escrow).
+- **Needs user input:** no (web/ is Shreyansh's area)
+
 ## Sessions
 ### Session S-01: Explore /control as a signed-out visitor across 4 viewports with the console/network log, to discover broken structure   (02:15 UTC, 15 min, locked)
 Past: loaded /control (200 in 2.8 s), title, headings, aria snapshot, links, controls, 1440/1024/768/390, headers, cookies, storage; watched the status pill 45 s; timed the event stream 4x and read its source.
@@ -172,6 +185,12 @@ Results: job 12 completed on chain:
 Obstacles: the control service is a per-process singleton on globalThis, so code changes need a restart of the website (HMR keeps the old service); Next 16 allows one dev server per folder. My first release check read the chain before the release landed.
 Outlook: deploy (Render) + roll the box; replay quote logs (ISS-006a).
 Feelings: with the fixes, one person can drive the whole market from one page; before them, an escrowed print stayed locked.
+
+### Session S-08: Re-test the HOSTED site after the deploy (commit 1315190), to confirm which fixes are live   (04:25 UTC)
+Live on Render: ISS-002 headers (all five), ISS-003 phone nav, ISS-006b empty-state copy on jobs 7/9/10/11/12, trust panel on every job page, "Drive this job" -> panel in 1.9 s. Traces removed from the repo.
+NOT live: ISS-001 (box stream first byte still 15.4-15.6 s; the box API was not rebuilt: same tunnel URL), the cold-page fix (same reason), ISS-006a (verdicts not replayed: needs the write token).
+10:05 IST, after the box image was rebuilt (fabswarm-api:local created 09:57 IST) and the api container recreated: ISS-001 LIVE (box stream first byte 0.21-0.40 s, via the website 1.03 s; was 15.2-15.8 s; pill 'live' 3.3-5.0 s after navigation on /, /jobs/12, /control, was 16-30 s); cold-page fix LIVE (fresh container: /jobs/12 0.86 s, /jobs/11 and /jobs/7 0.39 s). 10:11 IST: ISS-006a replay DONE (8 signed verdicts, events E-146..E-153): /jobs/9, /jobs/10, /jobs/12 show sim REFUSED and mill PAID through the escrow; /jobs/7 shows its verdicts but see ISS-009; /jobs/11 still empty (its verdicts are on the machine that ran it: run the same replay there with --jobs 11).
+SECURITY: the session cookie leaked in the pushed S-03b trace (commit f01b301) STILL unlocks the hosted /control after "rotate the code": the cookie is an HMAC over the code (web/lib/control/guard.ts:45-48), so the running deploy still has the OLD code (not saved, or its deploy not finished). The cookie expires ~10:33 UTC either way. DECISION (Yash, 6 Dec): keep the current code and accept the leaked cookie until it expires (testnet demo wallet, capped by the kit's 5 HBAR/job and 10 HBAR/day budget). Watcher stopped.
 
 ## Passed
 - S-07: unlocked panel at 390 and 768: no horizontal scroll, nothing overflowing main, every input/select/button has a label or text (0 unlabeled).
