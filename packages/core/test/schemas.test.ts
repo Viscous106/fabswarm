@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { Draft, LIBRARY_FOOTPRINTS, LIBRARY_PADS, RateCard, Report, Rules } from "../src/schemas.ts";
+import { canonicalize } from "../src/canonical.ts";
+import { JLC_STYLE_CARD, MILL_CARD } from "../src/cards.ts";
+import {
+  DEFAULT_ORDER, Draft, ETESTS, FINISHES, LIBRARY_FOOTPRINTS, LIBRARY_PADS, MARKS, MASKS, Order, OUTLINE_TOLS, RateCard, Report, Rules,
+  SILKS, TGS, VIAS,
+} from "../src/schemas.ts";
 
 const hld91 = {
   v: 1,
@@ -139,5 +144,103 @@ describe("Draft: things that would make every layout fail", () => {
 
   test("Draft converts to JSON Schema, which the MCP tools need for their inputs", () => {
     expect(() => z.toJSONSchema(Draft, { io: "input" })).not.toThrow();
+  });
+});
+
+describe("Order: the optional fab order-form fields", () => {
+  const base = { qty: 5, thickness: 160, copper: 1, finish: "hasl", mask: "green" } as const;
+  const full = { ...base, silk: "white", tg: 150, via: "tented", etest: "flying-probe", outlineTol: 10, mark: "remove" } as const;
+
+  test("are optional: an order without them parses to exactly its input", () => {
+    expect(Order.parse(base)).toEqual(base);
+    expect(Object.keys(Order.parse(base))).toEqual(Object.keys(base));
+    expect(Order.parse(full)).toEqual(full);
+  });
+
+  test("the five original fields stay required and DEFAULT_ORDER sets none of the new ones", () => {
+    for (const k of ["qty", "thickness", "copper", "finish", "mask"] as const) {
+      const { [k]: _gone, ...rest } = base;
+      expect(Order.safeParse(rest).success, k).toBe(false);
+    }
+    expect(DEFAULT_ORDER).toEqual({ qty: 5, thickness: 160, copper: 1, finish: "none", mask: "none" });
+  });
+
+  test("every listed value parses; anything else is refused", () => {
+    for (const silk of SILKS) expect(Order.safeParse({ ...base, silk }).success).toBe(true);
+    for (const tg of TGS) expect(Order.safeParse({ ...base, tg }).success).toBe(true);
+    for (const via of VIAS) expect(Order.safeParse({ ...base, via }).success).toBe(true);
+    for (const etest of ETESTS) expect(Order.safeParse({ ...base, etest }).success).toBe(true);
+    for (const outlineTol of OUTLINE_TOLS) expect(Order.safeParse({ ...base, outlineTol }).success).toBe(true);
+    for (const mark of MARKS) expect(Order.safeParse({ ...base, mark }).success).toBe(true);
+    for (const finish of ["immersion-silver", "immersion-tin", "hard-gold"] as const) expect(Order.safeParse({ ...base, finish }).success).toBe(true);
+    for (const mask of ["matte-black", "matte-green"] as const) expect(Order.safeParse({ ...base, mask }).success).toBe(true);
+    for (const bad of [{ silk: "red" }, { tg: 160 }, { tg: "150" }, { via: "filled" }, { etest: "none" }, { outlineTol: 5 }, { mark: "keep" }, { colour: "red" }]) {
+      expect(Order.safeParse({ ...base, ...bad }).success, JSON.stringify(bad)).toBe(false);
+    }
+  });
+
+  test("the lists are append-only: the original values keep their place", () => {
+    expect(FINISHES.slice(0, 5)).toEqual(["none", "osp", "hasl", "hasl-lf", "enig"]);
+    expect(MASKS.slice(0, 8)).toEqual(["none", "green", "red", "yellow", "blue", "white", "black", "purple"]);
+  });
+
+  test("a key set to undefined has no byte form: canonical JSON refuses it, so writers must leave the key out", () => {
+    expect(() => canonicalize({ ...base, silk: undefined })).toThrow(/undefined/);
+    expect(() => canonicalize(Draft.parse({ ...hld91, order: { ...base, tg: undefined } }))).toThrow(/undefined/);
+    expect(canonicalize(Draft.parse({ ...hld91, order: base }))).not.toMatch(/silk|tg|via|etest|outlineTol|mark/);
+  });
+});
+
+describe("Draft: the optional declared spec and the order's cross-checks", () => {
+  test("limits take an optional layers, minTrack, minClearance and minDrill; nothing else", () => {
+    const limits = { maxWidth: 6000, maxHeight: 4000, layers: 2, minTrack: 15, minClearance: 15, minDrill: 30 };
+    expect(Draft.parse({ ...hld91, limits }).limits).toEqual(limits);
+    expect(Draft.parse(hld91).limits).toEqual({ maxWidth: 6000, maxHeight: 4000 });
+    expect(Draft.safeParse({ ...hld91, limits: { ...hld91.limits, layers: 3 } }).success).toBe(false);
+    expect(Draft.safeParse({ ...hld91, limits: { ...hld91.limits, minTrack: 0 } }).success).toBe(false);
+    expect(Draft.safeParse({ ...hld91, limits: { ...hld91.limits, minTrack: 12.5 } }).success).toBe(false);
+    expect(Draft.safeParse({ ...hld91, limits: { ...hld91.limits, edgeClearance: 20 } }).success).toBe(false);
+  });
+
+  const order = { qty: 5, thickness: 160, copper: 1, finish: "hasl", mask: "green" } as const;
+  const msgs = (d: unknown) => {
+    const r = Draft.safeParse(d);
+    return r.success ? [] : r.error.issues.map((i) => i.message);
+  };
+
+  test("tented and plugged vias need a solder mask", () => {
+    expect(msgs({ ...hld91, order: { ...order, via: "tented" } })).toEqual([]);
+    for (const via of ["tented", "plugged"] as const) expect(msgs({ ...hld91, order: { ...order, mask: "none", via } })).toEqual([`${via} vias need a solder mask (mask is "none")`]);
+    for (const via of ["untented", "epoxy-filled", "copper-filled"] as const) expect(msgs({ ...hld91, order: { ...order, mask: "none", via } })).toEqual([]);
+  });
+
+  test("a via finish on a board declared single-sided is refused", () => {
+    expect(msgs({ ...hld91, limits: { ...hld91.limits, layers: 1 }, order: { ...order, via: "untented" } })).toEqual(["a single-sided board has no vias"]);
+    expect(msgs({ ...hld91, limits: { ...hld91.limits, layers: 2 }, order: { ...order, via: "untented" } })).toEqual([]);
+    expect(msgs({ ...hld91, limits: { ...hld91.limits, layers: 1 }, order })).toEqual([]);
+  });
+});
+
+describe("RateCardV2: the optional option groups", () => {
+  const fee = { fee: 0, offer: true };
+  test("a card may list silk, tg, via, etest, outlineTol and mark; the reference cards list none and parse unchanged", () => {
+    const card = {
+      ...JLC_STYLE_CARD,
+      options: {
+        ...JLC_STYLE_CARD.options,
+        silk: { white: fee, black: fee }, tg: { "130": fee, "170": { fee: 1, offer: false } }, via: { tented: fee },
+        etest: { "flying-probe": fee }, outlineTol: { "20": fee, "10": fee }, mark: { remove: fee, barcode: fee },
+      },
+    };
+    expect(RateCard.parse(card)).toEqual(card);
+    expect(RateCard.parse(JLC_STYLE_CARD)).toEqual(JLC_STYLE_CARD);
+    expect(RateCard.parse(MILL_CARD)).toEqual(MILL_CARD);
+  });
+
+  test("an unknown value or group is refused", () => {
+    expect(RateCard.safeParse({ ...MILL_CARD, options: { ...MILL_CARD.options, tg: { "160": fee } } }).success).toBe(false);
+    expect(RateCard.safeParse({ ...MILL_CARD, options: { ...MILL_CARD.options, outlineTol: { "5": fee } } }).success).toBe(false);
+    expect(RateCard.safeParse({ ...MILL_CARD, options: { ...MILL_CARD.options, colour: {} } }).success).toBe(false);
+    expect(RateCard.safeParse({ ...MILL_CARD, options: { ...MILL_CARD.options, thickness: { "150": fee } } }).success).toBe(false);
   });
 });

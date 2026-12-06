@@ -47,3 +47,23 @@ describe("canMake: can a manufacturer with these capabilities make a board built
     expect(canMake(a1, { ...a1, layers: 2 })).toBe(true);
   });
 });
+
+describe("mergeRules with a declared spec (the draft's optional limits)", () => {
+  test("left out, the job takes the strictest of the manufacturers, exactly as before", () => {
+    expect(mergeRules([a1, wider], { maxWidth: 6000, maxHeight: 4000 })).toEqual({
+      v: 1, layers: 1, minTrack: 50, minClearance: 40, minDrill: 80, edgeClearance: 120, maxWidth: 6000, maxHeight: 4000,
+    });
+  });
+
+  test("a declared layers, minTrack, minClearance or minDrill replaces the merged value, finer or coarser", () => {
+    const r = mergeRules([a1, wider], { maxWidth: 6000, maxHeight: 4000, layers: 2, minTrack: 15, minClearance: 60, minDrill: 30 });
+    expect(r).toEqual({ v: 1, layers: 2, minTrack: 15, minClearance: 60, minDrill: 30, edgeClearance: 120, maxWidth: 6000, maxHeight: 4000 });
+    // a spec finer than a machine makes is a job that machine cannot make: it refuses with the reason
+    expect(canMake(r, a1)).toBe(false);
+  });
+
+  test("each declared field overrides only itself", () => {
+    expect(mergeRules([a1, wider], { ...noLimit, minDrill: 100 })).toMatchObject({ layers: 1, minTrack: 50, minClearance: 40, minDrill: 100 });
+    expect(mergeRules([a1, wider], { ...noLimit, layers: 2 })).toMatchObject({ layers: 2, minTrack: 50, minClearance: 40, minDrill: 80 });
+  });
+});

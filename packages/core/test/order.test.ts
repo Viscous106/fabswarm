@@ -68,3 +68,47 @@ describe("checkOrder: allowed at extra cost, like a fab's advanced options", () 
     expect(checkOrder(mill({ card: v1, order: { ...DEFAULT_ORDER, finish: "enig", qty: 999 } }))).toEqual([]);
   });
 });
+
+describe("checkOrder: the optional order-form fields (silk, tg, via, etest, outlineTol, mark)", () => {
+  const set = { silk: "white", tg: 150, via: "tented", etest: "flying-probe", outlineTol: 10, mark: "remove" } as const;
+
+  test("left out, they add no issue (the manufacturer's standard)", () => {
+    expect(checkOrder(mill())).toEqual([]);
+    expect(checkOrder(fab({ order: { ...DEFAULT_ORDER, mask: "green" } }))).toEqual([]);
+  });
+
+  test("set on a card without that group, each is rejected as not offered, one by one", () => {
+    for (const [k, v] of Object.entries(set)) {
+      const r = checkOrder(mill({ order: { ...DEFAULT_ORDER, [k]: v } }));
+      expect(r, k).toHaveLength(1);
+      expect(r[0], k).toMatchObject({ code: "OPTION", severity: "reject" });
+      expect(r[0]!.message, k).toMatch(/is not offered$/);
+    }
+    expect(checkOrder(mill({ order: { ...DEFAULT_ORDER, tg: 150 } }))[0]!.message).toBe("TG150-160 material is not offered");
+    expect(checkOrder(mill({ order: { ...DEFAULT_ORDER, mark: "remove" } }))[0]!.message).toBe("order number removed is not offered");
+  });
+
+  test("a value missing from a group the card does list is not offered either", () => {
+    const card = { ...JLC_STYLE_CARD, options: { ...JLC_STYLE_CARD.options, tg: { "130": { fee: 0, offer: true } } } };
+    expect(codes(fab({ card, order: { ...DEFAULT_ORDER, tg: 130 } }))).toEqual([]);
+    expect(codes(fab({ card, order: { ...DEFAULT_ORDER, tg: 170 } }))).toEqual(["reject:OPTION"]);
+  });
+
+  test("a paid option is allowed with a surcharge", () => {
+    const card = { ...JLC_STYLE_CARD, options: { ...JLC_STYLE_CARD.options, tg: { "150": { fee: 50_000_000, offer: false } } } };
+    const r = checkOrder(fab({ card, order: { ...DEFAULT_ORDER, tg: 150 } }));
+    expect(r.map((x) => `${x.severity}:${x.code}`)).toEqual(["extra:OPTION_FEE", "extra:NO_OFFER"]);
+    expect(r[0]!.message).toBe("TG150-160 material costs extra");
+    expect(r[1]!.message).toMatch(/TG150-160 material is not covered by the offer/);
+  });
+
+  test("a v1 card has no order form: any optional field set is rejected, the rest is checked as before", () => {
+    const v1 = { v: 1 as const, base: 50_000_000, perCm2: 2_000_000, perHole: 100_000, perExtraLayer: 30_000_000 };
+    expect(checkOrder(mill({ card: v1 }))).toEqual([]);
+    const r = checkOrder(mill({ card: v1, order: { ...DEFAULT_ORDER, silk: "white", outlineTol: 10 } }));
+    expect(r).toEqual([
+      { code: "OPTION", severity: "reject", message: "white silkscreen is not offered: this card has no order form" },
+      { code: "OPTION", severity: "reject", message: "outline tolerance +-0.1 mm is not offered: this card has no order form" },
+    ]);
+  });
+});

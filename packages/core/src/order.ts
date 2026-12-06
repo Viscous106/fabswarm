@@ -4,7 +4,7 @@
 // the website to explain a refusal, all on the same inputs: the manufacturer's published rules and rate card, the
 // job's rules, the draft's order and the verifier's measured board.
 import { canMake } from "./rules.ts";
-import { chosenOption, fitsBox, offerFor, optionFee, optionLabel } from "./price.ts";
+import { chosenOption, fitsBox, offerFor, OPTION_KEYS, OPTIONAL_OPTION_KEYS, optionFee, optionLabel } from "./price.ts";
 import type { Features, Order, RateCard, Rules } from "./schemas.ts";
 
 export type OrderIssueCode =
@@ -13,7 +13,7 @@ export type OrderIssueCode =
   | "SIZE_MIN"
   | "SIZE_MAX"
   | "QTY_MAX"
-  | "OPTION" // a thickness, copper weight, finish or mask colour this manufacturer does not offer
+  | "OPTION" // an order option this manufacturer does not offer (thickness, copper, finish, mask, silk, tg, via, ...)
   | "SMALL_DRILL" // surcharge: holes below the standard size
   | "OPTION_FEE" // surcharge: an option with a price
   | "NO_OFFER"; // the special price does not apply (information, the tier price is used)
@@ -51,15 +51,23 @@ export function checkOrder({ card, features: f, order, jobRules, mfrRules }: Ord
   }
   if (f.layers > mfrRules.layers) reject("LAYERS", `the board has ${f.layers} copper layers; this machine makes ${mfrRules.layers}`);
 
-  if (card.v === 1) return issues; // a v1 card has no order form: capability is all there is to check
+  // A v1 card has no order form: capability is all there is to check, and an optional field the order sets cannot be met.
+  if (card.v === 1) {
+    for (const k of OPTIONAL_OPTION_KEYS) {
+      const v = chosenOption(order, k);
+      if (v !== undefined) reject("OPTION", `${optionLabel(k, v)} is not offered: this card has no order form`);
+    }
+    return issues;
+  }
 
   const l = card.limits;
   if (f.width < l.minWidth || f.height < l.minHeight) reject("SIZE_MIN", `the board is ${mm(f.width)} x ${mm(f.height)} mm; the smallest taken is ${mm(l.minWidth)} x ${mm(l.minHeight)} mm`);
   if (!fitsBox(f.width, f.height, l.maxWidth, l.maxHeight)) reject("SIZE_MAX", `the board is ${mm(f.width)} x ${mm(f.height)} mm; the largest taken is ${mm(l.maxWidth)} x ${mm(l.maxHeight)} mm`);
   if (order.qty > l.maxQty) reject("QTY_MAX", `${order.qty} boards ordered; at most ${l.maxQty} per order`);
 
-  for (const k of ["thickness", "copper", "finish", "mask"] as const) {
+  for (const k of OPTION_KEYS) {
     const v = chosenOption(order, k);
+    if (v === undefined) continue; // not specified: the manufacturer's standard
     const o = optionFee(card, k, v);
     if (!o) reject("OPTION", `${optionLabel(k, v)} is not offered`);
     else if (o.fee > 0) extra("OPTION_FEE", `${optionLabel(k, v)} costs extra`);

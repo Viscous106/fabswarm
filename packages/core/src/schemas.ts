@@ -58,19 +58,47 @@ const Net = z.strictObject({
 // It is part of the draft, so it is fixed by the job's draftHash and every quote is priced for the same order.
 // Thickness is in hundredths of a mm, copper in oz. "none" means bare copper: no surface finish, no solder mask
 // (what an isolation mill makes).
+// Every list here is append-only: a value once offered keeps its spelling, so old drafts and cards keep their hashes.
 export const THICKNESSES = [40, 60, 80, 100, 120, 160, 200] as const;
-export const FINISHES = ["none", "osp", "hasl", "hasl-lf", "enig"] as const;
-export const MASKS = ["none", "green", "red", "yellow", "blue", "white", "black", "purple"] as const;
+export const FINISHES = ["none", "osp", "hasl", "hasl-lf", "enig", "immersion-silver", "immersion-tin", "hard-gold"] as const;
+export const MASKS = ["none", "green", "red", "yellow", "blue", "white", "black", "purple", "matte-black", "matte-green"] as const;
+// The optional fields of a fab's order form. Left out means "not specified": the manufacturer's standard, no check, no fee.
+//   silk        silkscreen colour ("none": no legend printed)
+//   tg          FR-4 glass transition temperature class, in deg C (130 is standard FR-4; 150 and 170 are high-TG)
+//   via         how vias are finished (tented and plugged need a solder mask)
+//   etest       electrical test of every board
+//   outlineTol  board outline tolerance, in hundredths of a mm (20 = +-0.2 mm standard, 10 = +-0.1 mm precision)
+//   mark        the fab's order number on the board: removed, or replaced by a barcode
+export const SILKS = ["none", "white", "black", "yellow"] as const;
+export const TGS = [130, 150, 170] as const;
+export const VIAS = ["tented", "untented", "plugged", "epoxy-filled", "copper-filled"] as const;
+export const ETESTS = ["flying-probe", "fixture"] as const;
+export const OUTLINE_TOLS = [20, 10] as const;
+export const MARKS = ["remove", "barcode"] as const;
 export type Thickness = (typeof THICKNESSES)[number];
 export type Finish = (typeof FINISHES)[number];
 export type Mask = (typeof MASKS)[number];
+export type Silk = (typeof SILKS)[number];
+export type Tg = (typeof TGS)[number];
+export type Via = (typeof VIAS)[number];
+export type Etest = (typeof ETESTS)[number];
+export type OutlineTol = (typeof OUTLINE_TOLS)[number];
+export type Mark = (typeof MARKS)[number];
 
+// The five required fields are unchanged; the optional ones have no default that could also be written out, so an order
+// has exactly one byte form. A writer leaves a key out, never sets it to undefined (canonical JSON refuses undefined).
 export const Order = z.strictObject({
   qty: pos.max(100_000),
   thickness: z.literal(THICKNESSES),
   copper: z.literal([1, 2]),
   finish: z.enum(FINISHES),
   mask: z.enum(MASKS),
+  silk: z.enum(SILKS).optional(),
+  tg: z.literal(TGS).optional(),
+  via: z.enum(VIAS).optional(),
+  etest: z.enum(ETESTS).optional(),
+  outlineTol: z.literal(OUTLINE_TOLS).optional(),
+  mark: z.enum(MARKS).optional(),
 });
 export type Order = z.infer<typeof Order>;
 
@@ -84,10 +112,26 @@ export const Draft = z
     library: Hex32,
     parts: z.array(Part).min(1),
     nets: z.array(Net).min(1),
-    limits: z.strictObject({ maxWidth: pos, maxHeight: pos }),
+    // The board's size limits, plus an optional declared spec (hundredths of a mm). A declared value replaces the strictest
+    // of the listed manufacturers' in the job's rules (mergeRules); left out, the job takes the strictest as before.
+    limits: z.strictObject({
+      maxWidth: pos,
+      maxHeight: pos,
+      layers: z.union([z.literal(1), z.literal(2)]).optional(),
+      minTrack: pos.optional(),
+      minClearance: pos.optional(),
+      minDrill: pos.optional(),
+    }),
     order: Order.optional(),
   })
   .superRefine((d, ctx) => {
+    const via = d.order?.via;
+    if ((via === "tented" || via === "plugged") && d.order?.mask === "none") {
+      ctx.addIssue({ code: "custom", path: ["order", "via"], message: `${via} vias need a solder mask (mask is "none")` });
+    }
+    if (via !== undefined && d.limits.layers === 1) {
+      ctx.addIssue({ code: "custom", path: ["order", "via"], message: "a single-sided board has no vias" });
+    }
     const fpOf = new Map<string, Footprint>();
     d.parts.forEach((p, i) => {
       if (fpOf.has(p.ref)) ctx.addIssue({ code: "custom", path: ["parts", i, "ref"], message: `duplicate ref ${p.ref}` });
@@ -160,13 +204,16 @@ export type RateCardV1 = z.infer<typeof RateCardV1>;
 //             kept only while every chosen option keeps it;
 //   tiers     otherwise an engineering fee plus a price per m² of board area, by quantity (cheaper per m² for more);
 //   options   the thicknesses, copper weights, finishes and mask colours the fab offers, each with its fee and whether
-//             it keeps the special offer; anything not listed is not offered (the order is rejected);
+//             it keeps the special offer; anything not listed is not offered (the order is rejected). The groups silk,
+//             tg, via, etest, outlineTol and mark are optional: a group or value missing from a card is not offered;
 //   limits    board size and quantity the fab takes; anything outside is rejected;
 //   smallDrill  a surcharge when the job allows holes below `below` (JLCPCB: under 0.3 mm);
 //   perHole   drilling per hole per board (a mill drills every hole; a fab's price does not depend on it);
 //   perExtraLayer  per order, for each copper layer beyond the first.
 // Money in tinybars, lengths in hundredths of a mm, perM2 in tinybars per square metre of board.
 const OptionFee = z.strictObject({ fee: uint, offer: z.boolean() });
+// Numeric options are keyed by their decimal string in a card (JSON object keys are strings).
+const numKeys = <T extends readonly number[]>(xs: T) => z.enum(xs.map(String) as [`${T[number]}`, ...`${T[number]}`[]]);
 const Tier = z.strictObject({ minQty: pos, engineering: uint, perM2: uint });
 export const RateCardV2 = z
   .strictObject({
@@ -180,10 +227,16 @@ export const RateCardV2 = z
       .nullable(),
     tiers: z.array(Tier).min(1).max(16),
     options: z.strictObject({
-      thickness: z.partialRecord(z.enum(["40", "60", "80", "100", "120", "160", "200"]), OptionFee),
+      thickness: z.partialRecord(numKeys(THICKNESSES), OptionFee),
       copper: z.partialRecord(z.enum(["1", "2"]), OptionFee),
       finish: z.partialRecord(z.enum(FINISHES), OptionFee),
       mask: z.partialRecord(z.enum(MASKS), OptionFee),
+      silk: z.partialRecord(z.enum(SILKS), OptionFee).optional(),
+      tg: z.partialRecord(numKeys(TGS), OptionFee).optional(),
+      via: z.partialRecord(z.enum(VIAS), OptionFee).optional(),
+      etest: z.partialRecord(z.enum(ETESTS), OptionFee).optional(),
+      outlineTol: z.partialRecord(numKeys(OUTLINE_TOLS), OptionFee).optional(),
+      mark: z.partialRecord(z.enum(MARKS), OptionFee).optional(),
     }),
     limits: z.strictObject({ minWidth: pos, minHeight: pos, maxWidth: pos, maxHeight: pos, maxQty: pos }),
     smallDrill: z.strictObject({ below: pos, fee: uint }).nullable(),

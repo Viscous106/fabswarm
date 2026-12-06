@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { price, priceLines, type PriceContext } from "../src/price.ts";
-import { DEFAULT_ORDER, RateCard as RateCardSchema, type Features, type Order, type RateCard } from "../src/schemas.ts";
+import { OPTION_KEYS, optionLabel, price, priceLines, type OptionKey, type PriceContext } from "../src/price.ts";
+import {
+  DEFAULT_ORDER, ETESTS, FINISHES, MARKS, MASKS, OUTLINE_TOLS, RateCard as RateCardSchema, SILKS, TGS, THICKNESSES, VIAS,
+  type Features, type Order, type RateCard,
+} from "../src/schemas.ts";
 import { JLC_STYLE_CARD, MILL_CARD, MILL_RULES } from "../src/cards.ts";
 
 // HLD section 9.4 demo numbers (all tinybars)
@@ -127,5 +130,79 @@ describe("price, v2 card priced like JLCPCB (USD = tinybars / 10,000,000)", () =
       expect(lines.every((l) => l.label.length > 0 && l.detail.length > 0)).toBe(true);
     }
     expect(priceLines(JLC_STYLE_CARD, sq(150), ctx()).find((l) => l.key === "engineering")?.detail).toMatch(/larger than 102 x 102 mm/);
+  });
+});
+
+// Pinned before the optional order fields (silk, tg, via, etest, outlineTol, mark) were added: an order that sets none of
+// them must price exactly as before, with the same breakdown keys in the same order (the quote header carries them).
+describe("price: orders that set no optional field keep today's exact price and breakdown", () => {
+  const demo: Features = { areaMm2: 812, width: 3400, height: 2390, holes: 14, layers: 1 };
+  const dflt: PriceContext = { order: DEFAULT_ORDER, rules: MILL_RULES };
+  test.each([
+    ["the mill, demo board, default order", MILL_CARD, demo, dflt,
+      '{"total":97856000,"breakdown":{"offer":0,"engineering":60000000,"board":30856000,"thickness":0,"copper":0,"finish":0,"mask":0,"smallDrill":0,"holes":7000000,"extraLayers":0}}'],
+    ["the sim card, demo board, default order", JLC_STYLE_CARD, demo, dflt,
+      '{"total":40000000,"breakdown":{"offer":40000000,"engineering":0,"board":0,"thickness":0,"copper":0,"finish":0,"mask":0,"smallDrill":0,"holes":0,"extraLayers":0}}'],
+    ["the sim card, 150 mm ENIG with small holes", JLC_STYLE_CARD, sq(150), ctx({ finish: "enig" }, 25),
+      '{"total":499262500,"breakdown":{"offer":0,"engineering":40000000,"board":108562500,"thickness":0,"copper":0,"finish":177000000,"mask":0,"smallDrill":173700000,"holes":0,"extraLayers":0}}'],
+  ] as const)("%s", (_name, card, f, c, literal) => {
+    expect(JSON.stringify(price(card, f, c))).toBe(literal);
+  });
+});
+
+describe("price: the optional order-form fields", () => {
+  const fee = (f: number, offer = true) => ({ fee: f, offer });
+  const card: RateCard = {
+    ...JLC_STYLE_CARD,
+    options: {
+      ...JLC_STYLE_CARD.options,
+      silk: { white: fee(0), black: fee(0) },
+      tg: { "130": fee(0), "150": fee(50_000_000, false) },
+      via: { tented: fee(0), "epoxy-filled": fee(300_000_000, false) },
+      etest: { "flying-probe": fee(0) },
+      outlineTol: { "20": fee(0), "10": fee(100_000_000) },
+      mark: { remove: fee(15_000_000), barcode: fee(20_000_000) },
+    },
+  };
+
+  test("a field set adds its breakdown key (even at no fee) and its fee; a field left out adds neither", () => {
+    const old = price(card, sq(50), ctx());
+    expect(Object.keys(old.breakdown)).toEqual(["offer", "engineering", "board", "thickness", "copper", "finish", "mask", "smallDrill", "holes", "extraLayers"]);
+    const white = price(card, sq(50), ctx({ silk: "white" }));
+    expect(white.breakdown.silk).toBe(0);
+    expect(white.total).toBe(old.total);
+    const marked = price(card, sq(50), ctx({ mark: "remove" }));
+    expect(marked.breakdown.mark).toBe(15_000_000);
+    expect(marked.total).toBe(old.total + 15_000_000);
+    expect(priceLines(card, sq(50), ctx({ mark: "remove" })).find((l) => l.key === "mark")).toEqual({ key: "mark", label: "order number removed", detail: "option", tinybars: 15_000_000 });
+  });
+
+  test("a new option that does not keep the offer moves the order to the tier price, and says why", () => {
+    const p = price(card, sq(50), ctx({ tg: 150 }));
+    expect(p.breakdown.offer).toBe(0);
+    expect(p.breakdown.tg).toBe(50_000_000);
+    expect(priceLines(card, sq(50), ctx({ tg: 150 })).find((l) => l.key === "engineering")?.detail).toMatch(/TG150-160 material is not covered by the offer/);
+  });
+
+  test("every field set gives 16 breakdown keys, the quote check's limit, and the lines add up", () => {
+    const all = ctx({ silk: "black", tg: 130, via: "tented", etest: "flying-probe", outlineTol: 10, mark: "barcode" });
+    const p = price(card, sq(50), all);
+    expect(Object.keys(p.breakdown)).toHaveLength(16);
+    expect(priceLines(card, sq(50), all).reduce((s, l) => s + l.tinybars, 0)).toBe(p.total);
+  });
+
+  test("a set field the card does not offer cannot be priced", () => {
+    expect(() => price(MILL_CARD, sq(50), { order: { ...DEFAULT_ORDER, silk: "white" }, rules: MILL_RULES })).toThrow(/white silkscreen is not offered/);
+  });
+
+  test("optionLabel names every value of every option", () => {
+    const lists = { thickness: THICKNESSES, copper: [1, 2], finish: FINISHES, mask: MASKS, silk: SILKS, tg: TGS, via: VIAS, etest: ETESTS, outlineTol: OUTLINE_TOLS, mark: MARKS } as const;
+    expect(Object.keys(lists)).toEqual([...OPTION_KEYS]);
+    const labels = Object.entries(lists).flatMap(([k, vs]) => vs.map((v) => optionLabel(k as OptionKey, String(v))));
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(optionLabel("mask", "matte-black")).toBe("matte black solder mask");
+    expect(optionLabel("finish", "immersion-silver")).toBe("immersion silver finish");
+    expect(optionLabel("tg", "150")).toBe("TG150-160 material");
+    expect(optionLabel("outlineTol", "20")).toBe("outline tolerance +-0.2 mm");
   });
 });

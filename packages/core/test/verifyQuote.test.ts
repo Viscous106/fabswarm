@@ -4,7 +4,7 @@ import { canonicalBytes, hashBytes, hashJson } from "../src/canonical.ts";
 import { DEFAULT_ORDER, type RateCard, type Report, type Rules } from "../src/schemas.ts";
 import { price } from "../src/price.ts";
 import { JLC_STYLE_RULES, JLC_STYLE_CARD, MILL_CARD, MILL_RULES } from "../src/cards.ts";
-import { verifyQuote, type QuoteRequirements, type VerifyQuoteInput } from "../src/verifyQuote.ts";
+import { QuoteExtra, verifyQuote, type QuoteRequirements, type VerifyQuoteInput } from "../src/verifyQuote.ts";
 
 const H = (b: string) => `0x${b.repeat(32)}` as const;
 const millCard: RateCard = { v: 1, base: 50_000_000, perCm2: 2_000_000, perHole: 100_000, perExtraLayer: 30_000_000 };
@@ -193,5 +193,35 @@ describe("verifyQuote with v2 rate cards (priced like a PCB fab, for the draft's
     const r = verifyQuote(v2(JLC_STYLE_CARD, String(amount), { order, mfrRules: JLC_STYLE_RULES }));
     expect(r.ok).toBe(true);
     expect(r.issues).toEqual([{ code: "OPTION_FEE", severity: "extra", message: "ENIG finish costs extra" }]);
+  });
+});
+
+describe("verifyQuote with the optional order-form fields", () => {
+  const fee = { fee: 0, offer: true };
+  const card: RateCard = {
+    ...JLC_STYLE_CARD,
+    options: {
+      ...JLC_STYLE_CARD.options,
+      silk: { white: fee }, tg: { "170": { fee: 80_000_000, offer: false } }, via: { tented: fee }, etest: { fixture: fee },
+      outlineTol: { "10": fee }, mark: { barcode: { fee: 20_000_000, offer: true } },
+    },
+  };
+  const order = { ...DEFAULT_ORDER, finish: "enig", mask: "green", silk: "white", tg: 170, via: "tented", etest: "fixture", outlineTol: 10, mark: "barcode" } as const;
+
+  test("an order setting every field: its 16-key breakdown passes QuoteExtra and the honest quote is accepted", () => {
+    const p = price(card, report.features, { order, rules: MILL_RULES });
+    expect(Object.keys(p.breakdown)).toHaveLength(16);
+    const req = quote(card, String(p.total), { breakdown: p.breakdown });
+    expect(QuoteExtra.safeParse(req.extra).success).toBe(true);
+    const r = verifyQuote(input({ req, cardAtBlock: card, jobRules: MILL_RULES, mfrRules: JLC_STYLE_RULES, order }));
+    expect(r).toMatchObject({ ok: true, expected: p.total, reasons: [] });
+    expect(r.issues.map((i) => i.code)).toEqual(["OPTION_FEE", "OPTION_FEE", "OPTION_FEE", "NO_OFFER"]);
+  });
+
+  test("the same order to a manufacturer that offers none of the new fields is refused with RULES", () => {
+    const millPrice = price(MILL_CARD, report.features, { order: DEFAULT_ORDER, rules: MILL_RULES }).total;
+    const r = verifyQuote(input({ req: quote(MILL_CARD, String(millPrice)), cardAtBlock: MILL_CARD, jobRules: MILL_RULES, mfrRules: MILL_RULES, order: { ...DEFAULT_ORDER, silk: "white" } }));
+    expect(r.reasons).toEqual(["RULES"]);
+    expect(r.issues).toEqual([{ code: "OPTION", severity: "reject", message: "white silkscreen is not offered" }]);
   });
 });

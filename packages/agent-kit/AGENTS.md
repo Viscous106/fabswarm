@@ -70,9 +70,17 @@ Client:
 1. `doctor`, then `budget_status`.
 2. `post_job`. The draft may use only footprints from the pinned library, and its `library` field is the registry's
    `eth.fabswarm.library` hash (`doctor` shows it). `bountyHbar` is in HBAR. The optional `order` is the order form:
-   `qty`, `thickness` (hundredths of a mm), `copper` (oz), `finish` (`none`, `osp`, `hasl`, `hasl-lf`, `enig`) and
-   `mask` (`none` or a colour). Without it: 5 bare boards, 1.6 mm, 1 oz. A manufacturer that does not offer an option
-   will not quote.
+   `qty`, `thickness` (hundredths of a mm), `copper` (oz), `finish` (`none`, `osp`, `hasl`, `hasl-lf`, `enig`,
+   `immersion-silver`, `immersion-tin`, `hard-gold`) and `mask` (`none`, a colour, `matte-black` or `matte-green`).
+   Without it: 5 bare boards, 1.6 mm, 1 oz. It may also set these optional fields: `silk` (`none`, `white`, `black`,
+   `yellow`), `tg` (130, 150, 170), `via` (`tented`, `untented`, `plugged`, `epoxy-filled`, `copper-filled`; tented and
+   plugged need a mask), `etest` (`flying-probe`, `fixture`), `outlineTol` (20 or 10, hundredths of a mm) and `mark`
+   (`remove`, `barcode`). Leave a field out for the manufacturer's standard (no check, no fee); never set one to null or
+   undefined. A manufacturer that does not offer an option it is asked for will not quote.
+   `limits` (`maxWidth`, `maxHeight`) may also declare the board spec: `layers` (1 or 2) and `minTrack`, `minClearance`,
+   `minDrill` (hundredths of a mm). A declared value becomes the job's rule instead of the strictest of the listed
+   manufacturers; a manufacturer that cannot make it refuses with the reason. A board declared with `layers: 1` cannot set
+   `via`.
 3. `job_status` until the state is `Finalized` and there is a winner.
 4. `get_quotes`: each manufacturer's quote is recomputed from its own published rate card and the winner's measured
    board. Show the human every verdict, including the failed ones. The cheapest quote is not the right one if its

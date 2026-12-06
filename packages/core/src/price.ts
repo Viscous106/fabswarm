@@ -8,7 +8,8 @@
 //                  chosen option keeps the offer: the flat price for that quantity;
 //   otherwise      the tier for the quantity (the last with minQty <= qty): engineering fee
 //                  + ceil(areaMm2 * qty * perM2 / 1,000,000)  (board area in m2, priced per m2);
-//   then always    + the fee of each chosen option (thickness, copper, finish, mask)
+//   then always    + the fee of each chosen option (thickness, copper, finish, mask, and each optional field the order
+//                    sets: silk, tg, via, etest, outlineTol, mark; one the order leaves out has no line and no fee)
 //                  + smallDrill.fee if the job allows holes below smallDrill.below (the declared spec, as on a fab's
 //                    order form, not whatever the file happens to contain)
 //                  + holes * qty * perHole + (layers - 1) * perExtraLayer.
@@ -69,16 +70,24 @@ function priceV1(card: RateCardV1, f: Features): Price {
   return { total: safe(breakdown.base + breakdown.area + breakdown.holes + breakdown.extraLayers), breakdown };
 }
 
-const OPTION_KEYS = ["thickness", "copper", "finish", "mask"] as const;
-type OptionKey = (typeof OPTION_KEYS)[number];
+// The order form's fields, in the order they are checked and itemised. The first four are always set (DEFAULT_ORDER fills
+// a draft without an order); the others are optional and only count when the order sets them.
+export const OPTION_KEYS = ["thickness", "copper", "finish", "mask", "silk", "tg", "via", "etest", "outlineTol", "mark"] as const;
+export type OptionKey = (typeof OPTION_KEYS)[number];
+// The optional ones: a v1 card has no order form, so an order that sets any of them is refused by it.
+export const OPTIONAL_OPTION_KEYS = ["silk", "tg", "via", "etest", "outlineTol", "mark"] as const satisfies readonly OptionKey[];
 
-// The option a given order chose, as the key it has in a card's options (thickness and copper are written as strings).
-export function chosenOption(order: Order, key: OptionKey): string {
-  return String(order[key]);
+// The option a given order chose, as the key it has in a card's options (numbers are written as strings), or undefined
+// when the order leaves an optional field out ("not specified": no check, no fee).
+export function chosenOption(order: Order, key: OptionKey): string | undefined {
+  const v = order[key];
+  return v === undefined ? undefined : String(v);
 }
 
+// A group or a value missing from the card is not offered.
 export function optionFee(card: RateCardV2, key: OptionKey, value: string): { fee: number; offer: boolean } | undefined {
-  return (card.options[key] as Record<string, { fee: number; offer: boolean } | undefined>)[value];
+  const group = card.options[key] as Record<string, { fee: number; offer: boolean } | undefined> | undefined;
+  return group?.[value];
 }
 
 export const fitsBox = (w: number, h: number, maxW: number, maxH: number): boolean => (w <= maxW && h <= maxH) || (h <= maxW && w <= maxH);
@@ -90,8 +99,11 @@ export function offerFor(card: RateCardV2, f: Features, order: Order): { price: 
   if (!fitsBox(f.width, f.height, o.maxWidth, o.maxHeight)) return { price: null, reason: `the board is larger than ${mm(o.maxWidth)} x ${mm(o.maxHeight)} mm` };
   const p = o.prices.find((x) => x.qty === order.qty);
   if (!p) return { price: null, reason: `the offer is for ${o.prices.map((x) => x.qty).join(" or ")} boards, not ${order.qty}` };
-  const breaking = OPTION_KEYS.filter((k) => optionFee(card, k, chosenOption(order, k))?.offer === false);
-  if (breaking.length > 0) return { price: null, reason: `${breaking.map((k) => optionLabel(k, chosenOption(order, k))).join(", ")} is not covered by the offer` };
+  const breaking = OPTION_KEYS.flatMap((k) => {
+    const v = chosenOption(order, k);
+    return v !== undefined && optionFee(card, k, v)?.offer === false ? [optionLabel(k, v)] : [];
+  });
+  if (breaking.length > 0) return { price: null, reason: `${breaking.join(", ")} is not covered by the offer` };
   return { price: p.price };
 }
 
@@ -125,8 +137,11 @@ function priceV2(card: RateCardV2, f: Features, { order, rules }: PriceContext):
     });
   }
 
+  // A field the order leaves out adds no breakdown key, so an order without the optional fields itemises exactly as before
+  // (at most 16 keys in all, the quote check's limit).
   for (const k of OPTION_KEYS) {
     const v = chosenOption(order, k);
+    if (v === undefined) continue;
     const o = optionFee(card, k, v);
     if (!o) throw new RangeError(`price: ${optionLabel(k, v)} is not offered by this card (checkOrder rejects this order)`);
     breakdown[k] = o.fee;
@@ -151,8 +166,31 @@ function priceV2(card: RateCardV2, f: Features, { order, rules }: PriceContext):
 const LABELS: Record<OptionKey, (v: string) => string> = {
   thickness: (v) => `${(Number(v) / 100).toFixed(1)} mm thick`,
   copper: (v) => `${v} oz copper`,
-  finish: (v) => ({ none: "bare copper (no finish)", osp: "OSP finish", hasl: "HASL finish", "hasl-lf": "lead-free HASL", enig: "ENIG finish" })[v] ?? `${v} finish`,
-  mask: (v) => (v === "none" ? "no solder mask" : `${v} solder mask`),
+  finish: (v) =>
+    ({
+      none: "bare copper (no finish)",
+      osp: "OSP finish",
+      hasl: "HASL finish",
+      "hasl-lf": "lead-free HASL",
+      enig: "ENIG finish",
+      "immersion-silver": "immersion silver finish",
+      "immersion-tin": "immersion tin finish",
+      "hard-gold": "hard gold finish",
+    })[v] ?? `${v} finish`,
+  mask: (v) => (v === "none" ? "no solder mask" : v.startsWith("matte-") ? `matte ${v.slice(6)} solder mask` : `${v} solder mask`),
+  silk: (v) => (v === "none" ? "no silkscreen" : `${v} silkscreen`),
+  tg: (v) => ({ "130": "TG130 material", "150": "TG150-160 material", "170": "TG170 material" })[v] ?? `TG${v} material`,
+  via: (v) =>
+    ({
+      tented: "tented vias",
+      untented: "untented vias",
+      plugged: "plugged vias",
+      "epoxy-filled": "epoxy-filled vias",
+      "copper-filled": "copper-filled vias",
+    })[v] ?? `${v} vias`,
+  etest: (v) => ({ "flying-probe": "flying-probe e-test", fixture: "fixture e-test" })[v] ?? `${v} e-test`,
+  outlineTol: (v) => `outline tolerance +-${(Number(v) / 100).toFixed(1)} mm`,
+  mark: (v) => ({ remove: "order number removed", barcode: "barcode instead of the order number" })[v] ?? `order number: ${v}`,
 };
 export const optionLabel = (key: OptionKey, value: string): string => LABELS[key](value);
 
