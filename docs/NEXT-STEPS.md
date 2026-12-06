@@ -9,7 +9,7 @@ submission closes 22:30 IST. Each step lists the prize tracks it counts for. Bef
 | Track | Done and checkable | Missing |
 | --- | --- | --- |
 | Main | Whole market end to end, locally and on Hedera; **on-chain ratings** and the **escrowed print** live (jobs 9, 10, 12); the control panel drives the whole cycle incl. release and rating (job 12); `register_agent`; the `/control` test run and its 9 fixes (`testing/control-2026-12-06/ISSUES.md`) | **video** |
-| Hedera | JobBoard + PrintEscrow + Ratings live; native HBAR (2 Dec), **x402 paid live** (job 7), escrow + ratings (jobs 9, 10, 12) | nothing blocking ([`docs/sponsors/hedera.md`](sponsors/hedera.md)) |
+| Hedera | JobBoard + PrintEscrow + Ratings live and **source-verified** (Sourcify exact match); native HBAR (2 Dec), **x402 paid live** (job 7), escrow + ratings (jobs 9, 10, 12) | nothing blocking ([`docs/sponsors/hedera.md`](sponsors/hedera.md)) |
 | ENS | `fabswarm.eth` live on Sepolia, every agent owns its subname and resolver (from block 12258100) | nothing blocking ([`docs/sponsors/ens.md`](sponsors/ens.md)) |
 | Tachi | **Full market cycle on signet** (job 1) with x402 from AgentWallets, the wallet guard on chain, ratings | nothing blocking ([`docs/sponsors/tachi.md`](sponsors/tachi.md)) |
 | x402 | Paid live on Hedera (job 7, facilitator x402.org) and on Tachi (AgentWallet `payWithSig`) | nothing blocking |
@@ -69,6 +69,11 @@ Hedera account (0 HBAR). Yash's hosted keys own the live JobBoard and hold HBAR,
 - Verified: core 3, api 10, kit 3 new tests (one end to end: a newcomer registers over MCP and the client's `get_quotes` returns it
   with verdict ok). A real run against the API process with the kit over stdio also passed. Full suites green: core 166, api 246,
   kit 234, manufacturer 213, verifier 59.
+- **Rehearsed live, 6 Dec** on the local Hedera stack (API :8790, writable): a fresh key started its own manufacturer service and
+  called `register_agent` over stdio MCP (`fab2.fabswarm.eth`, `created: true`, appended to `eth.fabswarm.manufacturers`); another
+  client's `get_quotes` on finalized job 2 then listed it, quoted 0.69638 HBAR, verdict ok, payee its own key, unrated (the mill,
+  rated 5, still ranks first at 0.626742 effective). The job page shows its quote as ACCEPTED. For the video use a new label (a
+  second call on `fab2` is a new card version, `created: false`); the hosted API must be writable for this.
 
 ## Gotchas worth knowing
 

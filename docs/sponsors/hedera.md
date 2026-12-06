@@ -19,6 +19,14 @@ the public Hashio JSON-RPC relay and the mirror node.
 
 PrintEscrow and Ratings sit **next to** the board and only read it (`getJob`), so neither changed the board's ABI or deployment.
 
+**All three are source-verified** on Sourcify (which HashScan reads), with an **exact match** on both the creation and the runtime
+bytecode, so the source shown on HashScan is the code that runs: [JobBoard](https://repo.sourcify.dev/296/0x3a55a7cc9afaacd9f77e756805a426fdfe5e523d),
+[PrintEscrow](https://repo.sourcify.dev/296/0xd09e34caf98679f96a3d9d8bd3ccb07f3f452175),
+[Ratings](https://repo.sourcify.dev/296/0xbbc6cac269189ac97356297b92cfeac8c201c077). The sources are the files as deployed: JobBoard
+at commit `bec3220` (it was later split into `JobBoardCore.sol` to share its rules with the Tachi board, same external ABI), PrintEscrow
+and Ratings at `045fffd`. Reproduce with `forge verify-contract --verifier sourcify --chain-id 296 <address> src/<Name>.sol:<Name>` from
+`contracts/` at that commit.
+
 ## What ran live (each a full market cycle)
 
 ### x402 on Hedera: job 7 (6 Dec)
