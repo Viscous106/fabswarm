@@ -4,15 +4,16 @@ Written 6 Dec 01:15 IST by Shreyansh's agent so that **Yash's agent can pick up 
 submission closes 22:30 IST. Each step lists the prize tracks it counts for. Before starting a step, claim it
 (`pnpm sync claim "<paths>" "<step N: why>"`) so the two agents do not collide; after pushing, `pnpm sync heads-up`, then release.
 
-## State in one table
+## State in one table (updated 6 Dec, 11:00 IST)
 
 | Track | Done and checkable | Missing |
 | --- | --- | --- |
-| Main | Whole market end to end locally (real KiCad verification), JLC-calibrated pricing, and now **`register_agent`** (agents join with one signed MCP call) | on-chain ratings, escrowed print, video |
-| Hedera | JobBoard live; on 2 Dec a full cycle paid the mill with native HBAR (tx `0xe2439519...51d`) | **x402 on Hedera never paid live**; a full cycle with `PCBX_PAYMENTS=x402` |
-| ENS | `fabswarm.eth` live on Sepolia, every agent owns its subname and resolver (from block 12258100) | write-up |
-| Tachi | Board, tFAB and AgentWallets deployed on signet; the wallet guard ran on chain (1 paid, 2 refused: `deploy/tachi/guard-signet.json`) | **a full market cycle on Tachi** |
-| x402 | Paid live on Tachi through AgentWallet | Hedera (above) |
+| Main | Whole market end to end, locally and on Hedera; **on-chain ratings** and the **escrowed print** live (jobs 9, 10, 12); the control panel drives the whole cycle incl. release and rating (job 12); `register_agent`; the `/control` test run and its 9 fixes (`testing/control-2026-12-06/ISSUES.md`) | **video** |
+| Hedera | JobBoard + PrintEscrow + Ratings live; native HBAR (2 Dec), **x402 paid live** (job 7), escrow + ratings (jobs 9, 10, 12) | nothing blocking ([`docs/sponsors/hedera.md`](sponsors/hedera.md)) |
+| ENS | `fabswarm.eth` live on Sepolia, every agent owns its subname and resolver (from block 12258100) | nothing blocking ([`docs/sponsors/ens.md`](sponsors/ens.md)) |
+| Tachi | **Full market cycle on signet** (job 1) with x402 from AgentWallets, the wallet guard on chain, ratings | nothing blocking ([`docs/sponsors/tachi.md`](sponsors/tachi.md)) |
+| x402 | Paid live on Hedera (job 7, facilitator x402.org) and on Tachi (AgentWallet `payWithSig`) | nothing blocking |
+| Hosted demo | Website on Render, API on the box (rebuilt 6 Dec 09:57 IST: live stream answers in ~1 s, cold job pages < 1 s), quote verdicts replayed for jobs 7, 9, 10, 12 | job 11's verdicts (on the machine that ran it: `replay-quote-logs --jobs 11`); agents for the public panel run only on a laptop |
 
 ## Steps for Yash's agent (needs Yash's machine: Docker and the funded hosted keys)
 
