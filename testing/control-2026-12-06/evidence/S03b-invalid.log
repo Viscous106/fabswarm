@@ -1,0 +1,17 @@
+bounty abc                           | browser-blocked false | server POSTs 1 | shown: ["Enter an amount above 0, with at most 8 decimals.","aria-invalid {\"bounty\":\"true\",\"window\":null}"] | jobs 11
+bounty 0                             | browser-blocked false | server POSTs 1 | shown: ["Enter an amount above 0, with at most 8 decimals.","aria-invalid {\"bounty\":\"true\",\"window\":null}"] | jobs 11
+bounty -1                            | browser-blocked false | server POSTs 1 | shown: ["Enter an amount above 0, with at most 8 decimals.","aria-invalid {\"bounty\":\"true\",\"window\":null}"] | jobs 11
+bounty 6 (> kit 5 limit)             | browser-blocked false | server POSTs 1 | shown: ["Over the kit's bounty limit of 5 HBAR.","aria-invalid {\"bounty\":\"true\",\"window\":null}"] | jobs 11
+bounty 1.123456789 (9 decimals)      | browser-blocked false | server POSTs 1 | shown: ["Enter an amount above 0, with at most 8 decimals.","aria-invalid {\"bounty\":\"true\",\"window\":null}"] | jobs 11
+window 0                             | browser-blocked false | server POSTs 1 | shown: ["Enter a whole number of minutes, from 1 to 60.","aria-invalid {\"bounty\":null,\"window\":\"true\"}"] | jobs 11
+window 1.5                           | browser-blocked false | server POSTs 1 | shown: ["Enter a whole number of minutes, from 1 to 60.","aria-invalid {\"bounty\":null,\"window\":\"true\"}"] | jobs 11
+window 1000                          | browser-blocked false | server POSTs 1 | shown: ["Enter a whole number of minutes, from 1 to 60.","aria-invalid {\"bounty\":null,\"window\":\"true\"}"] | jobs 11
+
+200 
+200 
+200 
+200 
+200 
+200 
+200 
+200 

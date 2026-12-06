@@ -38,6 +38,10 @@ export interface Kit {
   refund(jobId: number): Promise<{ txRef: string }>;
   getQuotes(jobId: number): Promise<QuoteEntry[]>;
   payAndPrint(jobId: number, manufacturer: string): Promise<PrintPurchase>;
+  // With PrintEscrow / Ratings next to the board (chain mode): release the print's lock after PrintDone, and rate the job.
+  // Optional: a kit without them (phase 1, older hosts) answers that they are not configured.
+  releasePrint?(jobId: number): Promise<{ lockId: number; amount: number; payee: string; tx: string }>;
+  rateJob?(jobId: number, manufacturer: string, manufacturerScore: number, designerScore: number): Promise<{ lines: string[]; refs: { label: string; value: string }[] }>;
 }
 
 export interface Req {
@@ -51,6 +55,8 @@ export type Action =
   | { type: "refund"; jobId: string }
   | { type: "quotes"; jobId: string }
   | { type: "pay"; jobId: string; manufacturer: string }
+  | { type: "release"; jobId: string }
+  | { type: "rate"; jobId: string; manufacturer: string; manufacturerScore: string; designerScore: string }
   | { type: "autopilotStart"; fields: Record<string, string | undefined> }
   | { type: "autopilotStop" };
 
@@ -66,6 +72,8 @@ const PUBLIC_SITE_REFUSES: Partial<Record<Action["type"], string>> = {
   autopilotStart: "The autopilot is not available on the public site: it posts and pays in a loop.",
   quotes: "Quotes, paying and printing need the manufacturers, who run on the team's own machine. The public site posts jobs and follows them.",
   pay: "Quotes, paying and printing need the manufacturers, who run on the team's own machine. The public site posts jobs and follows them.",
+  release: "Releasing a print payment follows paying, which the public site does not offer.",
+  rate: "Rating follows a paid print, which the public site does not offer.",
 };
 
 export type ActionResult =
@@ -251,6 +259,46 @@ export function createControlService(deps: ControlDeps) {
     }
   }
 
+  // After PrintDone: release the escrowed payment to the manufacturer (the money moves only now).
+  async function opRelease(jobIdText: string, via: LogEntry["via"]): Promise<ActionResult> {
+    const jobId = parseJobId(jobIdText);
+    if (jobId === null) return fail("INVALID", "Give a job number: a positive whole number.");
+    try {
+      const kit = deps.kit();
+      if (!kit.releasePrint) return fail("NO_ESCROW", "This panel has no print escrow configured (PCBX_ESCROW_ADDRESS): prints are paid directly, nothing to release.");
+      const rel = await kit.releasePrint(jobId);
+      const message = `Released lock ${rel.lockId}: ${formatHbar(rel.amount)} HBAR to ${rel.payee}.`;
+      note({ action: "Released the print payment", jobId, ok: true, message, refs: [{ label: "release tx", value: rel.tx }], via });
+      return { ok: true, message, jobId };
+    } catch (e) {
+      const res = fromError(e);
+      note({ action: "Release the print payment", jobId, ok: false, message: res.ok ? "" : res.message, refs: [], via });
+      return res;
+    }
+  }
+
+  // Rate the manufacturer that printed and the winning designer, on chain (only the job's client can, once per job).
+  async function opRate(jobIdText: string, manufacturer: string, mScore: string, dScore: string, via: LogEntry["via"]): Promise<ActionResult> {
+    const jobId = parseJobId(jobIdText);
+    if (jobId === null) return fail("INVALID", "Give a job number: a positive whole number.");
+    const score = (s: string) => (/^[1-5]$/.test(s.trim()) ? Number(s) : null);
+    const m = score(mScore), d = score(dScore);
+    if (m === null || d === null) return fail("BAD_SCORE", "A score is a whole number from 1 to 5.");
+    if (!manufacturer.trim()) return fail("BAD_REQUEST", "Name the manufacturer that printed the board.");
+    try {
+      const kit = deps.kit();
+      if (!kit.rateJob) return fail("NO_RATINGS", "This panel has no Ratings contract configured (PCBX_RATINGS_ADDRESS).");
+      const out = await kit.rateJob(jobId, manufacturer.trim(), m, d);
+      const message = `Rated job ${jobId} on chain.`;
+      note({ action: "Rated the job", jobId, ok: true, message: `${message} ${out.lines.join(" | ")}`, refs: out.refs, via });
+      return { ok: true, message, jobId, lines: out.lines };
+    } catch (e) {
+      const res = fromError(e);
+      note({ action: "Rate the job", jobId, ok: false, message: res.ok ? "" : res.message, refs: [], via });
+      return res;
+    }
+  }
+
   async function opAutopilot(fields: Record<string, string | undefined>): Promise<ActionResult> {
     const kit = deps.kit();
     const snap = await kit.snapshot();
@@ -276,6 +324,8 @@ export function createControlService(deps: ControlDeps) {
         },
         quotes: async (id) => must(await opQuotes(String(id), "autopilot")).quotes!,
         pay: async (id, m) => must(await opPay(String(id), m, "autopilot")).bought!,
+        release: async (id) => opRelease(String(id), "autopilot"),
+        rate: async (id, m, ms, ds) => opRate(String(id), m, String(ms), String(ds), "autopilot"),
       });
       note({ action: "Started the autopilot", jobId: null, ok: true, message: `Run ${state.id}: ${form.value.preset}, bounty ${formatHbar(params.bountyTinybar)} HBAR, ${params.windowMinutes} min per window.`, refs: [], via: "owner" });
       lastDone = done.then((run) => {
@@ -321,6 +371,10 @@ export function createControlService(deps: ControlDeps) {
             const { bought: _b, ...r } = await opPay(action.jobId, action.manufacturer, "owner");
             return r;
           }
+          case "release":
+            return await opRelease(action.jobId, "owner");
+          case "rate":
+            return await opRate(action.jobId, action.manufacturer, action.manufacturerScore, action.designerScore, "owner");
           case "autopilotStart":
             return await opAutopilot(action.fields);
           case "autopilotStop": {

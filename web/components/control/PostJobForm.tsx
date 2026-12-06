@@ -123,7 +123,7 @@ export function PostJobForm({
               <option value="2">2 oz</option>
             </select>
           </div>
-          <div className="ctl-field">
+          <div className="ctl-field ctl-field--wide">
             <label htmlFor="finish">Surface finish</label>
             <select id="finish" name="finish" value={order.finish} onChange={(e) => setO("finish")(e.target.value)}>
               {choices.finishes.map((f) => (
@@ -172,11 +172,11 @@ export function PostJobForm({
 
       <fieldset className="ctl-order" aria-describedby={errors.spec ? "err-spec" : "help-spec"}>
         <legend className="subheading">Board spec (becomes the job&apos;s rules)</legend>
-        <div className="ctl-fields ctl-fields--order">
+        <div className="ctl-fields ctl-fields--spec">
           <div className="ctl-field">
             <label htmlFor="layers">Layers</label>
             <select id="layers" name="layers" value={spec.layers} onChange={(e) => setS("layers")(e.target.value)}>
-              <option value="">strictest of listed manufacturers</option>
+              <option value="">Strictest listed</option>
               {choices.spec.layers.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
@@ -187,7 +187,7 @@ export function PostJobForm({
           <div className="ctl-field">
             <label htmlFor="minTrack">Min track/spacing</label>
             <select id="minTrack" name="minTrack" value={spec.minTrack} onChange={(e) => setS("minTrack")(e.target.value)}>
-              <option value="">strictest of listed manufacturers</option>
+              <option value="">Strictest listed</option>
               {choices.spec.tracks.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
@@ -198,7 +198,7 @@ export function PostJobForm({
           <div className="ctl-field">
             <label htmlFor="minDrill">Min hole</label>
             <select id="minDrill" name="minDrill" value={spec.minDrill} onChange={(e) => setS("minDrill")(e.target.value)}>
-              <option value="">strictest of listed manufacturers</option>
+              <option value="">Strictest listed</option>
               {choices.spec.drills.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
@@ -221,7 +221,8 @@ export function PostJobForm({
           </p>
         ) : (
           <p id="help-spec" className="ctl-hint">
-            rigid FR-4 only; a manufacturer that cannot make this spec refuses with the reason
+            &ldquo;Strictest listed&rdquo; takes the strictest rule of all listed manufacturers. Rigid FR-4 only; a manufacturer that cannot make
+            this spec refuses with the reason
           </p>
         )}
       </fieldset>

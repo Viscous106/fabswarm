@@ -175,6 +175,29 @@ function linesOf(card: RateCard, f: Features, b: Record<string, number>, ctx: { 
 }
 
 // The sentence over the receipts: the story in one line, built from the verdicts.
+// What the Quote check says when this API holds no signed verdict for the job. The client logs each verdict to the API IT uses;
+// a job run against another copy of the API (a laptop's) has its chain events here but not its verdicts, so a printed job must
+// not be told "once the job is finalized" (the hosted site said that on its showcase job, 6 Dec).
+export function noQuotesMessage(state: string): { title: string; text: string } {
+  if (state === "Refunded") return { title: "No quotes yet", text: "No layout passed, so the bounty went back to the client and there is no board to print." };
+  if (state === "Printing" || state === "Done") {
+    return {
+      title: "No quote verdicts on this API",
+      text: "This board was ordered and printed, but the client agent logged its signed quote verdicts to another copy of the market API, so they are not shown here. The print and its transactions are in the timeline below.",
+    };
+  }
+  if (state === "Finalized") {
+    return {
+      title: "No quotes yet",
+      text: "The job is finalized. The client agent now asks every listed manufacturer for a quote and recomputes each price from that manufacturer's own rate card; every verdict it signs and logs to this API appears here.",
+    };
+  }
+  return {
+    title: "No quotes yet",
+    text: "Once the job is finalized, the client agent asks every listed manufacturer for a quote and recomputes each price from that manufacturer's own rate card. Every verdict it signs appears here.",
+  };
+}
+
 export function quoteHeadline(receipts: readonly Receipt[]): string | null {
   if (receipts.length === 0) return null;
   const parts: string[] = [];

@@ -117,6 +117,19 @@ describe("the event log", () => {
     expect(text).toMatch(/event: JobPosted/);
   });
 
+  test("GET /events/stream sends its first line at once even when the client is up to date (no 15 s silence)", async () => {
+    const { app } = await posted();
+    const all = (await (await app.request("/events?since=0")).json()) as { seq: number }[];
+    const res = await app.request(`/events/stream?since=${all.at(-1)!.seq}`); // nothing new to replay
+    const reader = res.body!.getReader();
+    const first = await Promise.race([
+      reader.read().then((r) => new TextDecoder().decode(r.value)),
+      new Promise<string>((r) => setTimeout(() => r("TIMEOUT"), 1000)),
+    ]);
+    await reader.cancel();
+    expect(first).toMatch(/event: ping/);
+  });
+
   test("the log pages at 1000 (limit up to 5000) and the stream replays every page, then live events", async () => {
     const { app, db } = await posted(); // 3 events so far
     for (let i = 0; i < 1100; i++) appendEvent(db, "QuoteLog", 1, { i });

@@ -1,7 +1,7 @@
 // The Kit the control service drives, made from the agent kit's CLIENT functions (createCtx, postJob, getQuotes,
 // payAndPrint, jobStatus). This is the same code path an LLM agent uses through MCP, so its budget guard and its rule
 // "never pay an unverified quote" apply unchanged. Server-side only.
-import { budgetStatus, createCtx, getQuotes, jobStatus, lowerAddress, payAndPrint, postJob, type KitCtx } from "@fabswarm/agent-kit";
+import { budgetStatus, createCtx, getQuotes, jobStatus, lowerAddress, payAndPrint, postJob, rateJob, releasePrint, type KitCtx } from "@fabswarm/agent-kit";
 import type { Hex, JobView } from "@fabswarm/core";
 import type { Kit, KitSnapshot } from "./service.ts";
 
@@ -42,6 +42,20 @@ export function kitFromCtx(ctx: KitCtx, rootName = ROOT): Kit {
 
     getQuotes: (jobId) => getQuotes(ctx, jobId),
     payAndPrint: (jobId, manufacturer) => payAndPrint(ctx, jobId, manufacturer),
+    async releasePrint(jobId) {
+      const r = await releasePrint(ctx, { jobId });
+      return { lockId: r.lockId, amount: r.amount, payee: r.payee, tx: r.tx };
+    },
+    async rateJob(jobId, manufacturer, manufacturerScore, designerScore) {
+      const r = await rateJob(ctx, { jobId, manufacturer, manufacturerScore, designerScore });
+      const lines: string[] = [];
+      const refs: { label: string; value: string }[] = [];
+      for (const x of [r.manufacturer, r.designer]) {
+        lines.push(x.tx ? `${x.role} ${x.score}/5` : `${x.role}: ${x.refused} (${x.message ?? ""})`);
+        if (x.tx) refs.push({ label: `${x.role} rating tx`, value: x.tx });
+      }
+      return { lines, refs };
+    },
   };
 }
 
@@ -77,6 +91,16 @@ export function deferredKit(clientAddress: string, build: () => Promise<Kit>): K
     refund: async (jobId) => (await real()).refund(jobId),
     getQuotes: async (jobId) => (await real()).getQuotes(jobId),
     payAndPrint: async (jobId, manufacturer) => (await real()).payAndPrint(jobId, manufacturer),
+    releasePrint: async (jobId) => {
+      const k = await real();
+      if (!k.releasePrint) throw Object.assign(new Error("no print escrow configured"), { code: "NO_ESCROW" });
+      return k.releasePrint(jobId);
+    },
+    rateJob: async (jobId, m, ms, ds) => {
+      const k = await real();
+      if (!k.rateJob) throw Object.assign(new Error("no Ratings contract configured"), { code: "NO_RATINGS" });
+      return k.rateJob(jobId, m, ms, ds);
+    },
   };
 }
 

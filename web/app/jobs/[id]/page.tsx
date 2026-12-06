@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ApiDown, Empty } from "../../../components/Empty.tsx";
 import { Hash } from "../../../components/Hash.tsx";
 import { Hbar } from "../../../components/Hbar.tsx";
+import { LinkPending } from "../../../components/control/LinkPending.tsx";
 import { Icon } from "../../../components/Icons.tsx";
 import { PartyName } from "../../../components/PartyName.tsx";
 import { PhaseStrip } from "../../../components/PhaseStrip.tsx";
@@ -14,7 +15,7 @@ import { Timeline } from "../../../components/Timeline.tsx";
 import { TrustPanel } from "../../../components/TrustPanel.tsx";
 import { describeAddress } from "../../../lib/names.ts";
 import { describeOrder, describeSpec } from "../../../lib/order.ts";
-import { quoteHeadline } from "../../../lib/quotes.ts";
+import { noQuotesMessage, quoteHeadline } from "../../../lib/quotes.ts";
 import { config, guard, loaders } from "../../../lib/server.ts";
 
 export const dynamic = "force-dynamic";
@@ -88,15 +89,8 @@ export default async function JobPage({ params }: Props) {
               Quote check
             </h2>
             {receipts.length === 0 ? (
-              <Empty title="No quotes yet">
-                {job.state === "Refunded" ? (
-                  <p>No layout passed, so the bounty went back to the client and there is no board to print.</p>
-                ) : (
-                  <p>
-                    Once the job is finalized, the client agent asks every listed manufacturer for a quote and recomputes each price from that manufacturer&apos;s own
-                    rate card. Every verdict it signs appears here.
-                  </p>
-                )}
+              <Empty title={noQuotesMessage(job.state).title}>
+                <p>{noQuotesMessage(job.state).text}</p>
               </Empty>
             ) : (
               <>
@@ -190,6 +184,7 @@ export default async function JobPage({ params }: Props) {
           <div className="summary__actions">
             <Link className="btn btn-primary btn-block" href={`/control?job=${job.jobId}`}>
               Drive this job <Icon name="arrow" />
+              <LinkPending />
             </Link>
             <Link className="btn btn-ghost btn-block" href="/flow">
               Money flow

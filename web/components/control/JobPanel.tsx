@@ -19,6 +19,8 @@ export interface JobActions {
   refund: ServerAction;
   quotes: ServerAction;
   pay: ServerAction;
+  release?: ServerAction; // escrow: release the print's lock after PrintDone
+  rate?: ServerAction; // ratings: the client rates the manufacturer and the winner
 }
 
 const NEXT: Record<string, string> = {
@@ -149,6 +151,13 @@ export function JobPanel({ page, nowMs, csrf, actions, publicSite = false }: { p
             {started ? <PartyName party={describeAddress(names, started.manufacturer)} /> : null}{" "}
             {done ? <strong>finished.</strong> : <strong>is printing.</strong>}
           </p>
+          {done && !publicSite && started ? (
+            <PrintFollowUp
+              jobId={jobId} csrf={csrf} actions={actions} manufacturer={describeAddress(names, started.manufacturer).name}
+              lock={page.trust?.locks.find((l) => normalizeAccount(l.payee) === normalizeAccount(started.manufacturer)) ?? null}
+              escrowOn={Boolean(page.trust?.escrowAddress)} ratingsOn={Boolean(page.trust?.ratingsAddress)}
+            />
+          ) : null}
           {done ? (
             <div className="ctl-photo">
               <p className="small muted">
@@ -165,5 +174,37 @@ export function JobPanel({ page, nowMs, csrf, actions, publicSite = false }: { p
         <Timeline steps={steps} />
       </details>
     </section>
+  );
+}
+
+// After PrintDone: release the escrowed payment (the money moves to the manufacturer only now) and rate the job on chain.
+// Shown only where they apply: a lock still open for this manufacturer; a Ratings contract configured and a named manufacturer.
+function PrintFollowUp(p: {
+  jobId: string; csrf: string; actions: JobActions; manufacturer: string | null;
+  lock: { lockId: number; state: string } | null; escrowOn: boolean; ratingsOn: boolean;
+}) {
+  const open = p.lock !== null && p.lock.state !== "Released" && p.lock.state !== "Refunded";
+  return (
+    <div className="ctl-controls">
+      {p.escrowOn && p.actions.release && p.lock ? (
+        open ? (
+          <ActionForm csrf={p.csrf} action={p.actions.release} fields={{ jobId: p.jobId }} label="Release payment" pendingLabel="Releasing…" tone="primary" />
+        ) : (
+          <p className="small muted">Escrow lock {p.lock.lockId}: {p.lock.state.toLowerCase()}.</p>
+        )
+      ) : null}
+      {p.ratingsOn && p.actions.rate && p.manufacturer ? (
+        <>
+          <ActionForm
+            csrf={p.csrf} action={p.actions.rate} fields={{ jobId: p.jobId, manufacturer: p.manufacturer, manufacturerScore: "5", designerScore: "5" }}
+            label="Rate 5/5: delivered as quoted" pendingLabel="Rating…" tone="default"
+          />
+          <ActionForm
+            csrf={p.csrf} action={p.actions.rate} fields={{ jobId: p.jobId, manufacturer: p.manufacturer, manufacturerScore: "2", designerScore: "5" }}
+            label="Rate the print 2/5: a problem" pendingLabel="Rating…" tone="quiet"
+          />
+        </>
+      ) : null}
+    </div>
   );
 }

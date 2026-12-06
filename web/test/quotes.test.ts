@@ -2,7 +2,7 @@ import { DEFAULT_ORDER, JLC_STYLE_CARD, JLC_STYLE_RULES, MILL_CARD as MILL_V2, M
 import { describe, expect, it } from "vitest";
 import { asPayment, quotesOf } from "../lib/events.ts";
 import { buildNameBook } from "../lib/names.ts";
-import { buildReceipts, latestRefusal, quoteHeadline, reasonText, type CardVersion, type ReceiptInput } from "../lib/quotes.ts";
+import { buildReceipts, latestRefusal, noQuotesMessage, quoteHeadline, reasonText, type CardVersion, type ReceiptInput } from "../lib/quotes.ts";
 import { CLIENT, SIGNATURE_MILL, SIGNATURE_SIM } from "./fixtures/addresses.ts";
 import { EVENTS, eventsOf } from "./fixtures/events.ts";
 import { T0 } from "./fixtures/jobs.ts";
@@ -255,5 +255,21 @@ describe("buildReceipts with v2 cards: the order is priced as a fab prices it, a
     const [mill] = v2([log(2, "mill.fabswarm.eth", true, "97856000", 97_856_000, [])], { order: null });
     expect(mill!.arithmetic).toBeNull();
     expect(mill!.note).toMatch(/draft or rules file could not be read/);
+  });
+});
+
+describe("noQuotesMessage: the Quote check's empty state follows the job's state", () => {
+  it("a printed job does not promise quotes 'once the job is finalized': its verdicts were logged elsewhere", () => {
+    for (const state of ["Printing", "Done"]) {
+      const m = noQuotesMessage(state);
+      expect(m.title).toBe("No quote verdicts on this API");
+      expect(m.text).not.toMatch(/once the job is finalized/i);
+      expect(m.text).toMatch(/another copy of the market API/);
+    }
+  });
+  it("refunded, finalized and open jobs each say what is true for them", () => {
+    expect(noQuotesMessage("Refunded").text).toMatch(/bounty went back to the client/);
+    expect(noQuotesMessage("Finalized").text).toMatch(/The job is finalized/);
+    for (const state of ["Commit", "Reveal", "Scoring"]) expect(noQuotesMessage(state).text).toMatch(/Once the job is finalized/);
   });
 });

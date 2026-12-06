@@ -73,6 +73,10 @@ export function registerJobRoutes(app: Hono, db: Db, board: JobBoardPort): void 
         off();
         wake?.();
       });
+      // A first line at once: a client that is already up to date otherwise gets no byte until the first 15 s ping, and a proxy
+      // (the website's /api/events, a Cloudflare tunnel) holds back even the response headers until then: the site said
+      // "connecting" for 16 s on every page (6 Dec).
+      await stream.writeSSE({ event: "ping", data: "" });
       const send = async (e: BoardEvent) => {
         if (e.seq <= since) return;
         await stream.writeSSE({ id: String(e.seq), event: e.type, data: JSON.stringify(e) });

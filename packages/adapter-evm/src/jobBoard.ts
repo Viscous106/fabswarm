@@ -97,6 +97,21 @@ export class EvmJobBoard implements JobBoardPort {
     return ids.map((id, i) => this.view(id, stored[i]!, events.filter((e) => e.jobId === id), now));
   }
 
+  // The same views from events the caller already holds (the API's indexer keeps every board event in its database), so no log is
+  // scanned: only the contract's stored job(s) and the latest block's time are read. getJob/listJobs rescan the log from the deployment
+  // block on every call, which on a live chain takes tens of seconds. `events` may hold other jobs' and non-board events; they are ignored.
+  async getJobFrom(jobId: number, events: readonly BoardEvent[]): Promise<JobView> {
+    const [stored, now] = await Promise.all([this.stored(jobId), this.now()]);
+    return this.view(jobId, stored, events.filter((e) => e.jobId === jobId), now);
+  }
+
+  async listJobsFrom(events: readonly BoardEvent[]): Promise<JobView[]> {
+    const count = Number(await this.read(() => this.c.public.readContract({ address: this.cfg.contractAddress, abi: jobBoardAbi, functionName: "jobCount" })));
+    const ids = Array.from({ length: count }, (_, i) => count - i); // newest first
+    const [stored, now] = await Promise.all([Promise.all(ids.map((id) => this.stored(id))), this.now()]);
+    return ids.map((id, i) => this.view(id, stored[i]!, events.filter((e) => e.jobId === id), now));
+  }
+
   async events(sinceSeq: number): Promise<BoardEvent[]> {
     return this.decoded({ since: sinceSeq });
   }

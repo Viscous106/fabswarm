@@ -122,6 +122,25 @@ describe("the control panel's overview in chain mode", () => {
     expect(o.clientBalance).toBeNull();
     expect(calls).not.toContain("balances");
   });
+
+  it("with a chain reader, shows the client's balance read from the chain (as /flow does), never from the ledger", async () => {
+    const calls: string[] = [];
+    const asked: string[][] = [];
+    const api = { ...fakeApi(fakeData(), calls), chain: async () => CHAIN };
+    const chainBalances = async (addresses: string[]) => (asked.push(addresses), { block: 9, balances: [{ address: addresses[0]!, balance: 4_329_459_597, exact: true }] });
+    const o = await createControlLoaders(api, { rootName: "fabswarm.eth", apiUrl: "http://api.test", chainBalances }, async () => new Response("{}")).loadOverview({ nowSec: T0, clientAddress: CLIENT });
+    expect(o.clientBalance).toBe(4_329_459_597);
+    expect(asked).toEqual([[CLIENT.toLowerCase()]]);
+    expect(calls).not.toContain("balances");
+  });
+
+  it("a chain reader that fails leaves the balance unknown with its reason, and the overview still loads", async () => {
+    const api = { ...fakeApi(fakeData(), []), chain: async () => CHAIN };
+    const chainBalances = async () => { throw new Error("the chain node did not answer the balance query"); };
+    const o = await createControlLoaders(api, { rootName: "fabswarm.eth", apiUrl: "http://api.test", chainBalances }, async () => new Response("{}")).loadOverview({ nowSec: T0, clientAddress: CLIENT });
+    expect(o.clientBalance).toBeNull();
+    expect(o.clientBalanceNote).toMatch(/did not answer/);
+  });
 });
 
 describe("the service strip tells 'indexer catching up' from 'API down'", () => {

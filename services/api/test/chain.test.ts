@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { ChainPayments, EvmJobBoard, jobBoardAbi, paymentMemo, type Units } from "@fabswarm/adapter-evm";
 import { ANVIL_CHAIN_ID, ANVIL_KEYS, deployJobBoard, startAnvil, testClients, type Anvil } from "@fabswarm/adapter-evm/testing";
 import { commitment, hashJson, quoteLogDigest, type Address, type BoardEvent, type Hex, type PaymentRequirements } from "@fabswarm/core";
-import { custom, stringToHex, type Transport } from "viem";
+import { custom, stringToHex, toFunctionSelector, type Transport } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createApp } from "../src/app.ts";
@@ -487,31 +487,36 @@ describe("a memo transfer is a quote payment only for a registered payee", () =>
   });
 });
 
+// A transport that counts what reaches the node: log scans, and list loads (one jobCount() read per load of the job list).
+const JOB_COUNT = toFunctionSelector("jobCount()");
+const counting = () => {
+  const calls: string[] = [];
+  const transport: Transport = custom({
+    async request({ method, params }) {
+      const data = method === "eth_call" ? String((params as [{ data?: string; input?: string }])[0]?.data ?? (params as [{ input?: string }])[0]?.input ?? "") : "";
+      calls.push(data.startsWith(JOB_COUNT) ? "jobCount" : method);
+      return rpc(method, params);
+    },
+  });
+  const count = (m: string) => calls.filter((x) => x === m).length;
+  return { transport, calls, logScans: () => count("eth_getLogs"), listLoads: () => count("jobCount") };
+};
+
 describe("GET /jobs read-through cache", () => {
-  // A transport that counts what reaches the node.
-  const counting = () => {
-    const calls: string[] = [];
-    const transport: Transport = custom({
-      async request({ method, params }) {
-        calls.push(method);
-        return rpc(method, params);
-      },
-    });
-    return { transport, calls, logScans: () => calls.filter((m) => m === "eth_getLogs").length };
-  };
   const post = (m: Awaited<ReturnType<typeof market>>) =>
     m.board.postJob({ client: client!.address, draftHash: H("aa"), rulesHash: H("bb"), bounty: 1000, commitDl: m.t0 + 100, revealDl: m.t0 + 200, scoreDl: m.t0 + 300 });
 
-  test("repeated GET /jobs within the TTL scan the log once", async () => {
+  test("repeated GET /jobs within the TTL load the list once, and scan no log", async () => {
     const m = await market();
     await post(m);
     const rpcs = counting();
     const api = chainApi(m, { transport: rpcs.transport, jobsCacheMs: 60_000 });
     await api.mode.indexer.sync();
-    const before = rpcs.logScans();
+    const [loads, scans] = [rpcs.listLoads(), rpcs.logScans()];
     const answers = await Promise.all([1, 2, 3].map(async () => (await api.app.request("/jobs")).json()));
     answers.push(await (await api.app.request("/jobs")).json());
-    expect(rpcs.logScans() - before).toBe(1);
+    expect(rpcs.listLoads() - loads).toBe(1);
+    expect(rpcs.logScans() - scans).toBe(0);
     expect(new Set(answers.map((a) => JSON.stringify(a))).size).toBe(1);
     expect((answers[0] as unknown[]).length).toBe(1);
   });
@@ -524,9 +529,10 @@ describe("GET /jobs read-through cache", () => {
     await api.mode.indexer.sync();
     const jobs = async () => (await (await api.app.request("/jobs")).json()) as { commits: string[] }[];
     const scansOf = async (f: () => Promise<unknown>) => {
-      const before = rpcs.logScans();
+      const [before, scans] = [rpcs.listLoads(), rpcs.logScans()];
       await f();
-      return rpcs.logScans() - before;
+      expect(rpcs.logScans() - scans, "GET /jobs scans no log").toBe(0);
+      return rpcs.listLoads() - before;
     };
     expect(await scansOf(jobs)).toBe(1);
     expect(await scansOf(jobs)).toBe(0);
@@ -546,9 +552,9 @@ describe("GET /jobs read-through cache", () => {
     const rpcs = counting();
     const api = chainApi(m, { transport: rpcs.transport, clock: () => now });
     const scans = async () => {
-      const before = rpcs.logScans();
+      const before = rpcs.listLoads();
       await api.app.request("/jobs");
-      return rpcs.logScans() - before;
+      return rpcs.listLoads() - before;
     };
     expect(await scans()).toBe(1);
     now += 1999;
@@ -557,9 +563,9 @@ describe("GET /jobs read-through cache", () => {
     expect(await scans()).toBe(1);
     const slow = chainApi(m, { transport: rpcs.transport, clock: () => now, jobsCacheMs: 10_000, db: openDb(":memory:") });
     const slowScans = async () => {
-      const before = rpcs.logScans();
+      const before = rpcs.listLoads();
       await slow.app.request("/jobs");
-      return rpcs.logScans() - before;
+      return rpcs.listLoads() - before;
     };
     expect(await slowScans()).toBe(1);
     now += 9999;
@@ -569,11 +575,49 @@ describe("GET /jobs read-through cache", () => {
   });
 });
 
+// The first visitor after an API start (or after any ingest, which drops the cache) used to wait for a scan of the whole log from the
+// deployment block: 35 s cold on Hedera testnet on 6 Dec, so the website (8 s) showed "the API did not answer in time". A view is now
+// the contract's stored job plus the events the API has already indexed.
+describe("GET /jobs/:id on a cold API reads the indexed events, not the log", () => {
+  test("a restarted API answers a finished job with no eth_getLogs, exactly as the contract-plus-log view says", async () => {
+    const m = await market();
+    const job = await lifecycle(m);
+    const db = openDb(":memory:");
+    await chainApi(m, { db }).mode.indexer.sync(); // the API that indexed the job, before the restart
+    const rpcs = counting();
+    const cold = chainApi(m, { db, transport: rpcs.transport, jobsCacheMs: 60_000 }); // a new process on the same database: no cache yet
+    const res = await cold.app.request(`/jobs/${job.jobId}`);
+    expect(res.status).toBe(200);
+    const view = (await res.json()) as { prints: { type: string }[] };
+    expect(rpcs.logScans(), "no log scan on the cold path").toBe(0);
+    expect(view).toEqual(await m.board.getJob(job.jobId)); // the adapter's own view, which does scan the log
+    expect(view).toMatchObject({ state: "Done", winner: lower(designer!.address), commits: [lower(designer!.address)] });
+    expect(view.prints.map((p) => p.type)).toEqual(["PrintStarted", "PrintDone"]);
+    const list = await (await cold.app.request("/jobs")).json();
+    expect(list).toEqual(await m.board.listJobs());
+    expect(rpcs.logScans()).toBe(0);
+  });
+
+  test("an event not indexed yet is missing until the indexer ingests it; the contract's own fields are live; an unknown id is 404", async () => {
+    const m = await market();
+    const { jobId } = await m.board.postJob({ client: client!.address, draftHash: H("aa"), rulesHash: H("bb"), bounty: 1000, commitDl: m.t0 + 100, revealDl: m.t0 + 200, scoreDl: m.t0 + 300 });
+    const api = chainApi(m, { jobsCacheMs: 0 });
+    await api.mode.indexer.sync();
+    await m.board.commit({ jobId, designer: designer!.address, commitment: commitment(jobId, designer!.address, H("11"), H("01")) });
+    const get = async () => (await (await api.app.request(`/jobs/${jobId}`)).json()) as { commits: string[]; bounty: number; commitDl: number };
+    expect(await get()).toMatchObject({ commits: [], bounty: 1000, commitDl: m.t0 + 100 });
+    expect(await api.mode.indexer.sync()).toBe(1);
+    expect((await get()).commits).toEqual([lower(designer!.address)]);
+    expect((await api.app.request(`/jobs/${jobId + 7}`)).status).toBe(404);
+  });
+});
+
 describe("the HTTP surface in chain mode", () => {
-  test("GET /jobs and /jobs/:id read the chain; an unknown job is 404 NO_JOB", async () => {
+  test("GET /jobs and /jobs/:id read the contract and the indexed events; an unknown job is 404 NO_JOB", async () => {
     const m = await market();
     const job = await lifecycle(m);
     const api = chainApi(m);
+    await api.mode.indexer.sync(); // the prints are events: a view shows them once they are indexed
     const one = await api.app.request(`/jobs/${job.jobId}`);
     expect(one.status).toBe(200);
     expect(await one.json()).toMatchObject({ jobId: job.jobId, bounty: job.bounty, client: lower(client!.address), state: "Done", winner: lower(designer!.address) });

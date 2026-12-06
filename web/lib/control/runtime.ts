@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { privateKeyToAccount } from "viem/accounts";
+import { chainBalancesFromEnv } from "../chainBalances.ts";
 import { api, config } from "../server.ts";
 import { createControlLoaders } from "./loaders.ts";
 import { envFileCandidates, kitHomeFor } from "./config.ts";
@@ -72,4 +73,5 @@ export function controlService(): ControlService {
   return holder.service;
 }
 
-export const controlLoaders = createControlLoaders(api, { rootName: config.rootName, apiUrl: config.apiUrl });
+// Chain mode: the client's balance is read from the chain through this server's PCBX_CHAIN_RPC_URL, as /flow reads it.
+export const controlLoaders = createControlLoaders(api, { rootName: config.rootName, apiUrl: config.apiUrl, chainBalances: chainBalancesFromEnv(process.env) });

@@ -1,7 +1,8 @@
 // Chain mode: the job board and the money are the JobBoard contract and native transfers on an EVM chain, and
 // each agent signs its own transactions. The API then
 //   - indexes the chain into its event log (indexer.ts), so GET /events and /events/stream serve it unchanged;
-//   - reads jobs from the contract (GET /jobs, /jobs/:id) and checks quote logs against it;
+//   - reads jobs from the contract's stored state plus the events it has indexed (GET /jobs, /jobs/:id; no log scan per request)
+//     and checks quote logs against it;
 //   - refuses every job-board and ledger write with 409 CHAIN_MODE (routes.ts);
 //   - keeps files, the registry and the signed quote logs.
 // Settings come from the environment (chainSettings); nothing here logs the RPC URL, which may carry an API key.
@@ -10,6 +11,7 @@ import { RemoteError, type Address, type BoardEvent, type JobBoardPort, type Job
 import { createPublicClient, http, isAddress, type PublicClient, type Transport } from "viem";
 import type { Db } from "../db.ts";
 import { ApiError } from "../errors.ts";
+import { eventsSince } from "../events.ts";
 import { LocalRegistry } from "../registry.ts";
 import { ChainIndexer } from "./indexer.ts";
 import { payeeNamesFromEnv, registeredPayees, type PayeeNames } from "./payees.ts";
@@ -61,7 +63,7 @@ export function createChainMode(o: ChainModeOptions): ChainMode {
   const maxLag = o.maxLag ?? 100;
   const registry = o.registry ?? new LocalRegistry(o.db);
   const evm = new EvmJobBoard({ rpcUrl: o.rpcUrl, chainId: o.chainId, units: o.units, contractAddress: contract, fromBlock: o.startBlock, transport });
-  const board = new ChainBoardView(evm, { ttlMs: o.jobsCacheMs ?? DEFAULT_JOBS_CACHE_MS, ...(o.clock ? { clock: o.clock } : {}) });
+  const board = new ChainBoardView(evm, { ttlMs: o.jobsCacheMs ?? DEFAULT_JOBS_CACHE_MS, ...(o.clock ? { clock: o.clock } : {}), indexed: () => eventsSince(o.db, 0) });
   const indexer = new ChainIndexer({
     db: o.db, client, contract, chainId: o.chainId, units: o.units, startBlock: o.startBlock, payees: () => registeredPayees(registry, o.names), onIngest: () => board.invalidate(),
     ...(o.confirmations !== undefined ? { confirmations: o.confirmations } : {}),
@@ -118,6 +120,12 @@ const refused = async (): Promise<never> => {
 // The contract's jobs, read through EvmJobBoard, with chain errors as the API's { code } answers (NO_JOB 404,
 // RPC_ERROR 502). The writes are the actors' own transactions, never the API's.
 //
+// With `indexed` (chain mode always passes the API's own event log, which the indexer fills) a view is the contract's stored job plus
+// the indexed events: a few eth_calls, no log scan, so a cold API answers GET /jobs/:id in about a second. Without it (or the pure unit
+// tests) EvmJobBoard rescans the whole log from the deployment block: 35 s cold on Hedera testnet (6 Dec), against the website's 8 s.
+// An event the indexer has not ingested yet is missing from the view until it is (GET /health says how far behind it is); the
+// contract's stored fields (deadlines, settled, winner) are always read live.
+//
 // listJobs rescans the whole log, so GET /jobs would cost one full scan per request. Its answer is kept for ttlMs, and
 // dropped (invalidate) whenever the indexer ingests a batch, so a new event shows at once. One load serves every caller
 // that arrives while it runs; a failed load is not kept; the entry is stored when its load STARTS, so an invalidation that
@@ -128,11 +136,20 @@ export class ChainBoardView implements JobBoardPort {
   private readonly evm: EvmJobBoard;
   private readonly ttlMs: number;
   private readonly clock: () => number;
+  private readonly indexed: (() => readonly BoardEvent[]) | undefined;
   private cached: { jobs: Promise<JobView[]>; at: number } | null = null;
-  constructor(evm: EvmJobBoard, opts: { ttlMs?: number; clock?: () => number } = {}) {
+  constructor(evm: EvmJobBoard, opts: { ttlMs?: number; clock?: () => number; indexed?: () => readonly BoardEvent[] } = {}) {
     this.evm = evm;
     this.ttlMs = opts.ttlMs ?? DEFAULT_JOBS_CACHE_MS;
     this.clock = opts.clock ?? Date.now;
+    this.indexed = opts.indexed;
+  }
+  // The two contract reads, from the indexed events when there are any, else with the adapter's own log scan.
+  private loadList(): Promise<JobView[]> {
+    return this.indexed ? this.evm.listJobsFrom(this.indexed()) : this.evm.listJobs();
+  }
+  private loadOne(jobId: number): Promise<JobView> {
+    return this.indexed ? this.evm.getJobFrom(jobId, this.indexed()) : this.evm.getJob(jobId);
   }
   private epoch = 0; // bumped by invalidate(): a background reload that started before it is dropped
   invalidate(): void {
@@ -151,7 +168,7 @@ export class ChainBoardView implements JobBoardPort {
         // fall through to a direct read
       }
     }
-    return this.evm.getJob(jobId).catch(asApiError);
+    return this.loadOne(jobId).catch(asApiError);
   }
   // Keeps the list warm: loads it now, then reloads it in the background at 80% of the TTL and swaps the new answer in only when it has
   // arrived, so no visitor waits for a rescan. A reload that failed is ignored (the old answer lives out its TTL); one that an invalidation
@@ -167,7 +184,7 @@ export class ChainBoardView implements JobBoardPort {
     const epoch = this.epoch;
     let jobs: JobView[];
     try {
-      jobs = await this.evm.listJobs();
+      jobs = await this.loadList();
     } catch {
       return;
     }
@@ -175,10 +192,10 @@ export class ChainBoardView implements JobBoardPort {
     this.cached = { jobs: Promise.resolve(jobs), at: this.clock() };
   }
   listJobs(): Promise<JobView[]> {
-    if (this.ttlMs <= 0) return this.evm.listJobs().catch(asApiError);
+    if (this.ttlMs <= 0) return this.loadList().catch(asApiError);
     const hit = this.cached;
     if (hit && this.clock() - hit.at < this.ttlMs) return hit.jobs;
-    const entry = { jobs: this.evm.listJobs().catch(asApiError), at: this.clock() };
+    const entry = { jobs: this.loadList().catch(asApiError), at: this.clock() };
     this.cached = entry;
     entry.jobs.catch(() => {
       if (this.cached === entry) this.cached = null; // a failure is not an answer worth keeping

@@ -3,7 +3,9 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ChainConfigError } from "@fabswarm/adapter-evm";
+import { ChainConfigError, printEscrowDeployData, ratingsDeployData } from "@fabswarm/adapter-evm";
+import { createPublicClient, createWalletClient, http } from "viem";
+import { foundry } from "viem/chains";
 import { ANVIL_KEYS, deployJobBoard, startAnvil, type Anvil } from "@fabswarm/adapter-evm/testing";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -30,6 +32,19 @@ describe("clientCtx (the control panel's kit context)", () => {
     const ctx = await clientCtx({ apiUrl: "http://127.0.0.1:1", env: { PCBX_CHAIN_RPC_URL: anvil.rpcUrl, PCBX_JOBBOARD_ADDRESS: contract, PCBX_CHAIN_UNITS: "scaled" }, key: KEY, home: home() });
     expect([ctx.network, ctx.asset]).toEqual(["chain:31337", "HBAR"]);
     await expect(ctx.ports.board.getJob(1)).rejects.toMatchObject({ code: "NO_JOB" });
+  });
+  it("with PCBX_ESCROW_ADDRESS and PCBX_RATINGS_ADDRESS the kit holds both (release and rate need them); without, neither", async () => {
+    const env = { PCBX_CHAIN_RPC_URL: anvil.rpcUrl, PCBX_JOBBOARD_ADDRESS: contract, PCBX_CHAIN_UNITS: "scaled" };
+    const plain = await clientCtx({ apiUrl: "http://127.0.0.1:1", env, key: KEY, home: home() });
+    expect([plain.escrow, plain.ratings]).toEqual([undefined, undefined]);
+    const wallet = createWalletClient({ chain: foundry, transport: http(anvil.rpcUrl), account: privateKeyToAccount(ANVIL_KEYS[0]!) });
+    const pub = createPublicClient({ chain: foundry, transport: http(anvil.rpcUrl) });
+    const deploy = async (data: `0x${string}`) => (await pub.waitForTransactionReceipt({ hash: await wallet.sendTransaction({ data }) })).contractAddress!;
+    const escrow = await deploy(printEscrowDeployData(contract as `0x${string}`));
+    const ratings = await deploy(ratingsDeployData(contract as `0x${string}`));
+    const ctx = await clientCtx({ apiUrl: "http://127.0.0.1:1", env: { ...env, PCBX_ESCROW_ADDRESS: escrow, PCBX_RATINGS_ADDRESS: ratings }, key: KEY, home: home() });
+    expect(ctx.escrow).toBeDefined();
+    expect(await ctx.ratings!.scoreOf("0x00000000000000000000000000000000000000a1", "manufacturer")).toMatchObject({ count: 0 });
   });
   it("one chain variable only is refused", async () => {
     await expect(clientCtx({ apiUrl: "http://127.0.0.1:1", env: { PCBX_CHAIN_RPC_URL: anvil.rpcUrl }, key: KEY, home: home() })).rejects.toBeInstanceOf(ChainConfigError);

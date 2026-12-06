@@ -51,6 +51,14 @@ export async function payAction(_prev: State, f: FormData): Promise<ActionResult
   return run(f, { type: "pay", jobId: text(f, "jobId"), manufacturer: text(f, "manufacturer") });
 }
 
+export async function releaseAction(_prev: State, f: FormData): Promise<ActionResult> {
+  return run(f, { type: "release", jobId: text(f, "jobId") });
+}
+
+export async function rateAction(_prev: State, f: FormData): Promise<ActionResult> {
+  return run(f, { type: "rate", jobId: text(f, "jobId"), manufacturer: text(f, "manufacturer"), manufacturerScore: text(f, "manufacturerScore"), designerScore: text(f, "designerScore") });
+}
+
 // The access-code form of a public control panel (PCBX_CONTROL_CODE): a right code sets the session cookie, a wrong one says so, and too many wrong ones lock the form for a while.
 export async function unlockAction(_prev: State, f: FormData): Promise<ActionResult> {
   const code = controlCode(process.env);

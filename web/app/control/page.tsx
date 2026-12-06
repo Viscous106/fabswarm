@@ -6,6 +6,7 @@ import { modeText } from "../../lib/mode.ts";
 import { formatHbar } from "../../lib/money.ts";
 import { ApiDown } from "../../components/Empty.tsx";
 import { Icon } from "../../components/Icons.tsx";
+import { LinkPending } from "../../components/control/LinkPending.tsx";
 import { StateChip } from "../../components/StateChip.tsx";
 import { ActionLog } from "../../components/control/ActionLog.tsx";
 import { AutopilotPanel } from "../../components/control/AutopilotPanel.tsx";
@@ -19,7 +20,7 @@ import { controlLoaders, controlService } from "../../lib/control/runtime.ts";
 import type { ServiceStatus } from "../../lib/control/health.ts";
 import { publicMode } from "../../lib/control/guard.ts";
 import { config, guard, loaders } from "../../lib/server.ts";
-import { autopilotStartAction, autopilotStopAction, finalizeAction, payAction, postJobAction, quotesAction, refundAction, unlockAction } from "./actions.ts";
+import { autopilotStartAction, autopilotStopAction, finalizeAction, payAction, postJobAction, quotesAction, rateAction, refundAction, releaseAction, unlockAction } from "./actions.ts";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Control" };
@@ -126,7 +127,19 @@ export default async function ControlPage({ searchParams }: Props) {
           </div>
           <div className="facts__item">
             <dt className="facts__label">{mode.chainId === null ? "Ledger balance" : "Balance"}</dt>
-            <dd>{mode.chainId !== null ? `on chain ${mode.chainId}` : overview.down || overview.value.clientBalance === null ? "unknown" : `${formatHbar(overview.value.clientBalance)} HBAR`}</dd>
+            <dd>
+              {overview.down || overview.value.clientBalance === null ? (
+                mode.chainId !== null ? (
+                  <span title={overview.down ? undefined : (overview.value.clientBalanceNote ?? undefined)}>on chain {mode.chainId}</span>
+                ) : (
+                  "unknown"
+                )
+              ) : (
+                <>
+                  {formatHbar(overview.value.clientBalance)} HBAR{mode.chainId !== null ? <span className="muted small"> on chain {mode.chainId}</span> : null}
+                </>
+              )}
+            </dd>
           </div>
           <div className="facts__item">
             <dt className="facts__label">Spent today</dt>
@@ -162,6 +175,7 @@ export default async function ControlPage({ searchParams }: Props) {
           {overview.value.recentJobs.map((j) => (
             <Link key={j.jobId} className="ctl-jobchip" href={`/control?job=${j.jobId}`} aria-current={j.jobId === jobId ? "true" : undefined}>
               Job {j.jobId} <StateChip state={j.state} />
+              <LinkPending />
             </Link>
           ))}
         </nav>
@@ -174,7 +188,7 @@ export default async function ControlPage({ searchParams }: Props) {
         </div>
       ) : null}
       {jobPage && !jobPage.down && jobPage.value ? (
-        <JobPanel page={jobPage.value} nowMs={nowMs} csrf={csrf} actions={{ finalize: finalizeAction, refund: refundAction, quotes: quotesAction, pay: payAction }} publicSite={isPublic} />
+        <JobPanel page={jobPage.value} nowMs={nowMs} csrf={csrf} actions={{ finalize: finalizeAction, refund: refundAction, quotes: quotesAction, pay: payAction, release: releaseAction, rate: rateAction }} publicSite={isPublic} />
       ) : null}
               </Fragment>
             );

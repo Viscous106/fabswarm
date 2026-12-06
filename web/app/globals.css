@@ -3093,6 +3093,31 @@ li[id] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.7fr); /* the finish names are the longest */
   }
 }
+/* A link whose page is still rendering (components/control/LinkPending.tsx) */
+.ctl-pending {
+  margin-left: 6px;
+  font-size: 0.85rem;
+  color: var(--color-text-soft);
+}
+.btn .ctl-pending {
+  color: inherit;
+  opacity: 0.85;
+}
+/* The board spec: its dropdowns default to "Strictest listed", too long for the order row's narrow columns (one column on phones,
+   two from 520 px). Below 900 px the order row's surface finish takes the whole row ("bare copper (no finish)"). */
+.ctl-fields--spec {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 520px) {
+  .ctl-fields--spec {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 899px) {
+  .ctl-fields--order .ctl-field--wide {
+    grid-column: 1 / -1;
+  }
+}
 .ctl-field select {
   width: 100%;
   min-height: 48px;

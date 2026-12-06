@@ -22,6 +22,9 @@ export interface AutopilotDeps {
   finalize(jobId: number): Promise<{ winner: string | null }>;
   quotes(jobId: number): Promise<QuoteEntry[]>;
   pay(jobId: number, manufacturer: string): Promise<PrintPurchase>;
+  // Optional follow-ups (escrow / ratings): each answers like a panel action; a refusal is reported and the run still ends "done".
+  release?(jobId: number): Promise<{ ok: boolean; message: string }>;
+  rate?(jobId: number, manufacturer: string, manufacturerScore: number, designerScore: number): Promise<{ ok: boolean; message: string; lines?: string[] }>;
 }
 
 export type RunStatus = "running" | "done" | "stopped" | "failed";
@@ -139,15 +142,21 @@ export class AutopilotRunner {
       say(`Paid ${formatHbar(bought.amount)} HBAR to ${pick.manufacturer} (payment ${bought.paymentRef}); print status: ${bought.status}.`, "ok");
 
       const until = deps.now() + PRINT_WAIT_SECONDS;
-      while (deps.now() < until) {
-        if ((await deps.getJob(posted.jobId)).state === "Done") {
-          say("Print done.", "ok");
-          run.status = "done";
-          return;
-        }
-        await wait(1000);
+      let done = false;
+      while (deps.now() < until && !done) {
+        done = (await deps.getJob(posted.jobId)).state === "Done";
+        if (!done) await wait(1000);
       }
-      say("The print has not finished after 2 minutes; it keeps running on the manufacturer.");
+      say(done ? "Print done." : "The print has not finished after 2 minutes; it keeps running on the manufacturer.", done ? "ok" : "info");
+      // escrow: the money moves to the manufacturer only now; ratings: what the next client's choice reads
+      if (done && deps.release) {
+        const rel = await deps.release(posted.jobId);
+        say(rel.ok ? rel.message : `Payment not released: ${rel.message}`, rel.ok ? "ok" : "info");
+      }
+      if (deps.rate) {
+        const rated = await deps.rate(posted.jobId, pick.manufacturer, done ? 5 : 2, 5);
+        say(rated.ok ? `${rated.message} ${(rated.lines ?? []).join(" | ")}` : `Not rated: ${rated.message}`, rated.ok ? "ok" : "info");
+      }
       run.status = "done";
     } catch (e) {
       if (e instanceof Stopped) {

@@ -6,6 +6,23 @@ const config: NextConfig = {
   // The SSE proxy (app/api/events) must not be gzip-buffered by `next start`.
   compress: false,
   poweredByHeader: false,
+  // Every page, the control panel included (it spends the demo wallet once unlocked): no framing by other sites (clickjacking),
+  // no MIME sniffing, no full URL in the Referer to other origins, HTTPS only. No full Content-Security-Policy: Next.js relies on
+  // inline scripts, and frame-ancestors is the one directive needed here.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+        ],
+      },
+    ];
+  },
 };
 
 export default config;
