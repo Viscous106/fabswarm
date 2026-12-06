@@ -125,7 +125,7 @@ Context at start (07:55 IST): the hosted API is healthy (/health ok, indexed to 
 - **How to verify the fix:** panel run with escrow: PrintDone -> Release -> lock Released (mirror node), mill +amount; Rate -> scoreOf(mill).count + 1.
 - **Needs user input:** no (web/ is Shreyansh's area)
 
-### ISS-009 [Low] An x402-paid print shows "ACCEPTED / not paid yet" (job 7)  (status: open)   tags: data|content
+### ISS-009 [Low] An x402-paid print shows "ACCEPTED / not paid yet" (job 7)  (status: fixed in the working tree, verified on the local site against the same data (not deployed): web/lib/quotes.ts applyX402, used by web/lib/loaders.ts; /jobs/7 now "paid with x402, settled before the print", stamp "PAID via x402" linked to https://hashscan.io/testnet/transaction/0.0.9185802%401796501317.877334868 (opens SUCCESS, 0.69638 HBAR to 0.0.11711136); jobs 9 and 12 unchanged (escrow); 2 tests in web/test/quotes.test.ts)   tags: data|content
 - **Where:** https://fabswarm-web.onrender.com/jobs/7, Quote check (web/lib/quotes.ts findPayment / applyEscrow)
 - **Found in session:** S-08   **Frequency:** 1/1 (deterministic for x402 prints)   **Affects:** every print paid with x402 (job 7 is the documented x402 run)
 - **Steps to reproduce:** open /jobs/7; read the headline and the mill's card.
