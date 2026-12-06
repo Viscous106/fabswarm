@@ -23,7 +23,11 @@ if (!dir) die("rolldown was not found under node_modules/.pnpm: run `pnpm instal
 const { build } = await import(pathToFileURL(join(store, dir, "node_modules", "rolldown", "dist", "index.mjs")).href);
 
 const pkg = JSON.parse(readFileSync(join(here, "package.json"), "utf8"));
-const external = [/^node:/, ...Object.keys(pkg.dependencies ?? {}).map((name) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}(/|$)`))];
+// Left out of the bundle and not a dependency: the kit loads the Tachi adapter only when PCBX_CHAIN=tachi, and it pulls in Bitcoin wallet libraries
+// (sats-connect and others). The npm package is for the Hedera market; Tachi mode runs from the repository (docs/tachi.md).
+const NOT_BUNDLED = ["@fabswarm/adapter-tachi"];
+const asPattern = (name) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}(/|$)`);
+const external = [/^node:/, ...Object.keys(pkg.dependencies ?? {}).map(asPattern), ...NOT_BUNDLED.map(asPattern)];
 
 await build({
   input: join(root, "packages", "agent-kit", "src", "main.ts"), // its first line is the #!/usr/bin/env node the bin needs; the bundle keeps it

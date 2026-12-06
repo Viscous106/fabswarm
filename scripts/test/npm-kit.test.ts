@@ -44,4 +44,17 @@ describe("deploy/npm-kit", () => {
     expect(b).toMatch(/Object\.keys\(pkg\.dependencies/);
     expect(b).toMatch(/input: join\(root, "packages", "agent-kit", "src", "main\.ts"\)/);
   });
+
+  test("the Tachi adapter is left out of the bundle (it pulls in Bitcoin wallet libraries), and the README says Tachi runs from the repo", () => {
+    const b = read("deploy/npm-kit/build.mjs");
+    expect(b).toMatch(/NOT_BUNDLED = \["@fabswarm\/adapter-tachi"\]/);
+    expect(JSON.stringify(pkg.dependencies)).not.toMatch(/tachi|sats-connect/); // not a dependency either: Tachi mode is not part of the npm package
+    expect(read("deploy/npm-kit/README.md")).toMatch(/PCBX_CHAIN=tachi[^\n]*(repo|repository)/);
+  });
+
+  test("check.mjs expects every tool the kit's MCP server registers, read from the server itself", () => {
+    const c = read("deploy/npm-kit/check.mjs");
+    expect(c).toMatch(/packages", "agent-kit", "src", "server\.ts"/);
+    expect(c).not.toMatch(/!== 12\b/);
+  });
 });

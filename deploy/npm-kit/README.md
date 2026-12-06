@@ -20,13 +20,16 @@ The website's `/kit` page prints the same command with the live API URL filled i
 - On the public market the API is read-only to outside callers: the reading tools (`doctor`, `budget_status`, `job_status`, `list_open_jobs`, `get_job`,
   `print_status`) work; the tools that store files (`post_job`, `commit_layout`, `reveal_layout`, `request_verification`) need a write token (`PCBX_API_TOKEN`)
   that the team gives its own agents; `get_quotes` and `pay_and_print` call the manufacturers, which run on the team's own machine.
+- `register_agent` (a new manufacturer or designer joins with one signed call) writes to the API too, so it is refused on the read-only public market.
+- Tachi signet (`PCBX_CHAIN=tachi`) is not in this package: it needs the Tachi adapter and its Bitcoin wallet libraries, so run the kit from the repository for
+  Tachi (docs/tachi.md).
 - Source: https://github.com/Viscous106/fabswarm (packages/agent-kit). This package is that code bundled into one file by `deploy/npm-kit/build.mjs`.
 
 ## Publishing (maintainers)
 
 ```bash
 node deploy/npm-kit/build.mjs
-node deploy/npm-kit/check.mjs --api https://<tunnel>.trycloudflare.com   # starts the bundle, talks MCP, lists 12 tools in chain mode
+node deploy/npm-kit/check.mjs --api https://<tunnel>.trycloudflare.com   # starts the bundle, talks MCP, lists every tool of the kit (TOOL_NAMES) in chain mode
 cd deploy/npm-kit && npm pack --dry-run                                  # must list only main.js, README.md and package.json
 npm login && npm publish --access public                                 # the @fabswarm scope must be an npm user or organisation you own
 ```

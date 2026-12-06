@@ -1,8 +1,9 @@
 // Starts the built kit (deploy/npm-kit/main.js) the way an MCP client would, over stdio, in chain mode on the live market, and checks that it answers
-// `initialize` and lists the 12 tools. Run after build.mjs and before `npm publish`:  node deploy/npm-kit/check.mjs [--api <url>]
+// `initialize` and lists every tool the kit's MCP server registers (TOOL_NAMES in packages/agent-kit/src/server.ts). Run after build.mjs and before
+// `npm publish`:  node deploy/npm-kit/check.mjs [--api <url>]
 // The bundle's external packages (viem, zod, the MCP SDK) are found through a temporary node_modules link to the kit's own, so this needs `pnpm install` at the root.
 import { spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, symlinkSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
 const die = (msg) => (console.error(`FAIL: ${msg}`), process.exit(1));
 if (!existsSync(join(here, "main.js"))) die("deploy/npm-kit/main.js is missing: run `node deploy/npm-kit/build.mjs` first");
+const serverSrc = readFileSync(join(root, "packages", "agent-kit", "src", "server.ts"), "utf8");
+const expected = [...(/export const TOOL_NAMES = \[([\s\S]*?)\] as const/.exec(serverSrc)?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+if (expected.length === 0) die("could not read TOOL_NAMES from packages/agent-kit/src/server.ts");
 const api = process.argv.includes("--api") ? process.argv[process.argv.indexOf("--api") + 1] : process.env.PCBX_API_URL;
 if (!api) die("give the public API URL: --api https://<tunnel>.trycloudflare.com");
 
@@ -41,7 +45,9 @@ const poll = setInterval(() => {
   clearTimeout(timer); clearInterval(poll); child.kill();
   const names = list.result.tools.map((t) => t.name);
   if (init.result?.serverInfo?.name !== "fabswarm-agent-kit") die(`unexpected server name ${init.result?.serverInfo?.name}`);
-  if (names.length !== 12) die(`expected 12 tools, got ${names.length}: ${names.join(", ")}`);
+  const missing = expected.filter((n) => !names.includes(n));
+  const extra = names.filter((n) => !expected.includes(n));
+  if (missing.length || extra.length) die(`tools differ from the kit's TOOL_NAMES: missing ${missing.join(", ") || "none"}; unexpected ${extra.join(", ") || "none"}`);
   if (!/chain mode: chain:296/.test(err)) die(`not in chain mode on 296. stderr: ${err.slice(0, 400)}`);
   console.log(`OK: ${init.result.serverInfo.name} ${init.result.serverInfo.version}, ${names.length} tools (${names.join(", ")}), chain mode on 296`);
   process.exit(0);
