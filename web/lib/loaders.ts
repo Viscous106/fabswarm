@@ -12,7 +12,7 @@ import { artFromBytes, layoutEntries, type BoardArt, type LayoutEntry } from "./
 import { asPayment, lastSeq, quotesOf, type PaymentData, type QuoteEvent } from "./events.ts";
 import { buildFlow, type FlowGroup } from "./flow.ts";
 import { RECORD, verifierName } from "./keys.ts";
-import { applyEscrow, buildReceipts, latestRefusal, type CardVersion, type LatestRefusal, type Receipt } from "./quotes.ts";
+import { applyEscrow, applyX402, buildReceipts, latestRefusal, type CardVersion, type LatestRefusal, type Receipt } from "./quotes.ts";
 import { parseCardHistory, parseRateCard, parseRules, rateCardHash, type CardHistoryEntry } from "./registry.ts";
 import { parseReportFile, type LoadedReport } from "./reports.ts";
 import { buildTimeline, type TimelineStep } from "./timeline.ts";
@@ -235,6 +235,7 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
         return p ? [p] : [];
       });
       let receipts = buildReceipts({ quotes, payments, history, features: winnerReport?.report.features ?? null, book, order, jobRules, mfrRules: Object.fromEntries(mfrRulesList) });
+      receipts = applyX402(receipts, job.prints); // an x402 print: paid before the print, recorded on the board's PrintStarted
 
       let trust: JobTrust | null = null;
       let trustNote: string | null = null;

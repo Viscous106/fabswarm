@@ -50,6 +50,7 @@ export interface Receipt {
   payment: { txId: string; amount: number } | null; // a print payment to this manufacturer for exactly the quoted amount
   // the print was paid into PrintEscrow (chain mode, read from the contract): its lock and state. Released = paid.
   escrow?: { lockId: number; state: "Locked" | "Delivered" | "Disputed" | "Released" | "Refunded" } | null;
+  x402?: boolean; // paid with x402: the facilitator settled a Hedera transfer before the print (payment.txId is its transaction id)
 }
 
 // An escrowed print is not a direct payment to the manufacturer (client -> PrintEscrow, then PrintEscrow -> manufacturer
@@ -69,6 +70,22 @@ export function applyEscrow(
     if (lock.state !== "Released") return { ...r, escrow };
     const tx = lock.settledTx ?? lock.lockTx; // the release is the payment; the lock when the release could not be looked up
     return { ...r, escrow, verdict: "paid", payment: tx ? { txId: tx, amount: lock.amount } : r.payment };
+  });
+}
+
+// An x402 print is a plain Hedera transfer the facilitator settles BEFORE the print (no memo, no escrow), so findPayment and
+// applyEscrow cannot see it. The manufacturer records that settlement as the reference of its PrintStarted on the board, as a
+// Hedera transaction id (0.0.N@seconds.nanos): an accepted quote with no other payment whose manufacturer started the print with
+// such a reference is paid, linked to that transaction (HashScan opens it by its id). A 0x reference is an escrow lock or a native
+// transfer and is left to the other two. Job 7 on Hedera testnet showed "not paid yet" before this (6 Dec test ISS-009).
+const HEDERA_TX_ID = /^0\.0\.\d+@\d+\.\d{1,9}$/;
+export function applyX402(receipts: readonly Receipt[], prints: readonly { type: string; manufacturer: string; ref: string }[]): Receipt[] {
+  return receipts.map((r) => {
+    if (r.verdict !== "accepted" || r.payment || r.escrow || r.manufacturer.address === null || r.quoted === null) return r;
+    const to = normalizeAccount(r.manufacturer.address);
+    const started = prints.find((p) => p.type === "PrintStarted" && normalizeAccount(p.manufacturer) === to && HEDERA_TX_ID.test(p.ref));
+    if (!started) return r;
+    return { ...r, verdict: "paid", x402: true, payment: { txId: started.ref, amount: Number(r.quoted) } };
   });
 }
 
@@ -204,7 +221,7 @@ export function quoteHeadline(receipts: readonly Receipt[]): string | null {
   for (const r of receipts) {
     const name = r.manufacturer.label;
     if (r.verdict === "refused") parts.push(`${name}${r.cheapest ? " was the cheapest quote and" : ""} was refused.`);
-    else if (r.verdict === "paid") parts.push(`${name} matched its rate card and was paid${r.escrow ? " through the escrow, after delivery" : ""}.`);
+    else if (r.verdict === "paid") parts.push(`${name} matched its rate card and was paid${r.escrow ? " through the escrow, after delivery" : r.x402 ? " with x402, settled before the print" : ""}.`);
     else if (r.escrow) parts.push(`${name} matched its rate card; its payment is in escrow (${r.escrow.state}).`);
     else parts.push(`${name} matched its rate card and has not been paid yet.`);
   }

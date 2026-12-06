@@ -39,6 +39,7 @@ export function ReceiptCard({ r, board }: { r: Receipt; board: BoardSource | nul
           <p className="stamp stamp--paid">
             <span>PAID {"②"}</span>
             {r.escrow ? <span className="stamp__sub">via escrow lock {r.escrow.lockId}, released after delivery</span> : null}
+            {r.x402 ? <span className="stamp__sub">via x402, settled before the print</span> : null}
             <span className="stamp__sub">{r.payment ? <TxLink tx={r.payment.txId} short={Boolean(r.escrow)} /> : null}</span>
           </p>
         ) : (

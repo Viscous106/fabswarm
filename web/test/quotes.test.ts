@@ -2,7 +2,7 @@ import { DEFAULT_ORDER, JLC_STYLE_CARD, JLC_STYLE_RULES, MILL_CARD as MILL_V2, M
 import { describe, expect, it } from "vitest";
 import { asPayment, quotesOf } from "../lib/events.ts";
 import { buildNameBook } from "../lib/names.ts";
-import { buildReceipts, latestRefusal, noQuotesMessage, quoteHeadline, reasonText, type CardVersion, type ReceiptInput } from "../lib/quotes.ts";
+import { applyX402, buildReceipts, latestRefusal, noQuotesMessage, quoteHeadline, reasonText, type CardVersion, type ReceiptInput } from "../lib/quotes.ts";
 import { CLIENT, SIGNATURE_MILL, SIGNATURE_SIM } from "./fixtures/addresses.ts";
 import { EVENTS, eventsOf } from "./fixtures/events.ts";
 import { T0 } from "./fixtures/jobs.ts";
@@ -271,5 +271,28 @@ describe("noQuotesMessage: the Quote check's empty state follows the job's state
     expect(noQuotesMessage("Refunded").text).toMatch(/bounty went back to the client/);
     expect(noQuotesMessage("Finalized").text).toMatch(/The job is finalized/);
     for (const state of ["Commit", "Reveal", "Scoring"]) expect(noQuotesMessage(state).text).toMatch(/Once the job is finalized/);
+  });
+});
+
+describe("applyX402: an x402 print is paid before the print, recorded on the board's PrintStarted (job 7, ISS-009)", () => {
+  const MILL = "0x843c5e9052b5e05db890c54a4be0ed15c41ebe2a";
+  const SIM = "0x5d0478aba6621e8fd80830c1f9c3e15a108efe36";
+  const r = (over: Record<string, unknown>) =>
+    ({ manufacturer: { kind: "name", address: MILL, name: "mill.fabswarm.eth", label: "mill.fabswarm.eth", role: "manufacturer", listed: true, simulated: false }, verdict: "accepted", quoted: 69638000n, payment: null, escrow: null, cheapest: false, ...over }) as unknown as Parameters<typeof applyX402>[0][number];
+  const X402 = "0.0.9185802@1796501317.877334868";
+  const started = (ref: string, manufacturer = MILL) => [{ type: "PrintStarted", manufacturer, ref }, { type: "PrintDone", manufacturer, ref: `0x${"30".repeat(32)}` }];
+
+  it("an accepted quote whose manufacturer started the print with a Hedera transaction id is paid, linked to it", () => {
+    const [out] = applyX402([r({})], started(X402));
+    expect(out).toMatchObject({ verdict: "paid", x402: true, payment: { txId: X402, amount: 69638000 } });
+    expect(quoteHeadline([out!])).toBe("mill.fabswarm.eth matched its rate card and was paid with x402, settled before the print.");
+  });
+
+  it("leaves alone: a 0x reference (escrow lock or native transfer), a refused quote, another manufacturer, a quote already paid or escrowed", () => {
+    expect(applyX402([r({})], started(`0x${"60".repeat(32)}`))[0]!.verdict).toBe("accepted");
+    expect(applyX402([r({ verdict: "refused" })], started(X402))[0]!.verdict).toBe("refused");
+    expect(applyX402([r({})], started(X402, SIM))[0]!.verdict).toBe("accepted");
+    expect(applyX402([r({ payment: { txId: "L-1", amount: 1 } })], started(X402))[0]!.x402).toBeUndefined();
+    expect(applyX402([r({ escrow: { lockId: 4, state: "Delivered" } })], started(X402))[0]!.verdict).toBe("accepted");
   });
 });
