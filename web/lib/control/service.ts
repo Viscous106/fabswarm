@@ -141,7 +141,7 @@ export function createControlService(deps: ControlDeps) {
     }
     if (snap.library === null) return fail("NOT_SEEDED", "The registry has no eth.fabswarm.library record: is the API seeded? Run `pnpm seed` with the API up.");
     try {
-      const draft = buildDraft(form.value.preset, snap.library, form.value.order);
+      const draft = buildDraft(form.value.preset, snap.library, form.value.order, form.value.spec);
       const posted = await kit.postJob(draft, form.value.bountyTinybar, form.value.windowMinutes);
       const message = `Posted job ${posted.jobId}: ${draft.title}, ${describeOrder(form.value.order)}, bounty ${formatHbar(form.value.bountyTinybar)} HBAR, ${form.value.windowMinutes} min per window.`;
       note({ action: "Posted job", jobId: posted.jobId, ok: true, message, refs: [{ label: inChainMode(deps.env) ? "chain tx" : "ledger tx", value: posted.txRef }], via });

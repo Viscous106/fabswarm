@@ -117,6 +117,17 @@ describe("v2 cards: read like a fab's price list", () => {
     expect(l.surcharges).toEqual([{ label: "drilling", value: "0.001 HBAR", note: "per hole, per board" }]);
   });
 
+  it("the optional option groups are listed only when the card has them", () => {
+    const groups = (c: typeof MILL_V2) => describePriceList(c).options.map((g) => g.group);
+    expect(groups(MILL_V2)).toEqual(["Board thickness", "Copper weight", "Surface finish", "Solder mask"]);
+    const card = { ...MILL_V2, options: { ...MILL_V2.options, silk: { white: { fee: 0, offer: true } }, tg: { "150": { fee: 5_000_000, offer: false } }, mark: { remove: { fee: 1_000_000, offer: true } } } };
+    expect(groups(card)).toEqual(["Board thickness", "Copper weight", "Surface finish", "Solder mask", "Silkscreen", "Material TG", "Order number mark"]);
+    const l = describePriceList(card);
+    expect(l.options.find((g) => g.group === "Silkscreen")!.rows).toEqual([{ label: "white silkscreen", value: "included", note: null }]);
+    expect(l.options.find((g) => g.group === "Material TG")!.rows).toEqual([{ label: "TG150-160 material", value: "+ 0.05 HBAR", note: "loses the special price" }]);
+    expect(l.options.find((g) => g.group === "Order number mark")!.rows[0]!.label).toBe("order number removed");
+  });
+
   it("changes between v2 versions name the nested field, in HBAR or mm", () => {
     const next = { ...MILL_V2, tiers: [{ ...MILL_V2.tiers[0]!, engineering: 70_000_000 }], limits: { ...MILL_V2.limits, maxWidth: 12000 } };
     expect(cardChanges(MILL_V2, next)).toEqual([

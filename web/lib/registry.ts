@@ -100,6 +100,13 @@ const OPTION_GROUPS = [
   ["copper", "Copper weight"],
   ["finish", "Surface finish"],
   ["mask", "Solder mask"],
+  // Optional groups: shown only when the card has them (a card without a group does not offer it).
+  ["silk", "Silkscreen"],
+  ["tg", "Material TG"],
+  ["via", "Via finish"],
+  ["etest", "Electrical test"],
+  ["outlineTol", "Outline tolerance"],
+  ["mark", "Order number mark"],
 ] as const;
 
 const mmNum = (h: number): string => (h / 100).toFixed(2).replace(/\.?0+$/, "");
@@ -119,14 +126,20 @@ export function describePriceList(card: RateCardV2): PriceList {
       const range = next ? `${t.minQty} to ${next.minQty - 1} boards` : `${t.minQty}+ boards`;
       return { label: range, value: `${formatHbar(t.engineering)} HBAR + ${formatHbar(t.perM2)} HBAR per m2`, note: "engineering fee per order, plus board area x quantity" };
     }),
-    options: OPTION_GROUPS.map(([key, group]) => ({
-      group,
-      rows: Object.entries(card.options[key] as Record<string, { fee: number; offer: boolean }>).map(([v, o]) => ({
-        label: optionLabel(key, v),
-        value: money(o.fee),
-        note: o.offer ? null : "loses the special price",
-      })),
-    })),
+    options: OPTION_GROUPS.flatMap(([key, group]) => {
+      const fees = card.options[key] as Record<string, { fee: number; offer: boolean }> | undefined;
+      if (fees === undefined) return [];
+      return [
+        {
+          group,
+          rows: Object.entries(fees).map(([v, o]) => ({
+            label: optionLabel(key, v),
+            value: money(o.fee),
+            note: o.offer ? null : "loses the special price",
+          })),
+        },
+      ];
+    }),
     limits: [
       { label: "smallest board", value: size(card.limits.minWidth, card.limits.minHeight), note: null },
       { label: "largest board", value: size(card.limits.maxWidth, card.limits.maxHeight), note: "either way round" },

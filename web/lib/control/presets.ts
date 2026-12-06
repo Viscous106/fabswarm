@@ -2,6 +2,7 @@
 // (pipeline/library/manifest.json, mirrored by core's LIBRARY_FOOTPRINTS), and the tests check that every one passes
 // core's Draft schema. Lengths are hundredths of a millimetre (6000 = 60 mm).
 import { DEFAULT_ORDER, Draft, type Hex, type Order } from "@fabswarm/core";
+import type { SpecOverrides } from "./forms.ts";
 
 export interface Preset {
   id: string;
@@ -54,10 +55,15 @@ export const PRESETS: readonly Preset[] = [
 ];
 
 // The default order is left out of the draft, so a default draft is byte-for-byte (and hash-for-hash) the one the
-// autopilot script and the end-to-end test post.
-export function buildDraft(id: string, library: Hex, order: Order = DEFAULT_ORDER): Draft {
+// autopilot script and the end-to-end test post. "Default" means the five required fields equal DEFAULT_ORDER's AND no
+// optional field (silk, tg, via, ...) is set: an order that sets only an optional field is a real order and is kept.
+// The spec the owner declared is merged into the preset's limits; untouched, the limits are the preset's exactly.
+// Keys that are undefined are dropped, never written (canonical JSON refuses undefined).
+export function buildDraft(id: string, library: Hex, order: Order = DEFAULT_ORDER, spec: SpecOverrides = {}): Draft {
   const p = PRESETS.find((x) => x.id === id);
   if (!p) throw new Error(`unknown preset ${JSON.stringify(id)}`);
-  const isDefault = (Object.keys(DEFAULT_ORDER) as (keyof Order)[]).every((k) => order[k] === DEFAULT_ORDER[k]);
-  return Draft.parse({ v: 1, title: p.title, library, parts: p.parts, nets: p.nets, limits: p.limits, ...(isDefault ? {} : { order }) });
+  const set = Object.entries(order).filter(([, v]) => v !== undefined);
+  const isDefault = set.length === Object.keys(DEFAULT_ORDER).length && (Object.keys(DEFAULT_ORDER) as (keyof Order)[]).every((k) => order[k] === DEFAULT_ORDER[k]);
+  const limits = { ...p.limits, ...Object.fromEntries(Object.entries(spec).filter(([, v]) => v !== undefined)) };
+  return Draft.parse({ v: 1, title: p.title, library, parts: p.parts, nets: p.nets, limits, ...(isDefault ? {} : { order: Object.fromEntries(set) }) });
 }

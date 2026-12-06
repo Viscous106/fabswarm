@@ -61,6 +61,7 @@ export interface BoardPage {
 export interface JobPage {
   job: JobView;
   order: Order | null; // the draft's order (or the default when the draft names none); null if the draft is unreadable
+  limits: Draft["limits"] | null; // the draft's size limits and any declared board spec; null if the draft is unreadable
   steps: TimelineStep[];
   receipts: Receipt[];
   winnerReport: LoadedReport | null;
@@ -260,6 +261,7 @@ export function createLoaders(api: Api, cfg: LoaderConfig, memo: Memo = noMemo) 
         job,
         steps: buildTimeline(job, evs, { names: book, apiUrl: cfg.publicApiUrl, image: image ?? undefined, reportImages }),
         order,
+        limits: draft ? draft.limits : null,
         receipts,
         winnerReport,
         winnerReportHash: winnerScore?.reportHash ?? null,

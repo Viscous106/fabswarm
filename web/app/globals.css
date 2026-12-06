@@ -3536,3 +3536,5 @@ li[id] {
 .wf-proofs__tag--x402 { background: var(--color-accent-strong); }
 .wf-proofs__tag--permit2 { background: #be185d; }
 .wf-proofs__tag--receipts { background: var(--color-primary-strong); }
+.ctl-mask__swatch--matte-black { background: #1f2937; }
+.ctl-mask__swatch--matte-green { background: #3f6212; }

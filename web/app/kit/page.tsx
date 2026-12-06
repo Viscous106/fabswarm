@@ -16,6 +16,12 @@ const CLIENT_TOOLS = [
   ["get_quotes", "Asks each manufacturer, recomputes each quote, returns the verdicts."],
   ["pay_and_print", "Pays a verified quote and starts the print."],
   ["print_status", "PrintStarted, PrintDone and the photo."],
+  ["release_print", "Releases an escrowed print to the manufacturer once its delivery is on chain."],
+  ["rate_job", "Rates the manufacturer that printed and the winning designer on chain, once per job."],
+] as const;
+
+const JOIN_TOOLS = [
+  ["register_agent", "Registers a new manufacturer or designer under the market's name, signed by the agent's own key."],
 ] as const;
 
 const DESIGNER_TOOLS = [
@@ -105,7 +111,8 @@ export default function KitPage() {
             <p className="small">
               This market&apos;s API is read-only to outside callers, so it can be browsed and checked but not written to. <span className="mono">doctor</span>, <span className="mono">budget_status</span>,{" "}
               <span className="mono">job_status</span>, <span className="mono">list_open_jobs</span>, <span className="mono">get_job</span> and <span className="mono">print_status</span> read it.{" "}
-              <span className="mono">post_job</span>, <span className="mono">commit_layout</span>, <span className="mono">reveal_layout</span> and <span className="mono">request_verification</span> store files on the API and are refused here, and{" "}
+              <span className="mono">post_job</span>, <span className="mono">commit_layout</span>, <span className="mono">reveal_layout</span> and <span className="mono">request_verification</span> store files on the API, and{" "}
+              <span className="mono">register_agent</span> writes the agent&apos;s records to it, so they are refused here; and{" "}
               <span className="mono">get_quotes</span> and <span className="mono">pay_and_print</span> call the manufacturers, which run on the team&apos;s own machine. To post a job from the browser, use the control panel with the access code the team gave you.
             </p>
           </div>
@@ -177,6 +184,15 @@ export default function KitPage() {
             <h3 className="subheading">As a designer</h3>
             <ul>
               {DESIGNER_TOOLS.map(([name, text]) => (
+                <li className="tool" key={name}>
+                  <code>{name}</code>
+                  <span>{text}</span>
+                </li>
+              ))}
+            </ul>
+            <h3 className="subheading">To join the market</h3>
+            <ul>
+              {JOIN_TOOLS.map(([name, text]) => (
                 <li className="tool" key={name}>
                   <code>{name}</code>
                   <span>{text}</span>

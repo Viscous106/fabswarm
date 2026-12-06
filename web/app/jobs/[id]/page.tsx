@@ -13,7 +13,7 @@ import { BoardCard } from "../../../components/BoardCard.tsx";
 import { Timeline } from "../../../components/Timeline.tsx";
 import { TrustPanel } from "../../../components/TrustPanel.tsx";
 import { describeAddress } from "../../../lib/names.ts";
-import { describeOrder } from "../../../lib/order.ts";
+import { describeOrder, describeSpec } from "../../../lib/order.ts";
 import { quoteHeadline } from "../../../lib/quotes.ts";
 import { config, guard, loaders } from "../../../lib/server.ts";
 
@@ -38,7 +38,7 @@ export default async function JobPage({ params }: Props) {
     );
   }
   if (r.value === null) notFound();
-  const { job, order, steps, receipts, winnerReport, winnerReportHash, names, trust, trustNote } = r.value;
+  const { job, order, limits, steps, receipts, winnerReport, winnerReportHash, names, trust, trustNote } = r.value;
 
   const board = winnerReport
     ? { features: winnerReport.report.features, reportHash: winnerReportHash, verified: winnerReport.verified }
@@ -149,6 +149,10 @@ export default async function JobPage({ params }: Props) {
             <div className="facts__item">
               <dt>Order</dt>
               <dd>{order ? describeOrder(order) : <span className="muted">draft unreadable</span>}</dd>
+            </div>
+            <div className="facts__item">
+              <dt>Board spec</dt>
+              <dd>{limits ? describeSpec(limits) : <span className="muted">draft unreadable</span>}</dd>
             </div>
             <div className="facts__item">
               <dt>Draft</dt>

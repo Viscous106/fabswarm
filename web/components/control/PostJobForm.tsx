@@ -11,11 +11,17 @@ import { ResultView } from "./ActionForm.tsx";
 // "Run autopilot" (the server does the whole cycle). Both validate on the server against the kit's budget; the
 // limits shown here are the kit's own.
 // The order form's choices, passed in by the server page (so the browser bundle does not carry the core library).
+interface Choice {
+  value: string;
+  label: string;
+}
 export interface OrderChoices {
   quantities: readonly number[];
   thicknesses: readonly number[]; // hundredths of a mm
   finishes: readonly { value: string; label: string }[];
   masks: readonly string[];
+  silks: readonly string[]; // silkscreen colours; "not specified" is a further choice the form adds
+  spec: { layers: readonly Choice[]; tracks: readonly Choice[]; drills: readonly Choice[] }; // the board spec's selects; blank is a further choice
   defaults: { qty: number; thickness: number; copper: number; finish: string; mask: string };
 }
 
@@ -49,6 +55,15 @@ export function PostJobForm({
   const d = choices.defaults;
   const [order, setOrder] = useState({ qty: String(d.qty), thickness: String(d.thickness), copper: String(d.copper), finish: d.finish, mask: d.mask });
   const setO = (k: keyof typeof order) => (v: string) => setOrder((o) => ({ ...o, [k]: v }));
+  // Optional inputs start blank = not specified, and are left out of the draft until the owner sets them.
+  const [silk, setSilk] = useState("");
+  const [spec, setSpec] = useState({ layers: "", minTrack: "", minDrill: "" });
+  const setS = (k: keyof typeof spec) => (v: string) => setSpec((o) => ({ ...o, [k]: v }));
+  // The size inputs show the picked draft's own limits (mm) until edited; changing the draft resets them.
+  const limits = presets.find((p) => p.id === preset)?.limits;
+  const [size, setSize] = useState<{ preset: string; maxWidth?: string; maxHeight?: string }>({ preset });
+  const sizeOf = (k: "maxWidth" | "maxHeight") => (size.preset === preset ? size[k] : undefined) ?? (limits ? String(limits[k] / 100) : "");
+  const setSz = (k: "maxWidth" | "maxHeight") => (v: string) => setSize((o) => ({ ...(o.preset === preset ? o : { preset }), [k]: v }));
   return (
     <form className="ctl-form" action={runPost} onSubmit={submit} aria-labelledby="post-heading">
       <h2 className="panel-title" id="post-heading">
@@ -126,7 +141,19 @@ export function PostJobForm({
               <input type="radio" name="mask" value={m} checked={order.mask === m} onChange={() => setO("mask")(m)} />
               <span className="ctl-mask__body">
                 <span className={`ctl-mask__swatch ctl-mask__swatch--${m}`} aria-hidden="true" />
-                {m === "none" ? "none" : m}
+                {m === "none" ? "none" : m.replace("-", " ")}
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="ctl-masks" role="radiogroup" aria-label="Silkscreen">
+          <span className="ctl-masks__label">Silkscreen</span>
+          {["", ...choices.silks].map((c) => (
+            <label key={c} className="ctl-mask">
+              <input type="radio" name="silk" value={c} checked={silk === c} onChange={() => setSilk(c)} />
+              <span className="ctl-mask__body">
+                {c === "" || c === "none" ? null : <span className={`ctl-mask__swatch ctl-mask__swatch--${c}`} aria-hidden="true" />}
+                {c === "" ? "standard (not specified)" : c === "none" ? "no legend" : c}
               </span>
             </label>
           ))}
@@ -139,6 +166,62 @@ export function PostJobForm({
           <p id="help-order" className="ctl-hint">
             Checked like a fab checks an order: a manufacturer that does not offer an option will not quote, and options with a fee are priced in. The mill makes
             bare boards only (no finish, no mask), at most 10 per order.
+          </p>
+        )}
+      </fieldset>
+
+      <fieldset className="ctl-order" aria-describedby={errors.spec ? "err-spec" : "help-spec"}>
+        <legend className="subheading">Board spec (becomes the job&apos;s rules)</legend>
+        <div className="ctl-fields ctl-fields--order">
+          <div className="ctl-field">
+            <label htmlFor="layers">Layers</label>
+            <select id="layers" name="layers" value={spec.layers} onChange={(e) => setS("layers")(e.target.value)}>
+              <option value="">strictest of listed manufacturers</option>
+              {choices.spec.layers.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="ctl-field">
+            <label htmlFor="minTrack">Min track/spacing</label>
+            <select id="minTrack" name="minTrack" value={spec.minTrack} onChange={(e) => setS("minTrack")(e.target.value)}>
+              <option value="">strictest of listed manufacturers</option>
+              {choices.spec.tracks.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="ctl-field">
+            <label htmlFor="minDrill">Min hole</label>
+            <select id="minDrill" name="minDrill" value={spec.minDrill} onChange={(e) => setS("minDrill")(e.target.value)}>
+              <option value="">strictest of listed manufacturers</option>
+              {choices.spec.drills.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="ctl-field">
+            <label htmlFor="maxWidth">Max width (mm)</label>
+            <input id="maxWidth" name="maxWidth" inputMode="decimal" autoComplete="off" value={sizeOf("maxWidth")} onChange={(e) => setSz("maxWidth")(e.target.value)} />
+          </div>
+          <div className="ctl-field">
+            <label htmlFor="maxHeight">Max height (mm)</label>
+            <input id="maxHeight" name="maxHeight" inputMode="decimal" autoComplete="off" value={sizeOf("maxHeight")} onChange={(e) => setSz("maxHeight")(e.target.value)} />
+          </div>
+        </div>
+        {errors.spec ? (
+          <p id="err-spec" className="ctl-error">
+            {errors.spec}
+          </p>
+        ) : (
+          <p id="help-spec" className="ctl-hint">
+            rigid FR-4 only; a manufacturer that cannot make this spec refuses with the reason
           </p>
         )}
       </fieldset>

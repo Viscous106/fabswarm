@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { DEFAULT_ORDER, Draft, LIBRARY_FOOTPRINTS, LIBRARY_PADS, type Hex } from "@fabswarm/core";
+import { canonicalize, DEFAULT_ORDER, Draft, hashJson, LIBRARY_FOOTPRINTS, LIBRARY_PADS, type Hex } from "@fabswarm/core";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_POLICY } from "@fabswarm/agent-kit";
 import { buildDraft, DEFAULT_PRESET, PRESETS } from "../lib/control/presets.ts";
@@ -143,5 +143,73 @@ describe("the order form, like a fab's quote page", () => {
     expect("order" in buildDraft("sensor-led", LIB)).toBe(false);
     expect("order" in buildDraft("sensor-led", LIB, DEFAULT_ORDER)).toBe(false);
     expect(buildDraft("sensor-led", LIB, { ...DEFAULT_ORDER, qty: 10 }).order).toEqual({ ...DEFAULT_ORDER, qty: 10 });
+  });
+});
+
+describe("silkscreen and board spec: optional, left out when blank, hash-stable", () => {
+  const ctx = { policy: { maxPerBoard: 200_000_000, maxPerDay: 1_000_000_000, maxBounty: 500_000_000, askHumanAbove: 200_000_000 }, spentToday: 0 };
+  const good = { preset: "sensor-led", bountyHbar: "3", windowMinutes: "1" };
+  // What the form posts when nothing new is touched: blank selects and radio, size inputs prefilled from the preset.
+  const untouched = { ...good, qty: "5", thickness: "160", copper: "1", finish: "none", mask: "none", silk: "", layers: "", minTrack: "", minDrill: "", maxWidth: "60", maxHeight: "40" };
+  const LIB32 = "0x7e45f8ec0dccad64f6decf24d121ca18aeb424e80566da33081f50b71e507234" as Hex;
+  const PINNED = { "sensor-led": "0x5dba6999cf556435bbff8a34f292c86ce00f4c0810f73cfbc6da6b640074f011", "dual-led": "0x2de65a2a4cf1cf5b3d06aa00ca9eb7f829b65ab2f9e1cce844ae2840ee82b643", "rc-filter": "0x89c808d47a4f51fcdbcf11559b00ac2345e6499ef3a3dd7d5a73b16c71d0a376" };
+
+  it("an untouched form omits every new key and gives today's draft hash, for each preset", () => {
+    for (const [id, hash] of Object.entries(PINNED)) {
+      const r = parsePostForm({ ...untouched, preset: id }, ctx);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(Object.keys(r.value.order).sort()).toEqual(["copper", "finish", "mask", "qty", "thickness"]);
+      expect("spec" in r.value).toBe(false);
+      const d = buildDraft(id, LIB32, r.value.order, r.value.spec);
+      expect("order" in d).toBe(false);
+      expect(d.limits).toEqual({ maxWidth: 6000, maxHeight: 4000 });
+      expect(hashJson(d)).toBe(hash);
+    }
+  });
+
+  it("blank inputs are omitted, never undefined (canonical JSON refuses undefined)", () => {
+    const r = parsePostForm({ ...untouched, silk: "white" }, ctx);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const d = buildDraft("sensor-led", LIB32, r.value.order, r.value.spec);
+    expect(() => canonicalize(d)).not.toThrow();
+    expect(d.order).toEqual({ qty: 5, thickness: 160, copper: 1, finish: "none", mask: "none", silk: "white" });
+    expect(Object.values(d.order!).includes(undefined as never)).toBe(false);
+  });
+
+  it("an order that sets only an optional field is kept (it is not the default)", () => {
+    const d = buildDraft("sensor-led", LIB32, { ...DEFAULT_ORDER, silk: "black" });
+    expect(d.order).toEqual({ ...DEFAULT_ORDER, silk: "black" });
+    // an undefined optional key is the default order, written without the key
+    expect("order" in buildDraft("sensor-led", LIB32, { ...DEFAULT_ORDER, silk: undefined })).toBe(false);
+    expect(buildDraft("sensor-led", LIB32, { ...DEFAULT_ORDER, qty: 10, silk: undefined }).order).toEqual({ ...DEFAULT_ORDER, qty: 10 });
+  });
+
+  it("the new mask colours and finishes are accepted", () => {
+    expect(parsePostForm({ ...untouched, mask: "matte-black", finish: "immersion-silver" }, ctx)).toMatchObject({ ok: true, value: { order: { mask: "matte-black", finish: "immersion-silver" } } });
+  });
+
+  it("a declared spec goes into the draft's limits; the track choice sets both track and spacing", () => {
+    const r = parsePostForm({ ...untouched, layers: "2", minTrack: "15", minDrill: "30", maxWidth: "50.5", maxHeight: "40" }, ctx);
+    expect(r).toMatchObject({ ok: true, value: { spec: { layers: 2, minTrack: 15, minClearance: 15, minDrill: 30, maxWidth: 5050 } } });
+    if (!r.ok) return;
+    expect("maxHeight" in r.value.spec!).toBe(false); // equal to the draft's own limit: no override
+    const d = buildDraft("sensor-led", LIB32, r.value.order, r.value.spec);
+    expect(d.limits).toEqual({ maxWidth: 5050, maxHeight: 4000, layers: 2, minTrack: 15, minClearance: 15, minDrill: 30 });
+    expect("order" in d).toBe(false);
+  });
+
+  it("bad values are reported", () => {
+    for (const bad of [{ silk: "pink" }, { silk: "none " + "x" }]) {
+      const r = parsePostForm({ ...untouched, ...bad }, ctx);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.errors.order).toMatch(/silk/);
+    }
+    for (const bad of [{ layers: "3" }, { minTrack: "11" }, { minDrill: "abc" }, { maxWidth: "0" }, { maxWidth: "-5" }, { maxHeight: "1e3" }, { maxHeight: "2000" }, { maxWidth: "1.234" }]) {
+      const r = parsePostForm({ ...untouched, ...bad }, ctx);
+      expect(r.ok, JSON.stringify(bad)).toBe(false);
+      if (!r.ok) expect(r.errors.spec).toMatch(/board spec/);
+    }
   });
 });
