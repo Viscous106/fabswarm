@@ -24,6 +24,9 @@
 # PCBX_MILL_MACHINE=marlin|grbl starts the honest mill on a REAL machine instead of --simulate (docs/MILL-RUNBOOK.md): it needs
 # PCBX_MACHINE_CONFIG (the machine's JSON config; see packages/machine/examples/ender3-marlin.json) and optionally PCBX_ARMED_FILE. The
 # serial port is opened only when a paid print starts, and nothing moves until the operator arms it. The cheating sim stays simulated.
+# PCBX_MILL_MACHINE=manual: an OPERATOR makes the board (agents/manufacturer/src/manual.ts). A paid print writes its fab files to
+# $PCBX_MANUAL_DIR/job-<id>/ (default data/manual) and waits for photo.jpg or photo.png of the finished board there; that photo's
+# hash is the PrintDone on chain. This program drives no machine in this mode.
 # PCBX_CHAIN_EXTERNAL=1 (`make demo-external`, or `PCBX_CHAIN_EXTERNAL=1 make demo-chain`) is chain mode on a chain that ALREADY exists
 # (Hedera testnet on the day): it spawns no anvil, builds and deploys nothing and funds nobody. It reads PCBX_CHAIN_RPC_URL,
 # PCBX_JOBBOARD_ADDRESS, PCBX_CHAIN_UNITS (native|hedera; scaled only on anvil), PCBX_CHAIN_START_BLOCK (required unless chain 31337)
@@ -221,7 +224,13 @@ fi
 
 MILL_ARGS=(--simulate); MILL_ENV=()
 if [ -n "${PCBX_MILL_MACHINE:-}" ]; then
-  case "$PCBX_MILL_MACHINE" in marlin|grbl) ;; *) echo "PCBX_MILL_MACHINE must be marlin or grbl, got '$PCBX_MILL_MACHINE'" >&2; exit 1;; esac
+  case "$PCBX_MILL_MACHINE" in marlin|grbl|manual) ;; *) echo "PCBX_MILL_MACHINE must be marlin, grbl or manual, got '$PCBX_MILL_MACHINE'" >&2; exit 1;; esac
+fi
+if [ "${PCBX_MILL_MACHINE:-}" = manual ]; then
+  MANUAL_DIR="${PCBX_MANUAL_DIR:-$PWD/data/manual}"
+  MILL_ARGS=(--machine manual); MILL_ENV=(PCBX_MANUAL_DIR="$MANUAL_DIR" PCBX_DATA_DIR="${PCBX_DATA_DIR:-$PWD/data}")
+  echo "  the honest mill is MANUAL: a paid print's fab files go to $MANUAL_DIR/job-<id>/, and PrintDone waits for the operator's photo of the finished board there; the sim stays simulated"
+elif [ -n "${PCBX_MILL_MACHINE:-}" ]; then
   { [ -n "${PCBX_MACHINE_CONFIG:-}" ] && [ -f "$PCBX_MACHINE_CONFIG" ]; } || { echo "PCBX_MILL_MACHINE=$PCBX_MILL_MACHINE needs PCBX_MACHINE_CONFIG: the path of the machine's JSON config (packages/machine/examples/ender3-marlin.json is the template)" >&2; exit 1; }
   MILL_ARGS=(--machine "$PCBX_MILL_MACHINE"); MILL_ENV=(PCBX_MACHINE_CONFIG="$PCBX_MACHINE_CONFIG")
   [ -z "${PCBX_ARMED_FILE:-}" ] || MILL_ENV+=(PCBX_ARMED_FILE="$PCBX_ARMED_FILE")

@@ -19,6 +19,7 @@ import { createManufacturer, errorLabel, type Machine, type ManufacturerX402 } f
 import { CliError, parseCli } from "./cli.ts";
 import { JournalError, PrintJournal } from "./journal.ts";
 import { progressBridge } from "./machine-bridge.ts";
+import { manualMachine } from "./manual.ts";
 
 let cli;
 try {
@@ -46,7 +47,11 @@ try {
 }
 
 let machine: Machine | undefined;
-if (cli.machine) {
+if (cli.machine?.kind === "manual") {
+  // An operator makes the board (manual.ts): fab files out to a folder, the finished board's photo back in, its hash on chain.
+  machine = manualMachine({ dir: cli.machine.dir, files });
+  console.log(`MANUAL MACHINE: paid jobs' fab files go to ${cli.machine.dir}/job-<id>/; PrintDone waits for photo.jpg or photo.png of the finished board there`);
+} else if (cli.machine) {
   try {
     const cfg = await loadMachineConfig(cli.machine.configPath, { armedFile: cli.machine.armedFile });
     if (cfg.firmware !== cli.machine.kind) throw new MachineConfigError(`--machine ${cli.machine.kind} but ${cli.machine.configPath} says firmware "${cfg.firmware}": they must agree`);

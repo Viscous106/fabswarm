@@ -5,13 +5,14 @@
 //   node src/main.ts --name sim.fabswarm.eth --simulate --cheat 1.25
 //   node src/main.ts --name mill.fabswarm.eth --machine grbl         the REAL mill (G-code over USB serial); see packages/machine/README.md
 //   node src/main.ts --name mill.fabswarm.eth --machine marlin       the REAL Ender 3 (Marlin, spindle on an Arduino relay; issue #25)
+//   node src/main.ts --name mill.fabswarm.eth --machine manual       an OPERATOR makes the board (see manual.ts); PrintDone = its photo's hash
 //
-// Exactly one of --simulate and --machine grbl|marlin is required. A real machine is always honest: --cheat is refused with it.
+// Exactly one of --simulate and --machine grbl|marlin|manual is required. A real machine is always honest: --cheat is refused with it.
 // The machine config's `firmware` must match the --machine flag (checked at startup in main.ts).
 //
 // Env: PCBX_AGENT_KEY (required), PCBX_API_URL (http://localhost:8787), PORT, PCBX_PIPELINE_IMAGE (fabswarm-pipeline:dev),
 // PCBX_PRINT_SECONDS (8, how long a simulated print takes).
-// With --machine grbl|marlin: PCBX_MACHINE_CONFIG (required: path to the machine's JSON config), PCBX_ARMED_FILE (the operator's arm file;
+// With --machine manual: PCBX_MANUAL_DIR (the operator's folder; default <state dir>/manual). With --machine grbl|marlin: PCBX_MACHINE_CONFIG (required: path to the machine's JSON config), PCBX_ARMED_FILE (the operator's arm file;
 // overrides arm.file in that config).
 // Print journal (the record of which boards the machine already cut; see journal.ts): PCBX_JOURNAL_FILE is the file itself,
 // PCBX_DATA_DIR the directory for <name>.journal.json (default: the user's state directory). A real machine always has one; the
@@ -26,7 +27,7 @@ export interface Cli {
   name: string;
   cheat: number;
   simulate: boolean;
-  machine?: { kind: "grbl" | "marlin"; configPath: string; armedFile?: string }; // set instead of `simulate`
+  machine?: { kind: "grbl" | "marlin"; configPath: string; armedFile?: string } | { kind: "manual"; dir: string }; // set instead of `simulate`
   port: number;
   apiUrl: string;
   image: string;
@@ -53,13 +54,16 @@ export function parseCli(rawArgv: string[], env: Record<string, string | undefin
   }
   const name = values.name ?? "";
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name)) throw new CliError("--name <registry name> is required, e.g. --name mill.fabswarm.eth");
-  if (values.machine !== undefined && values.machine !== "grbl" && values.machine !== "marlin") {
-    throw new CliError(`--machine must be "grbl" (a GRBL mill over USB serial) or "marlin" (the Ender 3 with its relay spindle), got ${JSON.stringify(values.machine)}`);
+  if (values.machine !== undefined && values.machine !== "grbl" && values.machine !== "marlin" && values.machine !== "manual") {
+    throw new CliError(`--machine must be "grbl" (a GRBL mill over USB serial), "manual" (an operator makes the board) or "marlin" (the Ender 3 with its relay spindle), got ${JSON.stringify(values.machine)}`);
   }
-  if (values.simulate && values.machine !== undefined) throw new CliError("choose either --simulate or --machine grbl|marlin, not both");
-  if (!values.simulate && values.machine === undefined) throw new CliError("pass --simulate (the print is simulated by waiting) or --machine grbl|marlin (the real machine)");
+  if (values.simulate && values.machine !== undefined) throw new CliError("choose either --simulate or --machine grbl|marlin|manual, not both");
+  if (!values.simulate && values.machine === undefined) throw new CliError("pass --simulate (the print is simulated by waiting), --machine grbl|marlin (the real machine) or --machine manual (an operator makes it)");
   let machine: Cli["machine"];
-  if (values.machine !== undefined) {
+  if (values.machine === "manual") {
+    machine = { kind: "manual", dir: env.PCBX_MANUAL_DIR || join(env.PCBX_DATA_DIR || stateDir(env), "manual") };
+    if (values.cheat !== undefined) throw new CliError("--cheat is for the simulated manufacturer only: a real board is always made honestly");
+  } else if (values.machine !== undefined) {
     const configPath = env.PCBX_MACHINE_CONFIG ?? "";
     if (configPath === "") throw new CliError(`--machine ${values.machine} needs PCBX_MACHINE_CONFIG: the path to the machine's JSON config (see packages/machine/README.md)`);
     machine = { kind: values.machine as "grbl" | "marlin", configPath, ...(env.PCBX_ARMED_FILE ? { armedFile: env.PCBX_ARMED_FILE } : {}) };
