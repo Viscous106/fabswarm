@@ -6,3 +6,4 @@ dist/
 .superpowers/
 .vitest/
 .claude/settings.local.json
+testing/**/*.trace.zip
